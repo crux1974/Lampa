@@ -191,7 +191,7 @@
         fx('check', function (d) {
             if (d.ok) {
                 clearInterval(fxTimer);
-                Lampa.Noty.show('Filmix підключено: ' + d.login + (d.pro ? ' (PRO)' : '') + '. Перезапусти Лампу');
+                Lampa.Noty.show('Filmix підключено: ' + d.login + (d.pro ? ' (PRO)' : '') + '. Він з\'явиться серед джерел онлайн приблизно за хвилину');
                 goBack();
             } else if (loud || !d.wait) {
                 if (!d.wait) clearInterval(fxTimer);
@@ -267,6 +267,39 @@
             field: { name: 'Цей ID свій на кожному пристрої і не переходить через CUB' }
         });
 
+        /* окремий розділ «Мій Filmix» */
+        Lampa.SettingsApi.addComponent({ component: 'moi_filmix', name: 'Мій Filmix', icon: FX_ICON });
+
+        Lampa.SettingsApi.addParam({
+            component: 'moi_filmix',
+            param: { name: 'moi_filmix_status', type: 'button' },
+            field: { name: 'Стан', description: 'Перевіряю…' },
+            onRender: function (item) {
+                var d = item.find ? item.find('.settings-param__descr') : null;
+                if (d && d.length) fx('status', function (r) { d.text(fxStatusText(r)); });
+            },
+            onChange: function () { backTo = 'settings_component'; fxMenu(); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'moi_filmix',
+            param: { name: 'moi_filmix_login', type: 'button' },
+            field: { name: 'Увійти у свій акаунт Filmix', description: 'Код вводиться на filmix.my/consoles' },
+            onChange: function () { backTo = 'settings_component'; fxLogin(); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'moi_filmix',
+            param: { name: 'moi_filmix_logout', type: 'button' },
+            field: { name: 'Вийти з Filmix на цьому пристрої' },
+            onChange: function () {
+                fx('logout', function () { Lampa.Noty.show('Вийшов з Filmix'); });
+            }
+        });
+
+        // пункт у лівому меню: Стильний інтерфейс може перемальовувати меню — повертаємо пункт, якщо зник
+        addMenu();
+        setInterval(addMenu, 3000);
     }
 
     if (window.appready) start();

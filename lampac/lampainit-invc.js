@@ -58,9 +58,9 @@ try {
 })();
 
 /* 4) Наші плагіни для всіх пристроїв, що відкривають цей сервер:
- *    «ID для сервера» (свої пристрої) і Filmix (свій акаунт, через свій проксі) */
+ *    «ID для сервера»: свої пристрої і «Мій Filmix» (свій акаунт Filmix у звичайних балансерах) */
 lampainit_invc.appload = function () {
-  var list = ['https://crux1974.github.io/Lampa/moi_id.js', 'https://crux1974.github.io/Lampa/fx_moi.js'];
+  var list = ['https://crux1974.github.io/Lampa/moi_id.js'];
   function has(n) { var a = document.scripts; for (var i = 0; i < a.length; i++) if ((a[i].src || '').indexOf(n) >= 0) return true; return false; }
   list.forEach(function (u) {
     var name = u.split('/').pop();
