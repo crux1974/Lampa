@@ -38,7 +38,7 @@
     'use strict';
 
 
-    var SUI_VERSION = '3.0.11292011';
+    var SUI_VERSION = '3.0.11292025';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -7140,9 +7140,15 @@
      ['text-white', 'Text White'], ['typewriter-icon', 'Typewriter Icon (анім.)'], ['typewriter', 'Typewriter (анім.)']
     ].forEach(function (a) { SETS.push(['fr_' + a[0], 'FR — ' + a[1], FR + a[0] + '.json']); });
 
-    function setUrl() {
-        var own = String(S('bdg_url', '') || '').trim();
-        if (/^https?:\/\//.test(own)) return own;
+    var PB_COPY = { '5xiu5fLL': GH + 'crux1974/Lampa/main/badges/pastebin-5xiu5fLL.json' };
+    function setUrl(skipOwn) {
+        // у полі може бути кілька адрес, пробіли чи переноси — беремо першу справжню адресу
+        var m = skipOwn ? null : String(S('bdg_url', '') || '').match(/https?:\/\/[^\s,;"'<>]+/);
+        if (m) {
+            var u = m[0], pb = /pastebin\.com\/(?:raw\/)?([A-Za-z0-9]+)/.exec(u);
+            if (pb && PB_COPY[pb[1]]) return PB_COPY[pb[1]];
+            return u;
+        }
         var id = S('bdg_set', 'min_mixed');
         for (var i = 0; i < SETS.length; i++) if (SETS[i][0] === id) return SETS[i][2];
         return SETS[0][2];
@@ -7165,13 +7171,19 @@
 
     var rules = null, rulesUrl = '', loading = false, waiting = [];
     function loadRules(cb) {
-        var url = setUrl();
-        if (rules && rulesUrl === url) return cb(rules);
+        var url = setUrl(), key = url;
+        if (rules && rulesUrl === key) return cb(rules);
         waiting.push(cb);
         if (loading) return;
         loading = true;
         var x = new XMLHttpRequest();
-        x.open('GET', url, true); x.timeout = 20000;
+        try { x.open('GET', url, true); }
+        catch (e) {                                   // хибна адреса у «Свій набір» — беремо вибраний набір
+            Lampa.Noty.show('Бейджі: неправильна адреса набору, беру вибраний зі списку');
+            url = setUrl(true);
+            try { x.open('GET', url, true); } catch (e2) { rules = []; rulesUrl = key; loading = false; waiting = []; return; }
+        }
+        x.timeout = 20000;
         x.onload = function () {
             var list = [];
             try {
@@ -7182,10 +7194,10 @@
                     list.push({ re: re, name: f.name, img: f.imageURL || '', bg: argb(f.tagColor), fg: argb(f.textColor), bd: argb(f.borderColor) });
                 });
             } catch (e) { }
-            rules = list; rulesUrl = url; fin();
+            rules = list; rulesUrl = key; fin();
             if (!list.length) Lampa.Noty.show('Бейджі: набір не завантажився або порожній');
         };
-        x.onerror = x.ontimeout = function () { rules = []; rulesUrl = url; fin(); Lampa.Noty.show('Бейджі: не вдалося завантажити набір'); };
+        x.onerror = x.ontimeout = function () { rules = []; rulesUrl = key; fin(); Lampa.Noty.show('Бейджі: не вдалося завантажити набір'); };
         function fin() { loading = false; var w = waiting; waiting = []; w.forEach(function (f) { try { f(rules); } catch (e) { } }); }
         x.send();
     }
@@ -7308,7 +7320,7 @@
         add({ component: SX, param: { name: P + 'bdg_set', type: 'select', values: sv, 'default': 'min_mixed' }, field: { name: 'Набір бейджів', description: 'Відкрий список торентів, щоб побачити вигляд' }, onChange: rescan });
         add({ component: SX, param: { name: P + 'bdg_size', type: 'select', values: { s: 'Малі', m: 'Середні', l: 'Великі' }, 'default': 'm' }, field: { name: 'Розмір бейджів' }, onChange: rescan });
         add({ component: SX, param: { name: P + 'bdg_max', type: 'select', values: { '4': '4', '6': '6', '8': '8', '12': '12', '20': '20' }, 'default': '8' }, field: { name: 'Найбільше бейджів на роздачу' }, onChange: rescan });
-        add({ component: SX, param: { name: P + 'bdg_url', type: 'input', values: '', 'default': '', placeholder: 'https://…/badges.json' }, field: { name: 'Свій набір (URL)', description: 'JSON у форматі Nuvio. Якщо заповнено — замість вибраного вище' }, onChange: rescan });
+        add({ component: SX, param: { name: P + 'bdg_url', type: 'input', values: '', 'default': '', placeholder: 'https://…/badges.json' }, field: { name: 'Свій набір (URL)', description: 'Одна адреса JSON у форматі Nuvio. Якщо заповнено — замість вибраного вище. Pastebin не працює (крім уже доданих)' }, onChange: rescan });
     }
 
     function start() {
