@@ -26,9 +26,9 @@
   <p id="status"></p>
   <p class="url hide" id="url"></p>
   <div id="direct" class="hide">
-    <p>Не вдалося завантажити Lampa всередину застосунку:</p>
+    <p id="dhead">Не вдалося завантажити Lampa всередину застосунку:</p>
     <p class="url" id="reason"></p>
-    <p>Відкрию напряму через <span id="count">6</span> с — тоді меню адрес і збереження налаштувань не працюватимуть.</p>
+    <p id="dtext">Відкрию напряму через <span id="count">6</span> с — тоді меню адрес і збереження налаштувань не працюватимуть.</p>
     <div class="btns">
       <div class="btn" data-act="go">Відкрити зараз</div>
       <div class="btn" data-act="retry">Спробувати знову</div>
@@ -214,6 +214,23 @@ window.ALCO_START = window.location.href.split('#')[0].split('?')[0];
     mode = 'direct';
     try { window.name = JSON.stringify({ alco: 1, start: window.ALCO_START, def: window.ALCO_DEFAULT_URL, cur: u, list: (function () { try { return JSON.parse(localStorage.getItem('mylampa_list') || '[]'); } catch (e) { return []; } })() }); } catch (e) {}
     if (mode === 'direct') {                    // одразу відкриваємо сервер, без підказки й очікування
+      // Чужий сервер (не Alcopac) не підвантажує меню адрес — тож даємо 5 с, щоб вибрати інший
+      if (!/92[-.]5[-.]178[-.]165|192\.168\.8\.1/.test(u)) {
+        $('dhead').style.display = 'none'; $('reason').style.display = 'none';
+        $('dtext').innerHTML = 'Це сторонній сервер: на ньому не працює меню адрес (утримання «Назад»).<br>Відкрию через <span id="count">5</span> с. Щоб повернутися на свій сервер — «Адреси сервера».';
+        show('direct');
+        focused = 2; paint();                     // фокус одразу на «Адреси сервера»
+        var left = 5;
+        clearTimeout(directTimer);
+        (function tick() {
+          directTimer = setTimeout(function () {
+            if (window.AlcoMenu && window.AlcoMenu.isOpen()) return;
+            left--; var c = $('count'); if (c) c.textContent = left;
+            if (left <= 0) window.location.replace(u); else tick();
+          }, 1000);
+        })();
+        return;
+      }
       return ping(u, function (ok) {
         if (window.AlcoMenu && window.AlcoMenu.isOpen()) return;
         if (ok) window.location.replace(u); else show('error');
