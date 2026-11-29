@@ -122,6 +122,7 @@
         ['min_white2', 'Minimalist — білі, без кодеків', GH + 'sweatycab/nuvio-minimalist-badges/main/badges-white-no-codecs.json'],
         ['min_mixed',  'Minimalist — кольорові',       GH + 'sweatycab/nuvio-minimalist-badges/main/badges-mixed.json'],
         ['min_mixed2', 'Minimalist — кольорові, без кодеків', GH + 'sweatycab/nuvio-minimalist-badges/main/badges-mixed-no-codecs.json'],
+        ['pb_logos',   'Логотипи сервісів (Netflix, HBO, Disney+…)', GH + 'crux1974/Lampa/main/badges/pastebin-5xiu5fLL.json'],
         ['elite',      'Elite',                        GH + 'leonevz/Elite-Badges/main/badges.json'],
         ['nard',       'Nard — повний',                GH + 'vowl313/NardBadges/refs/heads/main/NardBadges.json'],
         ['nard_slim',  'Nard — компактний',            GH + 'vowl313/NardBadges/refs/heads/main/NardBadges_Slim.json'],
