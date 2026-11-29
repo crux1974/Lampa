@@ -204,7 +204,7 @@
             param: {
                 name: ID + '_style',
                 type: 'select',
-                values: { theme: 'Як у темі «Стильного інтерфейсу»', panel: t('ls_style_panel'), neon: t('ls_style_neon'), appletv: t('ls_style_appletv'), gold: t('ls_style_gold'), minimal: t('ls_style_minimal'), color: t('ls_style_color') },
+                values: { theme: 'Панель Стильного інтерфейсу (лише букви й значки)', panel: t('ls_style_panel'), neon: t('ls_style_neon'), appletv: t('ls_style_appletv'), gold: t('ls_style_gold'), minimal: t('ls_style_minimal'), color: t('ls_style_color') },
                 'default': 'theme'
             },
             field: { name: t('ls_style') },
@@ -395,6 +395,7 @@
     /* Розташування за замовчуванням для кожного стилю: [місце, порядок] */
     var STYLE_LAYOUT = {
         panel:   { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
+        bare:    { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
         color:   { type: ['tl', 1], audio: ['tl', 2], vote: ['tr', 1], country: ['tr', 2], ep: ['bl', 1], quality: ['bl', 2], info: ['br', 1], year: ['br', 2] },
         neon:    { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
         appletv: { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
@@ -724,6 +725,10 @@
         'body[data-ls-font="pixel"] .ls-badges-wrap .ls-u{font-size:.58em !important;height:2.5em}',
 
         /* --- Панель Obsidian: без рамок, неоновий текст із темною тінню --- */
+        /* Панель Стильного інтерфейсу: лише букви й значки, без плашок і рамок */
+        '.ls-badges-wrap[data-style="bare"] .ls-u{background:none !important;border:none !important;border-color:transparent !important;box-shadow:none !important;padding:0 .25em !important;font-weight:800 !important;text-shadow:0 0 .35em rgba(0,0,0,.95),0 1px 2px #000,0 0 1px #000 !important}',
+        '.ls-badges-wrap[data-style="bare"] .ls-u svg{-webkit-filter:drop-shadow(0 1px 2px #000) drop-shadow(0 0 .3em rgba(0,0,0,.9));filter:drop-shadow(0 1px 2px #000) drop-shadow(0 0 .3em rgba(0,0,0,.9))}',
+        'body[data-ls-contrast="smart"] .ls-badges-wrap[data-style="bare"][data-top="light"] .ls-rowbox--top .ls-u,body[data-ls-contrast="smart"] .ls-badges-wrap[data-style="bare"][data-bot="light"] .ls-rowbox--bot .ls-u{text-shadow:0 0 .5em #000,0 0 .25em #000,0 1px 2px #000,0 0 1px #000 !important}',
         '.ls-badges-wrap[data-style="panel"] .ls-u{background:none !important;border-color:transparent !important;box-shadow:none !important;padding:0 .3em !important;text-shadow:0 0 .5em currentColor,0 1px 3px #000,0 0 2px #000}',
         '.ls-badges-wrap[data-style="panel"] .ls-u svg{-webkit-filter:drop-shadow(0 0 .25em currentColor) drop-shadow(0 1px 2px #000);filter:drop-shadow(0 0 .25em currentColor) drop-shadow(0 1px 2px #000)}',
 
@@ -776,8 +781,8 @@
         'body:not([data-ls-contrast="soft"]) .ls-mstrip--top{background:linear-gradient(to bottom,rgba(0,0,0,.92),rgba(0,0,0,.55) 60%,rgba(0,0,0,0)) !important}',
         'body:not([data-ls-contrast="soft"]) .ls-mstrip--bot{background:linear-gradient(to top,rgba(0,0,0,.94),rgba(0,0,0,.6) 60%,rgba(0,0,0,0)) !important}',
         /* Розумний контраст: світла частина постера — плашки майже непрозорі; темна — світла обвідка */
-        'body[data-ls-contrast="smart"] .ls-badges-wrap:not([data-style="color"])[data-top="light"] .ls-rowbox--top .ls-u:not(.has-flag),body[data-ls-contrast="smart"] .ls-badges-wrap:not([data-style="color"])[data-bot="light"] .ls-rowbox--bot .ls-u:not(.has-flag),body[data-ls-contrast="smart"] .ls-badges-wrap[data-style="color"][data-top="light"] .ls-rowbox--top .ls-b--type,body[data-ls-contrast="smart"] .ls-badges-wrap[data-style="color"][data-bot="light"] .ls-rowbox--bot .ls-b--type{background:rgba(0,0,0,.88) !important;box-shadow:0 .1em .6em rgba(0,0,0,.7) !important}',
-        'body[data-ls-contrast="smart"] .ls-badges-wrap[data-top="dark"] .ls-rowbox--top .ls-u:not(.has-flag),body[data-ls-contrast="smart"] .ls-badges-wrap[data-bot="dark"] .ls-rowbox--bot .ls-u:not(.has-flag){border-color:rgba(255,255,255,.42) !important}',
+        'body[data-ls-contrast="smart"] .ls-badges-wrap:not([data-style="color"]):not([data-style="bare"])[data-top="light"] .ls-rowbox--top .ls-u:not(.has-flag),body[data-ls-contrast="smart"] .ls-badges-wrap:not([data-style="color"]):not([data-style="bare"])[data-bot="light"] .ls-rowbox--bot .ls-u:not(.has-flag),body[data-ls-contrast="smart"] .ls-badges-wrap[data-style="color"][data-top="light"] .ls-rowbox--top .ls-b--type,body[data-ls-contrast="smart"] .ls-badges-wrap[data-style="color"][data-bot="light"] .ls-rowbox--bot .ls-b--type{background:rgba(0,0,0,.88) !important;box-shadow:0 .1em .6em rgba(0,0,0,.7) !important}',
+        'body[data-ls-contrast="smart"] .ls-badges-wrap:not([data-style="bare"])[data-top="dark"] .ls-rowbox--top .ls-u:not(.has-flag),body[data-ls-contrast="smart"] .ls-badges-wrap:not([data-style="bare"])[data-bot="dark"] .ls-rowbox--bot .ls-u:not(.has-flag){border-color:rgba(255,255,255,.42) !important}',
         'body[data-ls-contrast="smart"] .ls-badges-wrap[data-top="light"] .ls-mstrip--top{background:linear-gradient(to bottom,rgba(0,0,0,.97),rgba(0,0,0,.75) 60%,rgba(0,0,0,0)) !important}',
         'body[data-ls-contrast="smart"] .ls-badges-wrap[data-bot="light"] .ls-mstrip--bot{background:linear-gradient(to top,rgba(0,0,0,.97),rgba(0,0,0,.78) 60%,rgba(0,0,0,0)) !important}',
         'body:not([data-ls-contrast="soft"]) .ls-badges-wrap .ls-u.has-flag .ls-flag{box-shadow:0 0 0 .1em rgba(0,0,0,.6),0 0 .5em rgba(0,0,0,.7)}'
@@ -1073,12 +1078,12 @@
         }
     }
 
-    var STYLES = ['panel', 'neon', 'appletv', 'gold', 'minimal', 'color'];
-    var PANEL_SKINS = ['panel', 'neon', 'appletv', 'gold'];
+    var STYLES = ['bare', 'panel', 'neon', 'appletv', 'gold', 'minimal', 'color'];
+    var PANEL_SKINS = ['bare', 'panel', 'neon', 'appletv', 'gold'];
 
     function badgeStyle() {
         var st = Lampa.Storage.get(ID + '_style', 'theme') + '';
-        if (st === 'theme') st = THEME_BADGES[suiTheme()] || 'panel';
+        if (st === 'theme') st = 'bare'; // без плашок і рамок: лише текст і значки
         return STYLES.indexOf(st) >= 0 ? st : 'panel';
     }
 
