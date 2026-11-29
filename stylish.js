@@ -3460,18 +3460,22 @@
         }, 250);
     }
 
+    function logoDbg(msg) { try { if (S('logo_debug', false) === true || S('logo_debug', false) === 'true') Lampa.Noty.show('Лого: ' + msg); } catch (e) { } }
     function applyLogo(root, m) {
+        logoDbg('старт, тема ' + ((activeStyle() || {}).id || 'без теми'));
         if (styleIs('appletv')) return appleLogoFix(root, m);
         var t = titleEl(root);
+        logoDbg(t.length ? 'назва знайдена' : 'НЕ знайдено місце назви');
         if (!t.length) return;
         if (t.data('sui-orig') == null) t.data('sui-orig', t.html());
         restoreTitle(t);
-        if (!on('logo')) return;
-        if (String(S('logo_mode', '0')) === '1') return textTitle(root, t);
+        if (!on('logo')) return logoDbg('вимкнено');
+        if (String(S('logo_mode', '0')) === '1') { logoDbg('режим «текст»'); return textTitle(root, t); }
         var type = S('logo_type', 'logo'), lang = S('logo_lang', 'uk') || Lampa.Storage.get('language', 'uk');
         var kind = type.indexOf('poster') === 0 ? 'posters' : type.indexOf('backdrop') === 0 ? 'backdrops' : 'logos';
         var ck = (isTv(m) ? 'tv' : 'movie') + m.id + '_' + type + '_' + lang + '_v2';
         var show = function (path) {
+            logoDbg(path ? 'є лого ' + path.slice(0, 12) : 'лого немає на TMDB');
             if (!path) return textTitle(root, t);
             var src = 'https://image.tmdb.org/t/p/' + S('logo_quality', 'original') + path.replace(/\.svg$/, '.png');
             try { if (Lampa.TMDB && Lampa.TMDB.image) src = Lampa.TMDB.image('t/p/' + S('logo_quality', 'original') + path.replace(/\.svg$/, '.png')); } catch (e) { }
@@ -3479,6 +3483,7 @@
             img.crossOrigin = 'anonymous';
             img.className = 'sui-logo-img';
             img.onload = function () {
+                logoDbg('картинка завантажена (спроба ' + (step + 1) + ')');
                 var w = S('logo_w', 'auto'), h = S('logo_h', kind === 'logos' ? '15vh' : '40vh');
                 img.style.width = w === 'auto' ? 'auto' : w;
                 img.style.maxWidth = w === 'auto' ? (kind === 'logos' ? (landscape() ? '50vw' : '90vw') : '100%') : w;
@@ -3493,6 +3498,7 @@
             var step = 0, direct = 'https://image.tmdb.org/t/p/' + S('logo_quality', 'original') + path.replace(/\.svg$/, '.png');
             img.onerror = function () {
                 step++;
+                logoDbg('помилка картинки, спроба ' + step);
                 if (step === 1 && direct !== src) { img.src = direct; return; }
                 if (step <= 2) { img.removeAttribute('crossorigin'); img.crossOrigin = null; img.src = src + (src.indexOf('?') < 0 ? '?' : '&') + 'nc=1'; return; }
                 cacheSet('sui_img', ck, '', 6 * 3600e3); textTitle(root, t);
@@ -3500,7 +3506,7 @@
             img.src = src;
         };
         var c = cacheGet('sui_img', ck, 30 * 864e5);
-        if (c !== undefined && c !== null) return show(c);
+        if (c !== undefined && c !== null) { logoDbg('з кешу'); return show(c); }
         getJSON(tmdbUrl((isTv(m) ? 'tv/' : 'movie/') + m.id + '/images?include_image_language=' + lang + ',en,null'), function (j) {
             var arr = (j && j[kind]) || [], want = type.slice(-3) === '_en' ? ['en'] : type.slice(-3) === '_ua' ? ['uk', 'en'] : [lang, 'en'];
             var pick = null;
@@ -3510,7 +3516,7 @@
             // без лого — перевіряємо знову за 6 год (нові фільми отримують лого пізніше)
             cacheSet('sui_img', ck, p, p ? 30 * 864e5 : 6 * 3600e3);
             show(p);
-        }, function () { show(''); });
+        }, function (err) { logoDbg('TMDB не відповів: ' + err); show(''); });
     }
 
     /* ---- Додаткова назва ---- */
@@ -4437,6 +4443,7 @@
 
         ttl(LOGO, 'logo_head', 'Лого / Постер (Smart)');
         trg(LOGO, 'logo', 'Увімкнути плагін', 'Відображати графічну назву', true);
+        trg(LOGO, 'logo_debug', 'Діагностика лого', 'Показувати повідомлення, що відбувається з лого (для пошуку проблем)', false);
         trg(LOGO, 'logo_move', 'Перенести назву', 'Перемістити назву в лівий верхній кут (горизонтальні екрани)', false);
         trg(LOGO, 'logo_white', 'Автоматичне біле лого', 'Робити темне лого білим', true);
         sel(LOGO, 'logo_mode', 'Режим заміни', '', { '1': 'Текст (вимкнути картинку)', '0': 'Картинка (Лого/Постер)' }, '0');
