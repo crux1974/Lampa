@@ -3489,7 +3489,14 @@
                 t.empty().append(img);
                 placeTitle(root, t);
             };
-            img.onerror = function () { cacheSet('sui_img', ck, '', 6 * 3600e3); textTitle(root, t); };
+            // Проксі картинок Lampac не дає CORS-заголовка — тоді пробуємо напряму TMDB, а далі без CORS (без «білого лого»)
+            var step = 0, direct = 'https://image.tmdb.org/t/p/' + S('logo_quality', 'original') + path.replace(/\.svg$/, '.png');
+            img.onerror = function () {
+                step++;
+                if (step === 1 && direct !== src) { img.src = direct; return; }
+                if (step <= 2) { img.removeAttribute('crossorigin'); img.crossOrigin = null; img.src = src + (src.indexOf('?') < 0 ? '?' : '&') + 'nc=1'; return; }
+                cacheSet('sui_img', ck, '', 6 * 3600e3); textTitle(root, t);
+            };
             img.src = src;
         };
         var c = cacheGet('sui_img', ck, 30 * 864e5);
@@ -6259,7 +6266,13 @@
                 done(lumCache[src]);
             } catch (e) { lumCache[src] = { t: 'mid', b: 'mid' }; }
         };
-        im.onerror = function () { lumCache[src] = { t: 'mid', b: 'mid' }; };
+        var tried = false;
+        im.onerror = function () {
+            // проксі картинок Lampac без CORS — пробуємо той самий постер напряму з TMDB
+            var k = src.indexOf('/t/p/');
+            if (!tried && k > 0 && src.indexOf('image.tmdb.org') < 0) { tried = true; im.src = 'https://image.tmdb.org' + src.slice(k); return; }
+            lumCache[src] = { t: 'mid', b: 'mid' };
+        };
         im.src = src;
     }
 
@@ -6676,6 +6689,8 @@
                 done('rgba(' + Math.max(0, r | 0) + ',' + Math.max(0, g | 0) + ',' + Math.max(0, b | 0) + ',.9)');
             } catch (e) { }
         };
+        var tried = false;
+        im.onerror = function () { var k = src.indexOf('/t/p/'); if (!tried && k > 0) { tried = true; im.src = 'https://image.tmdb.org' + src.slice(k); } };
         im.src = src;
     }
 
@@ -6886,7 +6901,7 @@
             if (!c || c.name !== 'full_start') return;
             var box = root.find('.full-start-new__buttons, .full-start__buttons').first();
             var btn = box.find('.button--play:not(.hide)').first();
-            if (!btn.length) btn = box.find('.view--online:not(.hide)').first();
+            if (!btn.length) btn = box.find('.view--online:not(.hide):not(.shots-view-button)').first();
             if (!btn.length) btn = box.find('.button--priority:not(.hide)').first();
             if (!btn.length) btn = box.find('.full-start__button.selector:not(.hide)').first();
             if (!btn.length || btn.hasClass('focus')) return;
