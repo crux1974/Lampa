@@ -46,8 +46,10 @@ me["id"], me["ids"], me["group"] = ids[0], ids[1:], 1
 kit = c.setdefault("kit", {})
 kit.update({"enable": True, "uidIdentity": True, "path": KIT, "configCheckIntervalSeconds": 10, "cacheToSeconds": 10})
 fx = c.setdefault("Filmix", {})
-fx["enable"] = False
-fx.pop("group", None); fx.pop("group_hide", None)
+# Filmix (серверний Pro) — лише своїм пристроям (група 1); чужі його не бачать
+fx["enable"] = True
+fx["group"] = 1
+fx["group_hide"] = True
 for k in ("FilmixTV", "FilmixPartner"):
     sec = c.get(k)
     if isinstance(sec, dict):
@@ -123,4 +125,11 @@ fi
 sleep 2
 echo "5) Перевірка: Filmix-вхід → $(curl -s -o /dev/null -w '%{http_code}' 'https://92-5-178-165.sslip.io/jm/filmix/status?token=testdevice1') (має бути 200)"
 echo "   чужий пристрій → $(curl -s -o /dev/null -w '%{http_code}' 'https://92-5-178-165.sslip.io/jm/owners?box_mac=nobody') (має бути 403)"
+echo "6) Filmix для своїх і чужих:"
+OWN=$(head -1 /var/lib/jmerge/owners)
+Q="id=693134&title=Dune&original_title=Dune%3A%20Part%20Two&year=2024&source=tmdb&serial=0&original_language=en"
+for who in "token=$OWN" "token=nobody123"; do
+  r=$(curl -s -m 40 "http://127.0.0.1:9118/lite/events?$Q&$who")
+  echo "   ${who%%=*} ${who#*=}: filmix $(echo "$r" | grep -o -i 'lite/filmix' | head -1 | grep -q . && echo ТАК || echo ні)"
+done
 echo "Готово. У Lampa на своєму пристрої: Налаштування → ID для сервера → «Свої пристрої»."
