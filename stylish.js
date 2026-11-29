@@ -38,7 +38,7 @@
     'use strict';
 
 
-    var SUI_VERSION = '3.0.11291854';
+    var SUI_VERSION = '3.0.11291912';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3460,7 +3460,7 @@
         }, 250);
     }
 
-    function logoDbg(msg) { try { if (S('logo_debug', false) === true || S('logo_debug', false) === 'true') Lampa.Noty.show('Лого: ' + msg); } catch (e) { } }
+    function logoDbg(msg) { try { if (S('logo_debug', false) === true || S('logo_debug', false) === 'true') Lampa.Noty.show('Лого: ' + msg, { time: 12000 }); } catch (e) { } }
     function applyLogo(root, m) {
         logoDbg('старт, тема ' + ((activeStyle() || {}).id || 'без теми'));
         if (styleIs('appletv')) return appleLogoFix(root, m);
@@ -3510,25 +3510,27 @@
         // Кілька джерел: проксі TMDB у Lampa (буває, віддає лише картинки без мови),
         // потім напряму TMDB, потім проксі твого сервера
         var ipath = (isTv(m) ? 'tv/' : 'movie/') + m.id + '/images?include_image_language=' + lang + ',en,null';
-        var key = ''; try { key = Lampa.Storage.get('interface_mod_new_tmdb_api_key', '') || Lampa.TMDB.key(); } catch (e) { }
+        var key = '4ef0d7355d9ffb5151e987764708ce96'; try { key = Lampa.TMDB.key() || key; } catch (e) { }
         var srcs = [tmdbUrl(ipath), 'https://api.themoviedb.org/3/' + ipath + '&api_key=' + key, location.origin + '/tmdb/api/3/' + ipath + '&api_key=' + key];
-        var failed = false;
+        var failed = false, report = [];
+        function sum(final) { report.push(final); logoDbg(report.join(' · ')); }
         (function next(i) {
             if (i >= srcs.length) {
-                logoDbg(failed ? 'жодне джерело TMDB не відповіло' : 'лого немає на TMDB');
+                sum(failed ? 'жодне джерело не дало лого' : 'лого немає на TMDB');
                 if (!failed) cacheSet('sui_img', ck, '', 6 * 3600e3);
                 return show('');
             }
             getJSON(srcs[i], function (j) {
                 var arr = (j && j[kind]) || [], want = type.slice(-3) === '_en' ? ['en'] : type.slice(-3) === '_ua' ? ['uk', 'en'] : [lang, 'en'];
-                logoDbg('джерело ' + (i + 1) + ': картинок ' + arr.length);
+                report.push((i + 1) + ': ' + arr.length + ' шт');
                 if (!arr.length) return next(i + 1);
                 var pick = null;
                 want.some(function (l) { for (var k = 0; k < arr.length; k++) if (arr[k].iso_639_1 === l) { pick = arr[k]; return true; } return false; });
                 if (!pick) pick = arr[0];
                 cacheSet('sui_img', ck, pick.file_path, 30 * 864e5);
+                sum('беру ' + (pick.iso_639_1 || 'без мови'));
                 show(pick.file_path);
-            }, function (err) { failed = true; logoDbg('джерело ' + (i + 1) + ' не відповіло: ' + err); next(i + 1); });
+            }, function (err) { failed = true; report.push((i + 1) + ': ' + err); next(i + 1); });
         })(0);
     }
 
