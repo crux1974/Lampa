@@ -3429,8 +3429,39 @@
         t.css({ 'font-size': S('logo_text_size', '3.0em'), 'white-space': 'normal', 'line-height': 1.2, 'max-width': w === 'auto' ? (landscape() ? '50vw' : '90vw') : w, 'max-height': h === 'auto' ? 'none' : h });
         placeTitle(root, t);
     }
+    /* Apple TV (Applecation) шукає лого лише мовою інтерфейсу + без мови і пропускає англійські —
+       тоді показує текст. Догружаємо лого самі: UA → EN → будь-яке. */
+    function appleLogoFix(root, m) {
+        if (!on('logo')) return;
+        var tries = 0;
+        var t = setInterval(function () {
+            if (++tries > 12) return clearInterval(t);
+            var box = root.find('.applecation__logo');
+            if (!box.length) return;
+            if (box.find('img').length) return clearInterval(t);
+            if (tries < 6) return; // даємо Applecation ~1,5 с на власне лого
+            clearInterval(t);
+            var lang = S('logo_lang', 'uk') || Lampa.Storage.get('language', 'uk');
+            getJSON(tmdbUrl((isTv(m) ? 'tv/' : 'movie/') + m.id + '/images?include_image_language=' + lang + ',en,null'), function (j) {
+                var arr = (j && j.logos) || [], pick = null;
+                [lang, 'en', null].some(function (l) { for (var i = 0; i < arr.length; i++) if (arr[i].iso_639_1 === l) { pick = arr[i]; return true; } return false; });
+                if (!pick && arr.length) pick = arr[0];
+                if (!pick || box.find('img').length) return;
+                var path = pick.file_path.replace(/\.svg$/, '.png');
+                var src = 'https://image.tmdb.org/t/p/w500' + path;
+                try { if (Lampa.TMDB && Lampa.TMDB.image) src = Lampa.TMDB.image('/t/p/w500' + path); } catch (e) { }
+                var img = new Image();
+                img.onload = function () {
+                    box.html('').append(img).addClass('loaded');
+                    root.find('.applecation__content-wrapper .full-start-new__title, .full-start-new__title').first().hide();
+                };
+                img.src = src;
+            });
+        }, 250);
+    }
+
     function applyLogo(root, m) {
-        if (styleIs('appletv')) return;
+        if (styleIs('appletv')) return appleLogoFix(root, m);
         var t = titleEl(root);
         if (!t.length) return;
         if (t.data('sui-orig') == null) t.data('sui-orig', t.html());
