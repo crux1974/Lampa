@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""Збирає stylish2.js = Стильний інтерфейс 3.0:
+   [прелюдія: свій стиль на пристрої] + основа (stylish2) + src/posters.js + src/sui3.js"""
+import re
+MARK = '\n/* ===== SUI3 MODULES (зібрано tools_build_stylish.py) ===== */\n'
+PRE_A = '/* ===== SUI3 PRELUDE ===== */\n'
+PRE_B = '/* ===== /SUI3 PRELUDE ===== */\n'
+s = open('stylish2.js', encoding='utf-8').read()
+if MARK in s:
+    s = s[:s.index(MARK)]
+if s.startswith(PRE_A):
+    s = s[s.index(PRE_B) + len(PRE_B):]
+s = s.replace("var SUI_VERSION = '2.0.0';", "var SUI_VERSION = '3.0.0';")
+prelude = PRE_A + """/* Стильний інтерфейс 3.0 — «Свій стиль на цьому пристрої»: до старту, щоб тема з CUB не перебила */
+(function () { try { if (localStorage.getItem('sui_dev_on') === '1') { var d = localStorage.getItem('sui_dev_style'); if (d !== null) localStorage.setItem('sui_style_active', d); } } catch (e) {} })();
+""" + PRE_B
+out = prelude + s.rstrip() + '\n' + MARK + open('src/posters.js', encoding='utf-8').read().rstrip() + '\n\n' + open('src/sui3.js', encoding='utf-8').read()
+open('stylish2.js', 'w', encoding='utf-8').write(out)
+print('stylish2.js:', len(out), 'байт')
