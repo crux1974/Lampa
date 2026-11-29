@@ -3697,6 +3697,9 @@
         uatorData(m, function (r) { box.html(uatorHtml(r, false)); });
     }
     function uatorCard(el) {
+        // 3.0: на постерах Uator не малюємо — доріжки показує «5. Постери й серіали»; Uator лишається в картці фільму
+        if (el) { var o0 = el.querySelector('.sui-uat-card'); if (o0) o0.parentNode.removeChild(o0); }
+        return;
         if (!on('uator') || !el || el.__sui_ua || styleIs('obsidian')) return;
         var d = el.card_data;
         if (!d || !d.id) return;
