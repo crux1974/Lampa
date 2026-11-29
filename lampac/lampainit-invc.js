@@ -30,8 +30,9 @@ try {
  * Код плагінів не копіюється — вантажиться оригінал автора через проксі. */
 (function () {
   var MAP = {};
-  // http-плагіни — лише коли сторінка https
-  if (location.protocol === 'https:') MAP['http://lampaua.mooo.com'] = '/ext/lampaua';
+  // LampaUA (buttons.js, myid.js…) — завжди через сервер: з дому їх ріже фільтр VPN (безкоштовні DDNS-домени)
+  MAP['http://lampaua.mooo.com'] = '/ext/ua';
+  MAP['https://lampaua.mooo.com'] = '/ext/ua';
   // сайти, недоступні з дому (через VPN/фільтри) — завжди через сервер
   MAP['https://num.jac-red.ru'] = '/ext/numred';
   MAP['http://num.jac-red.ru'] = '/ext/numred';
