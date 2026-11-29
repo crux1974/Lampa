@@ -10,7 +10,9 @@ if MARK in s:
     s = s[:s.index(MARK)]
 if s.startswith(PRE_A):
     s = s[s.index(PRE_B) + len(PRE_B):]
-s = s.replace("var SUI_VERSION = '2.0.0';", "var SUI_VERSION = '3.0.0';")
+import datetime
+ver = '3.0.' + datetime.datetime.utcnow().strftime('%m%d%H%M')
+s = re.sub(r"var SUI_VERSION = '[^']*';", "var SUI_VERSION = '" + ver + "';", s, count=1)
 prelude = PRE_A + """/* Стильний інтерфейс 3.0 — «Свій стиль на цьому пристрої»: до старту, щоб тема з CUB не перебила */
 (function () { try { if (localStorage.getItem('sui_dev_on') === '1') { var d = localStorage.getItem('sui_dev_style'); if (d !== null) localStorage.setItem('sui_style_active', d); } } catch (e) {} })();
 """ + PRE_B
