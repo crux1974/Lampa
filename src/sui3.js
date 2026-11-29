@@ -272,17 +272,21 @@
         if (!on('play_focus', true)) return;
         var root;
         try { root = e.object.activity.render(); } catch (x) { return; }
-        var tries = 0;
+        var touched = false, n = 0;
+        function key() { touched = true; }
+        // перші 4 с: поки користувач нічого не натиснув — тримаємо фокус на «Дивитись»/«Онлайн»
+        // (студії, лого й інші елементи можуть з'явитися пізніше і забрати фокус)
+        setTimeout(function () { document.addEventListener('keydown', key, true); }, 50);
         var t = setInterval(function () {
-            if (++tries > 20) return clearInterval(t);
+            if (touched || ++n > 27) { clearInterval(t); document.removeEventListener('keydown', key, true); return; }
             var c = Lampa.Controller.enabled && Lampa.Controller.enabled();
             if (!c || c.name !== 'full_start') return;
             var box = root.find('.full-start-new__buttons, .full-start__buttons').first();
             var btn = box.find('.button--play:not(.hide)').first();
+            if (!btn.length) btn = box.find('.view--online:not(.hide)').first();
             if (!btn.length) btn = box.find('.button--priority:not(.hide)').first();
             if (!btn.length) btn = box.find('.full-start__button.selector:not(.hide)').first();
-            if (!btn.length) return;
-            clearInterval(t);
+            if (!btn.length || btn.hasClass('focus')) return;
             Lampa.Controller.collectionFocus(btn[0], root.find('.full-start-new, .full-start').first());
         }, 150);
     }
