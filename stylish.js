@@ -38,7 +38,7 @@
     'use strict';
 
 
-    var SUI_VERSION = '3.0.11291824';
+    var SUI_VERSION = '3.0.11291854';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3473,9 +3473,9 @@
         if (String(S('logo_mode', '0')) === '1') { logoDbg('режим «текст»'); return textTitle(root, t); }
         var type = S('logo_type', 'logo'), lang = S('logo_lang', 'uk') || Lampa.Storage.get('language', 'uk');
         var kind = type.indexOf('poster') === 0 ? 'posters' : type.indexOf('backdrop') === 0 ? 'backdrops' : 'logos';
-        var ck = (isTv(m) ? 'tv' : 'movie') + m.id + '_' + type + '_' + lang + '_v2';
+        var ck = (isTv(m) ? 'tv' : 'movie') + m.id + '_' + type + '_' + lang + '_v3';
         var show = function (path) {
-            logoDbg(path ? 'є лого ' + path.slice(0, 12) : 'лого немає на TMDB');
+            if (path) logoDbg('є лого ' + path.slice(0, 12));
             if (!path) return textTitle(root, t);
             var src = 'https://image.tmdb.org/t/p/' + S('logo_quality', 'original') + path.replace(/\.svg$/, '.png');
             try { if (Lampa.TMDB && Lampa.TMDB.image) src = Lampa.TMDB.image('t/p/' + S('logo_quality', 'original') + path.replace(/\.svg$/, '.png')); } catch (e) { }
@@ -3507,16 +3507,29 @@
         };
         var c = cacheGet('sui_img', ck, 30 * 864e5);
         if (c !== undefined && c !== null) { logoDbg('з кешу'); return show(c); }
-        getJSON(tmdbUrl((isTv(m) ? 'tv/' : 'movie/') + m.id + '/images?include_image_language=' + lang + ',en,null'), function (j) {
-            var arr = (j && j[kind]) || [], want = type.slice(-3) === '_en' ? ['en'] : type.slice(-3) === '_ua' ? ['uk', 'en'] : [lang, 'en'];
-            var pick = null;
-            want.some(function (l) { for (var i = 0; i < arr.length; i++) if (arr[i].iso_639_1 === l) { pick = arr[i]; return true; } return false; });
-            if (!pick && arr.length) pick = arr[0];
-            var p = pick ? pick.file_path : '';
-            // без лого — перевіряємо знову за 6 год (нові фільми отримують лого пізніше)
-            cacheSet('sui_img', ck, p, p ? 30 * 864e5 : 6 * 3600e3);
-            show(p);
-        }, function (err) { logoDbg('TMDB не відповів: ' + err); show(''); });
+        // Кілька джерел: проксі TMDB у Lampa (буває, віддає лише картинки без мови),
+        // потім напряму TMDB, потім проксі твого сервера
+        var ipath = (isTv(m) ? 'tv/' : 'movie/') + m.id + '/images?include_image_language=' + lang + ',en,null';
+        var key = ''; try { key = Lampa.Storage.get('interface_mod_new_tmdb_api_key', '') || Lampa.TMDB.key(); } catch (e) { }
+        var srcs = [tmdbUrl(ipath), 'https://api.themoviedb.org/3/' + ipath + '&api_key=' + key, location.origin + '/tmdb/api/3/' + ipath + '&api_key=' + key];
+        var failed = false;
+        (function next(i) {
+            if (i >= srcs.length) {
+                logoDbg(failed ? 'жодне джерело TMDB не відповіло' : 'лого немає на TMDB');
+                if (!failed) cacheSet('sui_img', ck, '', 6 * 3600e3);
+                return show('');
+            }
+            getJSON(srcs[i], function (j) {
+                var arr = (j && j[kind]) || [], want = type.slice(-3) === '_en' ? ['en'] : type.slice(-3) === '_ua' ? ['uk', 'en'] : [lang, 'en'];
+                logoDbg('джерело ' + (i + 1) + ': картинок ' + arr.length);
+                if (!arr.length) return next(i + 1);
+                var pick = null;
+                want.some(function (l) { for (var k = 0; k < arr.length; k++) if (arr[k].iso_639_1 === l) { pick = arr[k]; return true; } return false; });
+                if (!pick) pick = arr[0];
+                cacheSet('sui_img', ck, pick.file_path, 30 * 864e5);
+                show(pick.file_path);
+            }, function (err) { failed = true; logoDbg('джерело ' + (i + 1) + ' не відповіло: ' + err); next(i + 1); });
+        })(0);
     }
 
     /* ---- Додаткова назва ---- */
