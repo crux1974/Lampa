@@ -1694,7 +1694,13 @@
                 done(lumCache[src]);
             } catch (e) { lumCache[src] = { t: 'mid', b: 'mid' }; }
         };
-        im.onerror = function () { lumCache[src] = { t: 'mid', b: 'mid' }; };
+        var tried = false;
+        im.onerror = function () {
+            // проксі картинок Lampac без CORS — пробуємо той самий постер напряму з TMDB
+            var k = src.indexOf('/t/p/');
+            if (!tried && k > 0 && src.indexOf('image.tmdb.org') < 0) { tried = true; im.src = 'https://image.tmdb.org' + src.slice(k); return; }
+            lumCache[src] = { t: 'mid', b: 'mid' };
+        };
         im.src = src;
     }
 

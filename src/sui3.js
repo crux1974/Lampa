@@ -73,6 +73,8 @@
                 done('rgba(' + Math.max(0, r | 0) + ',' + Math.max(0, g | 0) + ',' + Math.max(0, b | 0) + ',.9)');
             } catch (e) { }
         };
+        var tried = false;
+        im.onerror = function () { var k = src.indexOf('/t/p/'); if (!tried && k > 0) { tried = true; im.src = 'https://image.tmdb.org' + src.slice(k); } };
         im.src = src;
     }
 
@@ -283,7 +285,7 @@
             if (!c || c.name !== 'full_start') return;
             var box = root.find('.full-start-new__buttons, .full-start__buttons').first();
             var btn = box.find('.button--play:not(.hide)').first();
-            if (!btn.length) btn = box.find('.view--online:not(.hide)').first();
+            if (!btn.length) btn = box.find('.view--online:not(.hide):not(.shots-view-button)').first();
             if (!btn.length) btn = box.find('.button--priority:not(.hide)').first();
             if (!btn.length) btn = box.find('.full-start__button.selector:not(.hide)').first();
             if (!btn.length || btn.hasClass('focus')) return;
