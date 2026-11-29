@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Збирає stylish.js = Стильний інтерфейс 3.0:
-   [прелюдія: свій стиль на пристрої] + основа + src/posters.js + src/sui3.js"""
+   [прелюдія: свій стиль на пристрої] + основа + src/posters.js + src/sui3.js + src/extras.js"""
 import re
 MARK = '\n/* ===== SUI3 MODULES (зібрано tools_build_stylish.py) ===== */\n'
 PRE_A = '/* ===== SUI3 PRELUDE ===== */\n'
@@ -11,11 +11,11 @@ if MARK in s:
 if s.startswith(PRE_A):
     s = s[s.index(PRE_B) + len(PRE_B):]
 import datetime
-ver = '3.0.' + datetime.datetime.utcnow().strftime('%m%d%H%M')
+ver = '3.0.' + datetime.datetime.now(datetime.timezone.utc).strftime('%m%d%H%M')
 s = re.sub(r"var SUI_VERSION = '[^']*';", "var SUI_VERSION = '" + ver + "';", s, count=1)
 prelude = PRE_A + """/* Стильний інтерфейс 3.0 — «Свій стиль на цьому пристрої»: до старту, щоб тема з CUB не перебила */
 (function () { try { if (localStorage.getItem('sui_dev_on') === '1') { var d = localStorage.getItem('sui_dev_style'); if (d !== null) localStorage.setItem('sui_style_active', d); } } catch (e) {} })();
 """ + PRE_B
-out = prelude + s.rstrip() + '\n' + MARK + open('src/posters.js', encoding='utf-8').read().rstrip() + '\n\n' + open('src/sui3.js', encoding='utf-8').read()
+out = prelude + s.rstrip() + '\n' + MARK + open('src/posters.js', encoding='utf-8').read().rstrip() + '\n\n' + open('src/sui3.js', encoding='utf-8').read().rstrip() + '\n\n' + open('src/extras.js', encoding='utf-8').read()
 open('stylish.js', 'w', encoding='utf-8').write(out)
 print('stylish.js:', len(out), 'байт')
