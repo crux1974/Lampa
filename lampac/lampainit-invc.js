@@ -29,8 +29,12 @@ try {
  * («змішаний вміст»). Тому адреси з MAP непомітно переводимо на наш сервер, який проксіює їх (Caddy: /ext/...).
  * Код плагінів не копіюється — вантажиться оригінал автора через проксі. */
 (function () {
-  if (location.protocol !== 'https:') return;
-  var MAP = { 'http://lampaua.mooo.com': '/ext/lampaua' };
+  var MAP = {};
+  // http-плагіни — лише коли сторінка https
+  if (location.protocol === 'https:') MAP['http://lampaua.mooo.com'] = '/ext/lampaua';
+  // сайти, недоступні з дому (через VPN/фільтри) — завжди через сервер
+  MAP['https://num.jac-red.ru'] = '/ext/numred';
+  MAP['http://num.jac-red.ru'] = '/ext/numred';
   function fix(u) {
     if (typeof u !== 'string') return u;
     for (var k in MAP) {
