@@ -3439,7 +3439,7 @@
         if (String(S('logo_mode', '0')) === '1') return textTitle(root, t);
         var type = S('logo_type', 'logo'), lang = S('logo_lang', 'uk') || Lampa.Storage.get('language', 'uk');
         var kind = type.indexOf('poster') === 0 ? 'posters' : type.indexOf('backdrop') === 0 ? 'backdrops' : 'logos';
-        var ck = (isTv(m) ? 'tv' : 'movie') + m.id + '_' + type + '_' + lang;
+        var ck = (isTv(m) ? 'tv' : 'movie') + m.id + '_' + type + '_' + lang + '_v2';
         var show = function (path) {
             if (!path) return textTitle(root, t);
             var src = 'https://image.tmdb.org/t/p/' + S('logo_quality', 'original') + path.replace(/\.svg$/, '.png');
@@ -3458,7 +3458,7 @@
                 t.empty().append(img);
                 placeTitle(root, t);
             };
-            img.onerror = function () { cacheSet('sui_img', ck, '', 864e5); textTitle(root, t); };
+            img.onerror = function () { cacheSet('sui_img', ck, '', 6 * 3600e3); textTitle(root, t); };
             img.src = src;
         };
         var c = cacheGet('sui_img', ck, 30 * 864e5);
@@ -3469,7 +3469,8 @@
             want.some(function (l) { for (var i = 0; i < arr.length; i++) if (arr[i].iso_639_1 === l) { pick = arr[i]; return true; } return false; });
             if (!pick && arr.length) pick = arr[0];
             var p = pick ? pick.file_path : '';
-            cacheSet('sui_img', ck, p, 30 * 864e5);
+            // без лого — перевіряємо знову за 6 год (нові фільми отримують лого пізніше)
+            cacheSet('sui_img', ck, p, p ? 30 * 864e5 : 6 * 3600e3);
             show(p);
         }, function () { show(''); });
     }
