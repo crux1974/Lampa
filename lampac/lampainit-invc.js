@@ -58,16 +58,18 @@ try {
 })();
 
 /* 4) Наші плагіни для всіх пристроїв, що відкривають цей сервер:
- *    «ID для сервера»: свої пристрої і «Мій Filmix» (свій акаунт Filmix у звичайних балансерах) */
+ *    «ID для сервера» (свої пристрої, «Мій Filmix») і редактор кнопок LampaUA */
 lampainit_invc.appload = function () {
-  var list = ['https://crux1974.github.io/Lampa/moi_id.js'];
   function has(n) { var a = document.scripts; for (var i = 0; i < a.length; i++) if ((a[i].src || '').indexOf(n) >= 0) return true; return false; }
-  list.forEach(function (u) {
-    var name = u.split('/').pop();
-    if (has(name)) return;
+  function add(u) {
+    if (has(u.split('/').pop())) return;
     var s = document.createElement('script'); s.src = u; s.async = true;
     (document.head || document.documentElement).appendChild(s);
-  });
+  }
+  add('https://crux1974.github.io/Lampa/moi_id.js');
+  // редактор кнопок від LampaUA (оригінал автора; на https іде через міст /ext/lampaua).
+  // Трохи пізніше — щоб не завантажити вдруге, якщо він уже є серед плагінів CUB.
+  setTimeout(function () { add('http://lampaua.mooo.com/buttons.js'); }, 6000);
 };
 lampainit_invc.appready = function () {};
 lampainit_invc.first_initiale = function () {};

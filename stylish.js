@@ -6835,6 +6835,29 @@
     }
     function devOn() { try { return localStorage.getItem('sui_dev_on') === '1'; } catch (e) { return false; } }
 
+
+    /* =====================================================================
+     * 5. Фокус на «Дивитись» при відкритті картки
+     * ===================================================================== */
+    function focusPlay(e) {
+        if (!on('play_focus', true)) return;
+        var root;
+        try { root = e.object.activity.render(); } catch (x) { return; }
+        var tries = 0;
+        var t = setInterval(function () {
+            if (++tries > 20) return clearInterval(t);
+            var c = Lampa.Controller.enabled && Lampa.Controller.enabled();
+            if (!c || c.name !== 'full_start') return;
+            var box = root.find('.full-start-new__buttons, .full-start__buttons').first();
+            var btn = box.find('.button--play:not(.hide)').first();
+            if (!btn.length) btn = box.find('.button--priority:not(.hide)').first();
+            if (!btn.length) btn = box.find('.full-start__button.selector:not(.hide)').first();
+            if (!btn.length) return;
+            clearInterval(t);
+            Lampa.Controller.collectionFocus(btn[0], root.find('.full-start-new, .full-start').first());
+        }, 150);
+    }
+
     /* =====================================================================
      * Налаштування: «6. Особливе»
      * ===================================================================== */
@@ -6848,6 +6871,8 @@
         add({ component: SP, param: { name: P + 'h1', type: 'title' }, field: { name: 'Ambilight у картці фільму' } });
         add({ component: SP, param: { name: P + 'amb', type: 'trigger', 'default': true }, field: { name: 'Сяйво кольору постера', description: 'М\'яке світіння по краях екрана в кольорі фільму' }, onChange: function () { if (!on('amb', true)) ambHide(); } });
         add({ component: SP, param: { name: P + 'amb_power', type: 'select', values: { low: 'Слабке', mid: 'Середнє', high: 'Сильне' }, 'default': 'mid' }, field: { name: 'Сила сяйва' } });
+
+        add({ component: SP, param: { name: P + 'play_focus', type: 'trigger', 'default': true }, field: { name: 'Фокус на «Дивитись»', description: 'При відкритті картки фільму виділена кнопка «Дивитись»' } });
 
         add({ component: SP, param: { name: P + 'h2', type: 'title' }, field: { name: 'Моя озвучка' } });
         add({ component: SP, param: { name: P + 'voices_on', type: 'trigger', 'default': true }, field: { name: 'Підсвічувати мою озвучку', description: 'Жовта зірка й смуга в роздачах і онлайн-балансерах' } });
@@ -6880,7 +6905,7 @@
         devStyleWatch();
 
         Lampa.Listener.follow('full', function (e) {
-            if (e.type === 'complite') ambShow(e.data && e.data.movie);
+            if (e.type === 'complite') { ambShow(e.data && e.data.movie); focusPlay(e); }
         });
         Lampa.Listener.follow('activity', function (e) {
             if (e.type === 'start' && e.component !== 'full') ambHide();
