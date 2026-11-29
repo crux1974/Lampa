@@ -6,7 +6,7 @@ curl -fsSL -H 'Accept: application/vnd.github.raw' "$API/lampainit-invc.js" -o /
 curl -fsSL -H 'Accept: application/vnd.github.raw' "$API/jmerge.py" -o /opt/jmerge.py
 systemctl restart jmerge
 sleep 3
-echo "Плагіни для всіх: $(grep -c 'fx_moi.js' /opt/lampac-ng/plugins/override/lampainit-invc.js) (має бути 1)"
+echo "Плагіни для всіх: $(grep -c "buttons.js" /opt/lampac-ng/plugins/override/lampainit-invc.js) (має бути 1)"
 for h in filmixapp.vip filmixapp.cyou fxapp.biz; do
   echo "  сервер → $h: $(curl -s -o /dev/null -m 10 -w '%{http_code}' "http://$h/api/v2/token_request?user_dev_apk=2.2.13&user_dev_id=test1234test1234&user_dev_token=")"
 done
