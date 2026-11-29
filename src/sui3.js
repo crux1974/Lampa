@@ -336,6 +336,7 @@
     function start() {
         injectCss();
         settings();
+        try { if (window.__suiMemClear) window.__suiMemClear(); } catch (e) { }
         watchVoices();
         devStyleWatch();
 

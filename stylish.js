@@ -38,7 +38,7 @@
     'use strict';
 
 
-    var SUI_VERSION = '3.0.11291912';
+    var SUI_VERSION = '3.0.11291922';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4557,10 +4557,16 @@
         btn(AI, 'ai_clear', 'Очистити історію запитів', '', function () { setS('ai_hist', []); Lampa.Storage.set('sui_ai', {}); Lampa.Noty.show('Історію очищено'); });
 
         // ---- пам'ять ----
-        btn(SUI, 'mem_clear', 'Очистити кеш (пам’ять: ' + kb(lsSize()) + ')', 'Кеші постерів, лого, Uator і стилів. Розширення й налаштування не зачіпаються. Допомагає, коли Lampa не зберігає додані плагіни', function () {
-            var before = lsSize(); clearCaches(true);
-            Lampa.Noty.show('Звільнено ' + kb(before - lsSize()) + ' — тепер додайте плагін ще раз');
-        });
+        // додається останнім пунктом меню — після «5» і «6» (їх реєструють модулі нижче)
+        var memDone = false;
+        window.__suiMemClear = function () {
+            if (memDone) return; memDone = true;
+            btn(SUI, 'mem_clear', 'Очистити кеш (пам’ять: ' + kb(lsSize()) + ')', 'Кеші постерів, лого, Uator і стилів. Розширення й налаштування не зачіпаються. Допомагає, коли Lampa не зберігає додані плагіни', function () {
+                var before = lsSize(); clearCaches(true);
+                Lampa.Noty.show('Звільнено ' + kb(before - lsSize()) + ' — тепер додайте плагін ще раз');
+            });
+        };
+        setTimeout(function () { window.__suiMemClear(); }, 3000);
     }
 
     function start() {
@@ -6974,6 +6980,7 @@
     function start() {
         injectCss();
         settings();
+        try { if (window.__suiMemClear) window.__suiMemClear(); } catch (e) { }
         watchVoices();
         devStyleWatch();
 
