@@ -38,7 +38,7 @@
     'use strict';
 
 
-    var SUI_VERSION = '3.0.11302116';
+    var SUI_VERSION = '3.0.11302118';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4807,7 +4807,7 @@
                 values: { spark: 'Іскра (без рамок, з іконками)', tablo: 'Табло (перекидні літери, 3D)', bolt: 'Блискавка (3D-бруски)', obsid: 'Обсидіан 3D (з іконками)', neon: t('ls_style_neon'), color: t('ls_style_color') },
                 'default': 'spark'
             },
-            field: { name: t('ls_style') },
+            field: { name: t('ls_style'), description: suiTheme() === 'obsidian' ? 'З темою Obsidian: тема сама показує тип, рейтинг, якість, рік і серії — наші мітки (країна, доріжки, статус) стоять справа вгорі й не накладаються' : '' },
             onChange: function () { apply(); redecorate(); }
         });
 
@@ -6241,10 +6241,16 @@
 
         var slots = { tl: [], tc: [], tr: [], bl: [], bc: [], br: [] };
 
+        // Тема Obsidian сама малює тип серіалу (зліва вгорі), рейтинг, якість, рік
+        // і серії (знизу) — наші мітки не дублюємо і ставимо в правий верхній кут
+        var obs = suiTheme() === 'obsidian';
+        var OBS_POS = { country: 1, audio: 2, info: 3 };
+        if (obs) { has.type = has.vote = has.quality = has.year = has.ep = false; }
+
         for (var i = 0; i < LAYOUT_KINDS.length; i++) {
             var kind = LAYOUT_KINDS[i];
             if (!has[kind]) continue;
-            var l = layoutOf(kind);
+            var l = obs ? { pos: 'tr', ord: OBS_POS[kind] || 9 } : layoutOf(kind);
             if (!slots[l.pos]) continue; // приховано
             slots[l.pos].push({ kind: kind, ord: l.ord, idx: i });
         }
