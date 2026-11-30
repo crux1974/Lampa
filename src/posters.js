@@ -2100,6 +2100,10 @@
         if (!data || !view) return;
         // актори, колекції, епізоди тощо — пропускаємо
         if (data.gender !== undefined || data.profile_path || card.classList.contains('card--collection') || card.classList.contains('card-episode')) return;
+        // плитки меню («Головна», «Обране», «Розділи»…) та інші службові картки — без постера/id — пропускаємо
+        if (!data.id || !(data.title || data.name || data.original_title || data.original_name)) return;
+        if (!(data.poster_path || data.backdrop_path || data.img || data.poster || data.cover || data.background_image)) return;
+        if (!view.querySelector('.card__img')) return;
 
         card.ls_done = true;
 
