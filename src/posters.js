@@ -204,7 +204,7 @@
             param: {
                 name: ID + '_style',
                 type: 'select',
-                values: { theme: 'Панель Стильного інтерфейсу (лише букви й значки)', panel: t('ls_style_panel'), neon: t('ls_style_neon'), appletv: t('ls_style_appletv'), gold: t('ls_style_gold'), minimal: t('ls_style_minimal'), color: t('ls_style_color'), tablo: 'Табло (перекидні літери, 3D)' },
+                values: { theme: 'Панель Стильного інтерфейсу (лише букви й значки)', panel: t('ls_style_panel'), neon: t('ls_style_neon'), appletv: t('ls_style_appletv'), gold: t('ls_style_gold'), minimal: t('ls_style_minimal'), color: t('ls_style_color'), tablo: 'Табло (перекидні літери, 3D)', bolt: 'Блискавка (3D-бруски)' },
                 'default': 'theme'
             },
             field: { name: t('ls_style') },
@@ -214,7 +214,7 @@
         Lampa.SettingsApi.addParam({
             component: ID,
             param: { name: ID + '_tablo_anim', type: 'trigger', 'default': true },
-            field: { name: 'Табло: анімація', description: 'Для стилю «Табло»: літери перегортаються один раз, коли відкриваєш категорію' },
+            field: { name: 'Анімація міток', description: 'Для стилів «Табло» і «Блискавка»: анімація один раз, коли картка з’являється на екрані' },
             onChange: function () { redecorate(); }
         });
 
@@ -408,6 +408,7 @@
         appletv: { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
         gold:    { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
         tablo:   { type: ['tl', 1], quality: ['tl', 2], audio: ['tl', 3], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], info: ['br', 1], year: ['br', 2] },
+        bolt:    { type: ['tl', 1], quality: ['tl', 2], audio: ['tl', 3], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], info: ['br', 1], year: ['br', 2] },
         minimal: { ep: ['tl', 1], audio: ['tl', 2], type: ['tc', 1], year: ['tr', 1], country: ['tr', 2], quality: ['bl', 1], info: ['bc', 1], vote: ['br', 1] }
     };
 
@@ -731,6 +732,39 @@
         '@-webkit-keyframes tbFV{0%{-webkit-transform:rotateX(0)}50%{-webkit-transform:rotateX(-90deg)}100%{-webkit-transform:rotateX(0)}}',
         '@keyframes tbFV{0%{transform:rotateX(0)}50%{transform:rotateX(-90deg)}100%{transform:rotateX(0)}}',
         'body[data-ls-contrast] .ls-badges-wrap[data-style="tablo"] .ls-u{text-shadow:none !important;background:none !important;box-shadow:none !important}',
+        /* ================= БЛИСКАВКА (3D-бруски) ================= */
+        '.ls-bx{--c:#1e6bff;--d:#0b2f7a;display:inline-block;padding:.36em .62em .3em;border-radius:.32em;background:var(--c);color:#fff;font:900 .95em/1.1 Roboto,"Segoe UI","LG Smart UI",Arial,sans-serif;letter-spacing:.02em;white-space:nowrap;text-shadow:0 .06em 0 rgba(0,0,0,.35);-webkit-transform:perspective(20em) rotateY(-7deg) rotateX(5deg);transform:perspective(20em) rotateY(-7deg) rotateX(5deg);box-shadow:0 .06em 0 var(--d),0 .12em 0 var(--d),0 .18em 0 var(--d),0 .24em 0 var(--d),0 .3em 0 var(--d),0 .5em .7em rgba(0,0,0,.6),inset 0 .07em 0 rgba(255,255,255,.45)}',
+        '.ls-pos--tr .ls-bx,.ls-pos--br .ls-bx{-webkit-transform:perspective(20em) rotateY(7deg) rotateX(5deg);transform:perspective(20em) rotateY(7deg) rotateX(5deg)}',
+        '.ls-badges-wrap[data-style="bolt"] .ls-pos > *{margin:0 0 .5em 0}',
+        '.ls-badges-wrap[data-style="bolt"] .ls-rowbox--bot{bottom:.8em}',
+        '.bx-type{--c:#ffd400;--d:#8a7200;color:#111;text-shadow:none}',
+        '.bx-type.is-tv{--c:#8b2bff;--d:#45137f;color:#fff}',
+        '.bx-type.is-show{--c:#00c2c7;--d:#005f62;color:#fff}',
+        '.bx-q{--c:#ffffff;--d:#8c8c8c;color:#000;text-shadow:none}',
+        '.bx-au{--c:#1e6bff;--d:#0b2f7a}',
+        '.bx-ctry{--c:#e0001b;--d:#6e000d}',
+        '.bx-flag{--c:#e0001b;--d:#555;min-width:2em;height:1.45em;padding:0;background-size:cover !important;background-position:center !important}',
+        '.bx-ep{--c:#ff7a00;--d:#7f3d00}',
+        '.bx-vote{--c:#00b4ff;--d:#005a80}',
+        '.bx-info{--c:#ff1f8e;--d:#7f0f47}',
+        '.bx-year{--c:#00b030;--d:#005818}',
+        '.ls-badges-wrap[data-style="bolt"] .ls-u.ls-bx{display:inline-block !important;height:auto;padding:.36em .62em .3em !important;border:none !important;border-radius:.32em;font-size:1.05em !important;overflow:visible;background-color:var(--c) !important}',
+        '.ls-badges-wrap[data-style="bolt"] .ls-u.bx-flag{width:2.1em;min-width:2.1em !important;height:1.5em !important;padding:0 !important;background-color:#222 !important;background-position:center !important;background-size:cover !important;background-repeat:no-repeat !important}',
+        '.bx-in{-webkit-animation:bxIn .9s cubic-bezier(.2,.8,.25,1.15) both;animation:bxIn .9s cubic-bezier(.2,.8,.25,1.15) both}',
+        '.bx-in-r{-webkit-animation:bxInR .9s cubic-bezier(.2,.8,.25,1.15) both;animation:bxInR .9s cubic-bezier(.2,.8,.25,1.15) both}',
+        '@-webkit-keyframes bxIn{0%{opacity:0;-webkit-transform:perspective(20em) rotateY(-110deg) rotateX(25deg);-webkit-filter:brightness(3)}20%{opacity:1}60%{-webkit-transform:perspective(20em) rotateY(14deg) rotateX(-6deg);-webkit-filter:brightness(1.4)}100%{opacity:1;-webkit-transform:perspective(20em) rotateY(-7deg) rotateX(5deg);-webkit-filter:brightness(1)}}',
+        '@keyframes bxIn{0%{opacity:0;transform:perspective(20em) rotateY(-110deg) rotateX(25deg);filter:brightness(3)}20%{opacity:1}60%{transform:perspective(20em) rotateY(14deg) rotateX(-6deg);filter:brightness(1.4)}100%{opacity:1;transform:perspective(20em) rotateY(-7deg) rotateX(5deg);filter:brightness(1)}}',
+        '@-webkit-keyframes bxInR{0%{opacity:0;-webkit-transform:perspective(20em) rotateY(110deg) rotateX(25deg);-webkit-filter:brightness(3)}20%{opacity:1}60%{-webkit-transform:perspective(20em) rotateY(-14deg) rotateX(-6deg);-webkit-filter:brightness(1.4)}100%{opacity:1;-webkit-transform:perspective(20em) rotateY(7deg) rotateX(5deg);-webkit-filter:brightness(1)}}',
+        '@keyframes bxInR{0%{opacity:0;transform:perspective(20em) rotateY(110deg) rotateX(25deg);filter:brightness(3)}20%{opacity:1}60%{transform:perspective(20em) rotateY(-14deg) rotateX(-6deg);filter:brightness(1.4)}100%{opacity:1;transform:perspective(20em) rotateY(7deg) rotateX(5deg);filter:brightness(1)}}',
+        '.bx-strike{position:absolute;top:0;width:18%;height:62%;opacity:0;pointer-events:none;-webkit-animation:bxBolt .5s linear both;animation:bxBolt .5s linear both}',
+        '.bx-strike svg{width:100%;height:100%;overflow:visible}',
+        '.bx-strike path{fill:none;stroke:#eef3ff;stroke-width:3;-webkit-filter:drop-shadow(0 0 3px #9db8ff) drop-shadow(0 0 8px #5b7cff);filter:drop-shadow(0 0 3px #9db8ff) drop-shadow(0 0 8px #5b7cff)}',
+        '.bx-flash{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;opacity:0;background:rgba(170,190,255,.45);-webkit-animation:bxFlash .5s linear both;animation:bxFlash .5s linear both}',
+        '@-webkit-keyframes bxBolt{0%{opacity:0}10%{opacity:1}22%{opacity:0}34%{opacity:1}60%,100%{opacity:0}}',
+        '@keyframes bxBolt{0%{opacity:0}10%{opacity:1}22%{opacity:0}34%{opacity:1}60%,100%{opacity:0}}',
+        '@-webkit-keyframes bxFlash{0%{opacity:0}10%{opacity:.8}22%{opacity:0}34%{opacity:.5}60%,100%{opacity:0}}',
+        '@keyframes bxFlash{0%{opacity:0}10%{opacity:.8}22%{opacity:0}34%{opacity:.5}60%,100%{opacity:0}}',
+        '.ls-badges-wrap.tb-wait .bx-in,.ls-badges-wrap.tb-wait .bx-in-r,.ls-badges-wrap.tb-wait .bx-strike,.ls-badges-wrap.tb-wait .bx-flash{-webkit-animation-play-state:paused;animation-play-state:paused}',
         /* ================= ЄДИНА ГЕОМЕТРІЯ (v1.7) ================= */
         '.ls-badges-wrap{font-family:var(--ls-font,inherit)}',
         '.ls-badges-wrap .ls-rowbox{left:.55em;right:.55em}',
@@ -1116,7 +1150,7 @@
         }
     }
 
-    var STYLES = ['bare', 'panel', 'neon', 'appletv', 'gold', 'minimal', 'color', 'tablo'];
+    var STYLES = ['bare', 'panel', 'neon', 'appletv', 'gold', 'minimal', 'color', 'tablo', 'bolt'];
     var PANEL_SKINS = ['bare', 'panel', 'neon', 'appletv', 'gold'];
 
     function badgeStyle() {
@@ -1761,11 +1795,83 @@
         return [];
     }
 
+    /* Стиль «Блискавка»: 3D-бруски чистих кольорів; при появі картки — розряд,
+       спалах, бруски вилітають з розворотом і застигають */
+    function bxEl(text, cls, wrap, right) {
+        var key = 'bx:' + cls + ':' + text;
+        var seen = wrap.__tbSeen || (wrap.__tbSeen = {});
+        var now = Date.now();
+        var fresh = !seen[key] || !wrap.__tbVisT || now - wrap.__tbVisT < 3000;
+        var on = Lampa.Storage.get(ID + '_tablo_anim', true);
+        var anim = fresh && on !== false && on !== 'false';
+        if (!seen[key]) seen[key] = now;
+        var b = el('div', 'ls-bx ' + cls);
+        b.textContent = text;
+        if (anim) {
+            var n = wrap.__tbN = (wrap.__tbN || 0) + 1;
+            b.classList.add(right ? 'bx-in-r' : 'bx-in');
+            b.style.animationDelay = (0.12 + (n - 1) * 0.08) + 's';
+            wrap.__bxAnim = true;
+        }
+        return b;
+    }
+
+    function boltUnit(kind, m, pos, wrap) {
+        var right = pos === 'tr' || pos === 'br';
+        if (kind === 'audio') return m.audio.map(function (l) { return bxEl(l, 'bx-au', wrap, right); });
+        if (kind === 'type') return [bxEl(String(m.type).toUpperCase(), 'bx-type is-' + m.cat, wrap, right)];
+        if (kind === 'quality') return [bxEl(String(m.quality).toUpperCase(), 'bx-q', wrap, right)];
+        if (kind === 'vote') return [bxEl('★ ' + m.vote, 'bx-vote', wrap, right)];
+        if (kind === 'year') return [bxEl(m.year, 'bx-year', wrap, right)];
+        if (kind === 'ep') return [bxEl(String(m.ep.text).toUpperCase(), 'bx-ep', wrap, right)];
+        if (kind === 'info') return [bxEl(String(m.info.text).toUpperCase().replace(/^ЧЕРЕЗ\s+/, 'ЗА ').replace(/\s*ДН[^\s]*$/, 'Д'), 'bx-info', wrap, right)];
+        if (kind === 'country') {
+            if (countryAsFlag() && /^[A-Z]{2}$/.test(m.country)) {
+                var f = bxEl('', 'bx-flag', wrap, right);
+                f.style.backgroundImage = 'url(https://flagcdn.com/w80/' + m.country.toLowerCase() + '.png)';
+                return [f];
+            }
+            return [bxEl(m.country, 'bx-ctry', wrap, right)];
+        }
+        return [];
+    }
+
+    function tbWatch(wrap) {
+        // анімація стартує, коли картка справді з'являється на екрані
+        if (!wrap.__tbVisT && window.IntersectionObserver) {
+            wrap.classList.add('tb-wait');
+            if (!wrap.__tbIO) {
+                wrap.__tbIO = new IntersectionObserver(function (es) {
+                    for (var i = 0; i < es.length; i++) if (es[i].isIntersecting) {
+                        wrap.__tbVisT = Date.now();
+                        wrap.classList.remove('tb-wait');
+                        wrap.__tbIO.disconnect();
+                        break;
+                    }
+                });
+                wrap.__tbIO.observe(wrap);
+            }
+        }
+    }
+
     function render(wrap, model) {
         wrap.innerHTML = '';
         var st = badgeStyle();
         wrap.setAttribute('data-style', st);
-        if (st === 'tablo') {
+        if (st === 'bolt') {
+            wrap.__tbN = 0; wrap.__bxAnim = false;
+            renderGrid(wrap, model, function (k, m, p) { return boltUnit(k, m, p, wrap); }, false);
+            if (wrap.__bxAnim && !wrap.__bxStruck) {
+                wrap.__bxStruck = true;
+                var z = el('div', 'bx-strike', '<svg viewBox="0 0 44 110" preserveAspectRatio="none"><path d="M30 0 L14 42 L28 44 L8 110"/></svg>');
+                z.style.left = (25 + Math.floor(Math.random() * 45)) + '%';
+                var fl = el('div', 'bx-flash');
+                wrap.__bxZ = [fl, z];
+            }
+            if (wrap.__bxZ) for (var zi = wrap.__bxZ.length - 1; zi >= 0; zi--) wrap.insertBefore(wrap.__bxZ[zi], wrap.firstChild);
+            tbWatch(wrap);
+        }
+        else if (st === 'tablo') {
             wrap.__tbN = 0;
             renderGrid(wrap, model, function (k, m, p) { return tabloUnit(k, m, p, wrap); }, false);
             // анімація стартує, коли картка справді з'являється на екрані
