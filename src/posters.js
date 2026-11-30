@@ -407,7 +407,7 @@
         neon:    { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
         appletv: { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
         gold:    { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
-        tablo:   { type: ['tl', 1], quality: ['tl', 2], audio: ['tl', 3], country: ['tr', 1], vote: ['bl', 1], ep: ['br', 1], info: ['br', 2], year: ['br', 3] },
+        tablo:   { type: ['tl', 1], quality: ['tl', 2], audio: ['tl', 3], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], info: ['br', 1], year: ['br', 2] },
         minimal: { ep: ['tl', 1], audio: ['tl', 2], type: ['tc', 1], year: ['tr', 1], country: ['tr', 2], quality: ['bl', 1], info: ['bc', 1], vote: ['br', 1] }
     };
 
@@ -717,7 +717,7 @@
         '.ls-tb .tb-c.tb-b{color:#3b8cff}.ls-tb .tb-c.tb-y{color:#ffd500}.ls-tb .tb-c.tb-r{color:#ff3b4a}.ls-tb .tb-c.tb-w{color:#fff}.ls-tb .tb-c.tb-g{color:#22c55e}.ls-tb .tb-c.tb-o{color:#ff9933}',
         '.ls-badges-wrap.tb-wait .tb-in-h,.ls-badges-wrap.tb-wait .tb-in-v,.ls-badges-wrap.tb-wait .tb-fh,.ls-badges-wrap.tb-wait .tb-fv{-webkit-animation-play-state:paused;animation-play-state:paused}',
         '.tb-c.tb-flag{min-width:1.6em;background-size:cover !important;background-position:center !important}',
-        '.tb-ctry .tb-c{color:#fff}.tb-ep .tb-c{color:#ffb84d}.tb-ep.ep-done .tb-c{color:#3ee07a}.tb-info .tb-c{color:#c9b8ff}',
+        '.ls-tb.tb-ep,.ls-tb.tb-info{gap:.08em}.tb-ep .tb-c,.tb-info .tb-c{font-size:.74em;min-width:.95em}.tb-ep .tb-c.tb-sp,.tb-info .tb-c.tb-sp{min-width:.15em}.tb-ctry .tb-c{color:#fff}.tb-ep .tb-c{color:#ff9f1a}.tb-ep.ep-done .tb-c{color:#ff9f1a}.tb-info .tb-c{color:#c9b8ff}',
         '.tb-in-h{-webkit-transform-origin:0 50%;transform-origin:0 50%;-webkit-animation:tbInH .55s cubic-bezier(.2,.9,.3,1.25) both;animation:tbInH .55s cubic-bezier(.2,.9,.3,1.25) both}',
         '.tb-in-v{-webkit-transform-origin:50% 0;transform-origin:50% 0;-webkit-animation:tbInV .5s cubic-bezier(.2,.9,.3,1.2) both;animation:tbInV .5s cubic-bezier(.2,.9,.3,1.2) both}',
         '.tb-fh{-webkit-animation:tbFH .16s linear 3 backwards;animation:tbFH .16s linear 3 backwards}',
@@ -1757,7 +1757,7 @@
             return [r];
         }
         if (kind === 'ep') return [tbRow(String(m.ep.text).toUpperCase(), 'tb-ep' + (m.ep.done ? ' ep-done' : ''), wrap)];
-        if (kind === 'info') return [tbRow(String(m.info.text).toUpperCase(), 'tb-info', wrap)];
+        if (kind === 'info') return [tbRow(String(m.info.text).toUpperCase().replace(/^ЧЕРЕЗ\s+/, 'ЗА ').replace(/\s*ДН[^\s]*$/, 'Д'), 'tb-info', wrap)];
         return [];
     }
 
