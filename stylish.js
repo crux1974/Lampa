@@ -38,7 +38,7 @@
     'use strict';
 
 
-    var SUI_VERSION = '3.0.11302050';
+    var SUI_VERSION = '3.0.11302100';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4804,7 +4804,7 @@
             param: {
                 name: ID + '_style',
                 type: 'select',
-                values: { theme: 'Панель Стильного інтерфейсу (лише букви й значки)', panel: t('ls_style_panel'), neon: t('ls_style_neon'), appletv: t('ls_style_appletv'), gold: t('ls_style_gold'), minimal: t('ls_style_minimal'), color: t('ls_style_color'), tablo: 'Табло (перекидні літери, 3D)', bolt: 'Блискавка (3D-бруски)' },
+                values: { theme: 'Панель Стильного інтерфейсу (лише букви й значки)', panel: t('ls_style_panel'), neon: t('ls_style_neon'), appletv: t('ls_style_appletv'), gold: t('ls_style_gold'), minimal: t('ls_style_minimal'), color: t('ls_style_color'), tablo: 'Табло (перекидні літери, 3D)', bolt: 'Блискавка (3D-бруски)', obsid: 'Обсидіан 3D (з іконками)' },
                 'default': 'theme'
             },
             field: { name: t('ls_style') },
@@ -5009,6 +5009,7 @@
         gold:    { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
         tablo:   { type: ['tl', 1], quality: ['tl', 2], audio: ['tl', 3], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], info: ['br', 1], year: ['br', 2] },
         bolt:    { type: ['tl', 1], quality: ['tl', 2], audio: ['tl', 3], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], info: ['br', 1], year: ['br', 2] },
+        obsid:   { type: ['tl', 1], quality: ['tl', 2], audio: ['tl', 3], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], info: ['br', 1], year: ['br', 2] },
         minimal: { ep: ['tl', 1], audio: ['tl', 2], type: ['tc', 1], year: ['tr', 1], country: ['tr', 2], quality: ['bl', 1], info: ['bc', 1], vote: ['br', 1] }
     };
 
@@ -5365,6 +5366,34 @@
         '@-webkit-keyframes bxFlash{0%{opacity:0}10%{opacity:.8}22%{opacity:0}34%{opacity:.5}60%,100%{opacity:0}}',
         '@keyframes bxFlash{0%{opacity:0}10%{opacity:.8}22%{opacity:0}34%{opacity:.5}60%,100%{opacity:0}}',
         '.ls-badges-wrap.tb-wait .bx-in,.ls-badges-wrap.tb-wait .bx-in-r,.ls-badges-wrap.tb-wait .bx-strike,.ls-badges-wrap.tb-wait .bx-flash{-webkit-animation-play-state:paused;animation-play-state:paused}',
+        /* ================= ОБСИДІАН 3D ================= */
+        '.ls-ob{--c:#fff;position:relative;display:-webkit-inline-box;display:inline-flex;-webkit-box-align:center;align-items:center;padding:.36em .62em .32em;border-radius:.3em;color:var(--c);font:900 .95em/1.1 Roboto,"Segoe UI","LG Smart UI",Arial,sans-serif;letter-spacing:.03em;white-space:nowrap;background:#08080c;background:linear-gradient(155deg,#3a3a46 0%,#0b0b10 38%,#000 60%,#1d1d26 100%);text-shadow:0 0 .45em var(--c);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 1px rgba(255,255,255,.07),0 .06em 0 #26262e,0 .12em 0 #1c1c22,0 .18em 0 #141419,0 .24em 0 #0c0c10,0 .3em 0 #060608,0 .55em .7em rgba(0,0,0,.7);overflow:hidden;-webkit-transform:perspective(20em) rotateX(10deg) rotateY(-6deg);transform:perspective(20em) rotateX(10deg) rotateY(-6deg)}',
+        '.ls-pos--tr .ls-ob,.ls-pos--br .ls-ob{-webkit-transform:perspective(20em) rotateX(10deg) rotateY(6deg);transform:perspective(20em) rotateX(10deg) rotateY(6deg)}',
+        '.ls-ob:before{content:"";position:absolute;left:0;right:0;bottom:0;height:.14em;background:var(--c);box-shadow:0 0 .5em var(--c)}',
+        '.ls-ob svg{width:1.05em;height:1.05em;margin-right:.35em;-webkit-flex-shrink:0;flex-shrink:0;-webkit-filter:drop-shadow(0 0 .3em var(--c));filter:drop-shadow(0 0 .3em var(--c))}',
+        '.ls-ob .ob-t b{font-weight:900}',
+        '.ls-ob:after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.55) 48%,transparent 58%);background-size:280% 100%;background-position:130% 0;pointer-events:none}',
+        '.ls-ob.ob-in:after,.ls-ob.ob-in-r:after{-webkit-animation:obGl 1.6s ease-out both;animation:obGl 1.6s ease-out both;-webkit-animation-delay:inherit;animation-delay:inherit}',
+        '.ob-type{--c:#ffd400}.ob-type.is-tv{--c:#a14dff}.ob-type.is-show{--c:#00e0e0}',
+        '.ob-q{--c:#ffffff}.ob-au{--c:#ffffff}.ob-ctry{--c:#ff2a3a}.ob-ep{--c:#ff7a00}.ob-vote{--c:#00c8ff}.ob-info{--c:#ff1f8e}.ob-year{--c:#00d040}',
+        '.ls-ob .tb-b{color:#2f7bff;text-shadow:0 0 .45em #2f7bff}.ls-ob .tb-y{color:#ffd400;text-shadow:0 0 .45em #ffd400}.ls-ob .tb-r{color:#ff2a3a;text-shadow:0 0 .45em #ff2a3a}.ls-ob .tb-w{color:#fff}.ls-ob .tb-g{color:#22c55e}.ls-ob .tb-o{color:#ff9933}',
+        '.ob-flag{--c:#888;padding:.18em}.ob-fl{display:block;width:1.9em;height:1.3em;border-radius:.18em;background-size:cover;background-position:center}',
+        '.ls-badges-wrap[data-style="obsid"] .ls-pos > *{margin:0 0 .5em 0}',
+        '.ls-badges-wrap[data-style="obsid"] .ls-rowbox--bot{bottom:.8em}',
+        '.ls-badges-wrap[data-style="obsid"] .ls-u.ls-ob{display:-webkit-inline-box !important;display:inline-flex !important;height:auto;padding:.36em .62em .32em !important;border:none !important;border-radius:.3em;font-size:1.02em !important;min-width:0}',
+        '.ls-badges-wrap[data-style="obsid"] .ls-u.ob-flag{padding:.18em !important}',
+        '.ls-badges-wrap[data-style="obsid"] .ls-u > span{overflow:visible;text-overflow:clip}',
+        '.ls-badges-wrap[data-style="obsid"] .ls-u.ob-ep,.ls-badges-wrap[data-style="obsid"] .ls-u.ob-info{font-size:.8em !important;padding:.34em .5em .3em !important}',
+        '.ls-badges-wrap[data-style="obsid"] .ls-pos{-webkit-flex-shrink:0;flex-shrink:0}',
+        '.ob-in{-webkit-animation:obIn .8s cubic-bezier(.2,.8,.25,1.1) both;animation:obIn .8s cubic-bezier(.2,.8,.25,1.1) both}',
+        '.ob-in-r{-webkit-animation:obInR .8s cubic-bezier(.2,.8,.25,1.1) both;animation:obInR .8s cubic-bezier(.2,.8,.25,1.1) both}',
+        '@-webkit-keyframes obIn{0%{opacity:0;-webkit-transform:perspective(20em) translateY(.8em) rotateX(-75deg)}30%{opacity:1}100%{opacity:1;-webkit-transform:perspective(20em) rotateX(10deg) rotateY(-6deg)}}',
+        '@keyframes obIn{0%{opacity:0;transform:perspective(20em) translateY(.8em) rotateX(-75deg)}30%{opacity:1}100%{opacity:1;transform:perspective(20em) rotateX(10deg) rotateY(-6deg)}}',
+        '@-webkit-keyframes obInR{0%{opacity:0;-webkit-transform:perspective(20em) translateY(.8em) rotateX(-75deg)}30%{opacity:1}100%{opacity:1;-webkit-transform:perspective(20em) rotateX(10deg) rotateY(6deg)}}',
+        '@keyframes obInR{0%{opacity:0;transform:perspective(20em) translateY(.8em) rotateX(-75deg)}30%{opacity:1}100%{opacity:1;transform:perspective(20em) rotateX(10deg) rotateY(6deg)}}',
+        '@-webkit-keyframes obGl{0%,35%{background-position:130% 0}100%{background-position:-40% 0}}',
+        '@keyframes obGl{0%,35%{background-position:130% 0}100%{background-position:-40% 0}}',
+        '.ls-badges-wrap.tb-wait .ob-in,.ls-badges-wrap.tb-wait .ob-in-r,.ls-badges-wrap.tb-wait .ob-in:after,.ls-badges-wrap.tb-wait .ob-in-r:after{-webkit-animation-play-state:paused;animation-play-state:paused}',
         /* ================= ЄДИНА ГЕОМЕТРІЯ (v1.7) ================= */
         '.ls-badges-wrap{font-family:var(--ls-font,inherit)}',
         '.ls-badges-wrap .ls-rowbox{left:.55em;right:.55em}',
@@ -5750,7 +5779,7 @@
         }
     }
 
-    var STYLES = ['bare', 'panel', 'neon', 'appletv', 'gold', 'minimal', 'color', 'tablo', 'bolt'];
+    var STYLES = ['bare', 'panel', 'neon', 'appletv', 'gold', 'minimal', 'color', 'tablo', 'bolt', 'obsid'];
     var PANEL_SKINS = ['bare', 'panel', 'neon', 'appletv', 'gold'];
 
     function badgeStyle() {
@@ -6440,6 +6469,50 @@
         return [];
     }
 
+    /* Стиль «Обсидіан 3D»: глянцеві плити чорного скла з іконками Obsidian,
+       кольорове світіння літер і смужка знизу; піднімаються з поворотом один раз */
+    function obEl(icon, text, cls, wrap, right, letters) {
+        var key = 'ob:' + cls + ':' + text;
+        var seen = wrap.__tbSeen || (wrap.__tbSeen = {});
+        var now = Date.now();
+        var fresh = !seen[key] || !wrap.__tbVisT || now - wrap.__tbVisT < 3000;
+        var on = Lampa.Storage.get(ID + '_tablo_anim', true);
+        var anim = fresh && on !== false && on !== 'false';
+        if (!seen[key]) seen[key] = now;
+        var b = el('div', 'ls-ob ' + cls, icon || '');
+        var sp = el('span', 'ob-t');
+        if (letters) String(text).split('').forEach(function (ch, i) { var x = el('b', letters[i] || ''); x.textContent = ch; sp.appendChild(x); });
+        else sp.textContent = text;
+        if (text !== '') b.appendChild(sp);
+        if (anim) {
+            var n = wrap.__tbN = (wrap.__tbN || 0) + 1;
+            b.classList.add(right ? 'ob-in-r' : 'ob-in');
+            b.style.animationDelay = (0.05 + (n - 1) * 0.08) + 's';
+        }
+        return b;
+    }
+
+    function obsidUnit(kind, m, pos, wrap) {
+        var right = pos === 'tr' || pos === 'br';
+        if (kind === 'audio') return m.audio.map(function (l) { return obEl('', l, 'ob-au', wrap, right, TB_FLAG[l]); });
+        if (kind === 'type') return [obEl(m.cat === 'movie' ? ICON.film : m.cat === 'show' ? ICON.signal : ICON.tv, String(m.type).toUpperCase(), 'ob-type is-' + m.cat, wrap, right)];
+        if (kind === 'quality') return [obEl(ICON.gauge, String(m.quality).toUpperCase(), 'ob-q', wrap, right)];
+        if (kind === 'vote') return [obEl(ICON.star, m.vote, 'ob-vote', wrap, right)];
+        if (kind === 'year') return [obEl('', m.year, 'ob-year', wrap, right)];
+        if (kind === 'ep') return [obEl(m.ep.done ? ICON.check : ICON.clock, String(m.ep.text).toUpperCase(), 'ob-ep', wrap, right)];
+        if (kind === 'info') return [obEl(m.info.kind === 'next' ? ICON.calendar : ICON.signal, String(m.info.text).toUpperCase().replace(/^ЧЕРЕЗ\s+/, 'ЗА ').replace(/\s*ДН[^\s]*$/, 'Д'), 'ob-info', wrap, right)];
+        if (kind === 'country') {
+            if (countryAsFlag() && /^[A-Z]{2}$/.test(m.country)) {
+                var f = obEl('', '', 'ob-flag', wrap, right);
+                f.appendChild(el('i', 'ob-fl'));
+                f.lastChild.style.backgroundImage = 'url(https://flagcdn.com/w80/' + m.country.toLowerCase() + '.png)';
+                return [f];
+            }
+            return [obEl(ICON.globe, m.country, 'ob-ctry', wrap, right, TB_CTRY[m.country] || null)];
+        }
+        return [];
+    }
+
     function tbWatch(wrap) {
         // анімація стартує, коли картка справді з'являється на екрані
         if (!wrap.__tbVisT && window.IntersectionObserver) {
@@ -6462,7 +6535,12 @@
         wrap.innerHTML = '';
         var st = badgeStyle();
         wrap.setAttribute('data-style', st);
-        if (st === 'bolt') {
+        if (st === 'obsid') {
+            wrap.__tbN = 0;
+            renderGrid(wrap, model, function (k, m, p) { return obsidUnit(k, m, p, wrap); }, false);
+            tbWatch(wrap);
+        }
+        else if (st === 'bolt') {
             wrap.__tbN = 0; wrap.__bxAnim = false;
             renderGrid(wrap, model, function (k, m, p) { return boltUnit(k, m, p, wrap); }, false);
             if (wrap.__bxAnim && !wrap.__bxStruck) {
