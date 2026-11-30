@@ -38,7 +38,7 @@
     'use strict';
 
 
-    var SUI_VERSION = '3.0.11302024';
+    var SUI_VERSION = '3.0.11302029';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -5305,13 +5305,13 @@
         /* ================= ТАБЛО ================= */
         '.ls-badges-wrap[data-style="tablo"] .ls-pos > *{margin:0 0 .28em 0}',
         '.ls-tb{display:flex;gap:.12em;-webkit-perspective:20em;perspective:20em}',
-        '.tb-c{position:relative;display:block;min-width:1.05em;height:1.45em;padding:0 .08em;border-radius:.18em;text-align:center;font:900 .95em/1.45em "Courier New",Consolas,monospace;color:#fff;background:#1f1f21;background:linear-gradient(#2c2c2e 50%,#1a1a1b 50%);box-shadow:0 .15em .3em rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.12)}',
+        '.tb-c{position:relative;display:block;min-width:1.05em;height:1.45em;padding:0 .08em;border-radius:.18em;text-align:center;font:900 .95em/1.45em Roboto,"Segoe UI","LG Smart UI","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;color:#fff;background:#1f1f21;background:linear-gradient(#2c2c2e 50%,#1a1a1b 50%);box-shadow:0 .15em .3em rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.12)}',
         '.tb-c:after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.75)}',
         '.tb-c.tb-sp{min-width:.3em;padding:0;background:none;box-shadow:none}.tb-c.tb-sp:after{display:none}',
         '.tb-type .tb-c{background:linear-gradient(#ffd23f 50%,#f0c000 50%);color:#2a1d00}',
         '.tb-type.is-tv .tb-c{background:linear-gradient(#ff5fa2 50%,#e0407f 50%);color:#fff}',
         '.tb-type.is-show .tb-c{background:linear-gradient(#8b5cf6 50%,#7c3aed 50%);color:#fff}',
-        '.tb-q .tb-c{background:linear-gradient(#fff 50%,#e9e9e9 50%);color:#111}',
+        '.tb-q .tb-c{background:linear-gradient(#fff 50%,#e9e9e9 50%);color:#000;-webkit-text-stroke:.03em #000}',
         '.tb-year .tb-c{background:linear-gradient(#16a34a 50%,#15913f 50%);color:#fff}',
         '.tb-vote .tb-c{color:#3b8cff}.tb-vote.v-hi .tb-c{color:#3ee07a}.tb-vote.v-low .tb-c{color:#ff5a5a}.tb-vote .tb-c:first-child{color:#ffd23f}',
         '.ls-tb .tb-c.tb-b{color:#3b8cff}.ls-tb .tb-c.tb-y{color:#ffd500}.ls-tb .tb-c.tb-r{color:#ff3b4a}.ls-tb .tb-c.tb-w{color:#fff}.ls-tb .tb-c.tb-g{color:#22c55e}.ls-tb .tb-c.tb-o{color:#ff9933}',
