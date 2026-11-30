@@ -714,8 +714,9 @@
         '.tb-q .tb-c{background:linear-gradient(#fff 50%,#e9e9e9 50%);color:#111}',
         '.tb-year .tb-c{background:linear-gradient(#16a34a 50%,#15913f 50%);color:#fff}',
         '.tb-vote .tb-c{color:#3b8cff}.tb-vote.v-hi .tb-c{color:#3ee07a}.tb-vote.v-low .tb-c{color:#ff5a5a}.tb-vote .tb-c:first-child{color:#ffd23f}',
-        '.tb-c.tb-b{color:#3b8cff}.tb-c.tb-y{color:#ffd500}.tb-c.tb-r{color:#ff3b4a}.tb-c.tb-w{color:#fff}',
-        '.tb-ctry .tb-c{color:#9fe1cb}.tb-ep .tb-c{color:#ffb84d}.tb-ep.ep-done .tb-c{color:#3ee07a}.tb-info .tb-c{color:#c9b8ff}',
+        '.ls-tb .tb-c.tb-b{color:#3b8cff}.ls-tb .tb-c.tb-y{color:#ffd500}.ls-tb .tb-c.tb-r{color:#ff3b4a}.ls-tb .tb-c.tb-w{color:#fff}.ls-tb .tb-c.tb-g{color:#22c55e}.ls-tb .tb-c.tb-o{color:#ff9933}',
+        '.tb-c.tb-flag{min-width:1.6em;background-size:cover !important;background-position:center !important}',
+        '.tb-ctry .tb-c{color:#fff}.tb-ep .tb-c{color:#ffb84d}.tb-ep.ep-done .tb-c{color:#3ee07a}.tb-info .tb-c{color:#c9b8ff}',
         '.tb-in-h{-webkit-transform-origin:0 50%;transform-origin:0 50%;-webkit-animation:tbInH .55s cubic-bezier(.2,.9,.3,1.25) both;animation:tbInH .55s cubic-bezier(.2,.9,.3,1.25) both}',
         '.tb-in-v{-webkit-transform-origin:50% 0;transform-origin:50% 0;-webkit-animation:tbInV .5s cubic-bezier(.2,.9,.3,1.2) both;animation:tbInV .5s cubic-bezier(.2,.9,.3,1.2) both}',
         '.tb-fh{-webkit-animation:tbFH .16s linear 3 backwards;animation:tbFH .16s linear 3 backwards}',
@@ -1698,13 +1699,27 @@
        зліва направо, доріжки — зверху вниз. Кожен рядок анімується один раз:
        коли картка вперше з'являється (нова категорія — знову один раз). */
     var TB_FLAG = { UA: ['tb-b', 'tb-y'], EN: ['tb-b', 'tb-r'], PL: ['tb-w', 'tb-r'] };
+    /* Країна: дві літери в кольорах її прапора */
+    var B = 'tb-b', Y = 'tb-y', R = 'tb-r', W = 'tb-w', G = 'tb-g', O = 'tb-o', K = 'tb-k';
+    var TB_CTRY = {
+        UA: [B, Y], US: [B, R], GB: [B, R], PL: [W, R], DE: [R, Y], FR: [B, R], IT: [G, R], ES: [R, Y], PT: [G, R],
+        JP: [W, R], KR: [B, R], CN: [R, Y], IN: [O, G], CA: [R, W], AU: [B, R], NZ: [B, R], IE: [G, O], NL: [R, B],
+        BE: [Y, R], SE: [B, Y], NO: [R, B], DK: [R, W], FI: [W, B], CZ: [B, R], SK: [W, B], AT: [R, W], CH: [R, W],
+        HU: [R, G], RO: [B, Y], BG: [W, G], GR: [B, W], TR: [R, W], MX: [G, R], BR: [G, Y], AR: [B, W], CO: [Y, B],
+        CL: [B, R], ZA: [G, Y], EG: [R, W], IL: [B, W], TH: [R, B], PH: [B, R], ID: [R, W], HK: [R, W], TW: [R, B],
+        LT: [Y, G], LV: [R, W], EE: [B, W], GE: [W, R], KZ: [B, Y], IS: [B, R], HR: [R, B], RS: [R, B], SI: [W, B]
+    };
 
     function tbRow(text, cls, wrap, vertical, letterCls) {
         var row = el('div', 'ls-tb ' + cls);
         var key = cls + ':' + text;
         var seen = wrap.__tbSeen || (wrap.__tbSeen = {});
-        var anim = !seen[key] && Lampa.Storage.get(ID + '_tablo_anim', true) !== false && Lampa.Storage.get(ID + '_tablo_anim', true) !== 'false';
-        seen[key] = 1;
+        var now = Date.now();
+        // перші ~3 с картка ще «з'являється» (постер вантажиться, дані доходять) —
+        // тоді анімуємо всі рядки, далі — лише нові
+        var fresh = !seen[key] || now - seen[key] < 3000;
+        var anim = fresh && Lampa.Storage.get(ID + '_tablo_anim', true) !== false && Lampa.Storage.get(ID + '_tablo_anim', true) !== 'false';
+        if (!seen[key]) seen[key] = now;
         if (anim) {
             var n = wrap.__tbN = (wrap.__tbN || 0) + 1;
             row.classList.add(vertical ? 'tb-in-v' : 'tb-in-h');
@@ -1728,7 +1743,16 @@
         if (kind === 'quality') return [tbRow(String(m.quality).toUpperCase(), 'tb-q', wrap)];
         if (kind === 'vote') return [tbRow('★' + m.vote, 'tb-vote ' + m.voteCls, wrap)];
         if (kind === 'year') return [tbRow(m.year, 'tb-year', wrap)];
-        if (kind === 'country') return [tbRow(m.country, 'tb-ctry', wrap)];
+        if (kind === 'country') {
+            var r = tbRow(m.country, 'tb-ctry', wrap, false, TB_CTRY[m.country] || null);
+            if (/^[A-Z]{2}$/.test(m.country)) {
+                var fl = el('span', 'tb-c tb-flag' + (r.classList.contains('tb-in-h') ? ' tb-fh' : ''));
+                fl.style.backgroundImage = 'url(https://flagcdn.com/w80/' + m.country.toLowerCase() + '.png)';
+                if (r.firstChild && r.firstChild.style.animationDelay) fl.style.animationDelay = r.firstChild.style.animationDelay;
+                r.insertBefore(fl, r.firstChild);
+            }
+            return [r];
+        }
         if (kind === 'ep') return [tbRow(m.ep.text, 'tb-ep' + (m.ep.done ? ' ep-done' : ''), wrap)];
         if (kind === 'info') return [tbRow(m.info.text, 'tb-info', wrap)];
         return [];
