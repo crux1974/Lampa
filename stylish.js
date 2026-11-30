@@ -38,7 +38,7 @@
     'use strict';
 
 
-    var SUI_VERSION = '3.0.11302044';
+    var SUI_VERSION = '3.0.11302050';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -5341,7 +5341,7 @@
         '.bx-type.is-tv{--c:#8b2bff;--d:#45137f;color:#fff}',
         '.bx-type.is-show{--c:#00c2c7;--d:#005f62;color:#fff}',
         '.bx-q{--c:#ffffff;--d:#8c8c8c;color:#000;text-shadow:none}',
-        '.bx-au{--c:#1e6bff;--d:#0b2f7a}',
+        '.bx-au{--c:#161616;--d:#505050}.bx-au .tb-b{color:#2f7bff}.bx-au .tb-y{color:#ffd400}.bx-au .tb-r{color:#ff2a3a}.bx-au .tb-w{color:#fff}',
         '.bx-ctry{--c:#e0001b;--d:#6e000d}',
         '.bx-flag{--c:#e0001b;--d:#555;min-width:2em;height:1.45em;padding:0;background-size:cover !important;background-position:center !important}',
         '.bx-ep{--c:#ff7a00;--d:#7f3d00}',
@@ -6418,7 +6418,11 @@
 
     function boltUnit(kind, m, pos, wrap) {
         var right = pos === 'tr' || pos === 'br';
-        if (kind === 'audio') return m.audio.map(function (l) { return bxEl(l, 'bx-au', wrap, right); });
+        if (kind === 'audio') return m.audio.map(function (l) {
+            var b = bxEl('', 'bx-au', wrap, right), cs = TB_FLAG[l] || [];
+            l.split('').forEach(function (ch, i) { var sp = el('span', cs[i] || ''); sp.textContent = ch; b.appendChild(sp); });
+            return b;
+        });
         if (kind === 'type') return [bxEl(String(m.type).toUpperCase(), 'bx-type is-' + m.cat, wrap, right)];
         if (kind === 'quality') return [bxEl(String(m.quality).toUpperCase(), 'bx-q', wrap, right)];
         if (kind === 'vote') return [bxEl('★ ' + m.vote, 'bx-vote', wrap, right)];
