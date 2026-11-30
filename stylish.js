@@ -38,7 +38,7 @@
     'use strict';
 
 
-    var SUI_VERSION = '3.0.11302002';
+    var SUI_VERSION = '3.0.11302017';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -5007,7 +5007,7 @@
         neon:    { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
         appletv: { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
         gold:    { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
-        tablo:   { type: ['tl', 1], quality: ['tl', 2], audio: ['tl', 3], country: ['tr', 1], ep: ['tr', 2], info: ['tr', 3], vote: ['bl', 1], year: ['br', 1] },
+        tablo:   { type: ['tl', 1], quality: ['tl', 2], audio: ['tl', 3], country: ['tr', 1], vote: ['bl', 1], ep: ['br', 1], info: ['br', 2], year: ['br', 3] },
         minimal: { ep: ['tl', 1], audio: ['tl', 2], type: ['tc', 1], year: ['tr', 1], country: ['tr', 2], quality: ['bl', 1], info: ['bc', 1], vote: ['br', 1] }
     };
 
@@ -5309,12 +5309,13 @@
         '.tb-c:after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.75)}',
         '.tb-c.tb-sp{min-width:.3em;padding:0;background:none;box-shadow:none}.tb-c.tb-sp:after{display:none}',
         '.tb-type .tb-c{background:linear-gradient(#ffd23f 50%,#f0c000 50%);color:#2a1d00}',
-        '.tb-type.is-show .tb-c{background:linear-gradient(#ff5fa2 50%,#e0407f 50%);color:#fff}',
-        '.tb-type.is-tv .tb-c{background:linear-gradient(#8b5cf6 50%,#7c3aed 50%);color:#fff}',
+        '.tb-type.is-tv .tb-c{background:linear-gradient(#ff5fa2 50%,#e0407f 50%);color:#fff}',
+        '.tb-type.is-show .tb-c{background:linear-gradient(#8b5cf6 50%,#7c3aed 50%);color:#fff}',
         '.tb-q .tb-c{background:linear-gradient(#fff 50%,#e9e9e9 50%);color:#111}',
         '.tb-year .tb-c{background:linear-gradient(#16a34a 50%,#15913f 50%);color:#fff}',
         '.tb-vote .tb-c{color:#3b8cff}.tb-vote.v-hi .tb-c{color:#3ee07a}.tb-vote.v-low .tb-c{color:#ff5a5a}.tb-vote .tb-c:first-child{color:#ffd23f}',
         '.ls-tb .tb-c.tb-b{color:#3b8cff}.ls-tb .tb-c.tb-y{color:#ffd500}.ls-tb .tb-c.tb-r{color:#ff3b4a}.ls-tb .tb-c.tb-w{color:#fff}.ls-tb .tb-c.tb-g{color:#22c55e}.ls-tb .tb-c.tb-o{color:#ff9933}',
+        '.ls-badges-wrap.tb-wait .tb-in-h,.ls-badges-wrap.tb-wait .tb-in-v,.ls-badges-wrap.tb-wait .tb-fh,.ls-badges-wrap.tb-wait .tb-fv{-webkit-animation-play-state:paused;animation-play-state:paused}',
         '.tb-c.tb-flag{min-width:1.6em;background-size:cover !important;background-position:center !important}',
         '.tb-ctry .tb-c{color:#fff}.tb-ep .tb-c{color:#ffb84d}.tb-ep.ep-done .tb-c{color:#3ee07a}.tb-info .tb-c{color:#c9b8ff}',
         '.tb-in-h{-webkit-transform-origin:0 50%;transform-origin:0 50%;-webkit-animation:tbInH .55s cubic-bezier(.2,.9,.3,1.25) both;animation:tbInH .55s cubic-bezier(.2,.9,.3,1.25) both}',
@@ -6315,9 +6316,9 @@
         var key = cls + ':' + text;
         var seen = wrap.__tbSeen || (wrap.__tbSeen = {});
         var now = Date.now();
-        // перші ~3 с картка ще «з'являється» (постер вантажиться, дані доходять) —
-        // тоді анімуємо всі рядки, далі — лише нові
-        var fresh = !seen[key] || now - seen[key] < 3000;
+        // поки картка не на екрані — анімація чекає (на паузі); перші ~3 с після
+        // появи на екрані анімуємо всі рядки (дані ще доходять), далі — лише нові
+        var fresh = !seen[key] || !wrap.__tbVisT || now - wrap.__tbVisT < 3000;
         var anim = fresh && Lampa.Storage.get(ID + '_tablo_anim', true) !== false && Lampa.Storage.get(ID + '_tablo_anim', true) !== 'false';
         if (!seen[key]) seen[key] = now;
         if (anim) {
@@ -6344,17 +6345,19 @@
         if (kind === 'vote') return [tbRow('★' + m.vote, 'tb-vote ' + m.voteCls, wrap)];
         if (kind === 'year') return [tbRow(m.year, 'tb-year', wrap)];
         if (kind === 'country') {
-            var r = tbRow(m.country, 'tb-ctry', wrap, false, TB_CTRY[m.country] || null);
-            if (/^[A-Z]{2}$/.test(m.country)) {
+            var asFlag = countryAsFlag() && /^[A-Z]{2}$/.test(m.country);
+            var r = asFlag ? tbRow(' ', 'tb-ctry', wrap) : tbRow(m.country, 'tb-ctry', wrap, false, TB_CTRY[m.country] || null);
+            if (asFlag) {
+                r.innerHTML = '';
                 var fl = el('span', 'tb-c tb-flag' + (r.classList.contains('tb-in-h') ? ' tb-fh' : ''));
                 fl.style.backgroundImage = 'url(https://flagcdn.com/w80/' + m.country.toLowerCase() + '.png)';
-                if (r.firstChild && r.firstChild.style.animationDelay) fl.style.animationDelay = r.firstChild.style.animationDelay;
-                r.insertBefore(fl, r.firstChild);
+                fl.style.animationDelay = (parseFloat(r.style.animationDelay || '0') + 0.18) + 's';
+                r.appendChild(fl);
             }
             return [r];
         }
-        if (kind === 'ep') return [tbRow(m.ep.text, 'tb-ep' + (m.ep.done ? ' ep-done' : ''), wrap)];
-        if (kind === 'info') return [tbRow(m.info.text, 'tb-info', wrap)];
+        if (kind === 'ep') return [tbRow(String(m.ep.text).toUpperCase(), 'tb-ep' + (m.ep.done ? ' ep-done' : ''), wrap)];
+        if (kind === 'info') return [tbRow(String(m.info.text).toUpperCase(), 'tb-info', wrap)];
         return [];
     }
 
@@ -6362,7 +6365,25 @@
         wrap.innerHTML = '';
         var st = badgeStyle();
         wrap.setAttribute('data-style', st);
-        if (st === 'tablo') { wrap.__tbN = 0; renderGrid(wrap, model, function (k, m, p) { return tabloUnit(k, m, p, wrap); }, false); }
+        if (st === 'tablo') {
+            wrap.__tbN = 0;
+            renderGrid(wrap, model, function (k, m, p) { return tabloUnit(k, m, p, wrap); }, false);
+            // анімація стартує, коли картка справді з'являється на екрані
+            if (!wrap.__tbVisT && window.IntersectionObserver) {
+                wrap.classList.add('tb-wait');
+                if (!wrap.__tbIO) {
+                    wrap.__tbIO = new IntersectionObserver(function (es) {
+                        for (var i = 0; i < es.length; i++) if (es[i].isIntersecting) {
+                            wrap.__tbVisT = Date.now();
+                            wrap.classList.remove('tb-wait');
+                            wrap.__tbIO.disconnect();
+                            break;
+                        }
+                    });
+                    wrap.__tbIO.observe(wrap);
+                }
+            }
+        }
         else if (st === 'minimal') renderMinimal(wrap, model);
         else if (st === 'color') renderColor(wrap, model);
         else renderPanel(wrap, model); // Obsidian, неонова, Apple TV, кінотеатр
