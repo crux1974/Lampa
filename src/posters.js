@@ -204,8 +204,8 @@
             param: {
                 name: ID + '_style',
                 type: 'select',
-                values: { theme: 'Панель Стильного інтерфейсу (лише букви й значки)', panel: t('ls_style_panel'), neon: t('ls_style_neon'), appletv: t('ls_style_appletv'), gold: t('ls_style_gold'), minimal: t('ls_style_minimal'), color: t('ls_style_color'), tablo: 'Табло (перекидні літери, 3D)', bolt: 'Блискавка (3D-бруски)', obsid: 'Обсидіан 3D (з іконками)' },
-                'default': 'theme'
+                values: { spark: 'Іскра (без рамок, з іконками)', tablo: 'Табло (перекидні літери, 3D)', bolt: 'Блискавка (3D-бруски)', obsid: 'Обсидіан 3D (з іконками)', neon: t('ls_style_neon'), color: t('ls_style_color') },
+                'default': 'spark'
             },
             field: { name: t('ls_style') },
             onChange: function () { apply(); redecorate(); }
@@ -410,6 +410,7 @@
         tablo:   { type: ['tl', 1], quality: ['tl', 2], audio: ['tl', 3], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], info: ['br', 1], year: ['br', 2] },
         bolt:    { type: ['tl', 1], quality: ['tl', 2], audio: ['tl', 3], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], info: ['br', 1], year: ['br', 2] },
         obsid:   { type: ['tl', 1], quality: ['tl', 2], audio: ['tl', 3], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], info: ['br', 1], year: ['br', 2] },
+        spark:   { type: ['tl', 1], quality: ['tl', 2], audio: ['tl', 3], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], info: ['br', 1], year: ['br', 2] },
         minimal: { ep: ['tl', 1], audio: ['tl', 2], type: ['tc', 1], year: ['tr', 1], country: ['tr', 2], quality: ['bl', 1], info: ['bc', 1], vote: ['br', 1] }
     };
 
@@ -794,6 +795,28 @@
         '@-webkit-keyframes obGl{0%,35%{background-position:130% 0}100%{background-position:-40% 0}}',
         '@keyframes obGl{0%,35%{background-position:130% 0}100%{background-position:-40% 0}}',
         '.ls-badges-wrap.tb-wait .ob-in,.ls-badges-wrap.tb-wait .ob-in-r,.ls-badges-wrap.tb-wait .ob-in:after,.ls-badges-wrap.tb-wait .ob-in-r:after{-webkit-animation-play-state:paused;animation-play-state:paused}',
+        /* ================= ІСКРА (без рамок) ================= */
+        '.ls-sk{--c:#fff;position:relative;display:-webkit-inline-box;display:inline-flex;-webkit-box-align:center;align-items:center;color:var(--c);font:900 1em/1.15 Roboto,"Segoe UI","LG Smart UI",Arial,sans-serif;letter-spacing:.03em;white-space:nowrap;text-shadow:0 0 .5em rgba(0,0,0,.95),0 .08em .12em #000,0 0 1px #000}',
+        '.ls-sk svg{width:1.1em;height:1.1em;margin-right:.32em;-webkit-flex-shrink:0;flex-shrink:0;-webkit-filter:drop-shadow(0 .08em .12em #000) drop-shadow(0 0 .3em rgba(0,0,0,.8));filter:drop-shadow(0 .08em .12em #000) drop-shadow(0 0 .3em rgba(0,0,0,.8))}',
+        '.ls-sk .ob-t b{font-weight:900}',
+        '.sk-type{--c:#ffd400}.sk-type.is-tv{--c:#a14dff}.sk-type.is-show{--c:#00e0e0}',
+        '.sk-q{--c:#fff}.sk-au{--c:#fff}.sk-ctry{--c:#ff2a3a}.sk-ep{--c:#ff7a00}.sk-vote{--c:#00c8ff}.sk-info{--c:#ff1f8e}.sk-year{--c:#00d040}',
+        '.ls-sk .tb-b{color:#2f7bff}.ls-sk .tb-y{color:#ffd400}.ls-sk .tb-r{color:#ff2a3a}.ls-sk .tb-w{color:#fff}.ls-sk .tb-g{color:#22c55e}.ls-sk .tb-o{color:#ff9933}',
+        '.sk-fl{display:block;width:1.9em;height:1.3em;border-radius:.18em;background-size:cover;background-position:center;box-shadow:0 .1em .3em rgba(0,0,0,.8)}',
+        '.ls-sk.sk-in{-webkit-animation:skFade .5s ease-out both;animation:skFade .5s ease-out both}',
+        '.ls-sk.sk-in:after{content:"";position:absolute;left:0;bottom:-.25em;height:.12em;width:100%;background:linear-gradient(90deg,transparent,var(--c));box-shadow:0 0 .4em var(--c);-webkit-transform-origin:0 50%;transform-origin:0 50%;-webkit-animation:skTrail 1.6s ease-out both;animation:skTrail 1.6s ease-out both;-webkit-animation-delay:inherit;animation-delay:inherit}',
+        '.ls-sk.sk-in:before{content:"";position:absolute;bottom:-.38em;left:0;width:.38em;height:.38em;margin-left:-.19em;border-radius:50%;background:#fff;box-shadow:0 0 .35em #fff,0 0 .8em var(--c),0 0 1.4em var(--c);opacity:0;-webkit-animation:skDot 1.6s ease-out both;animation:skDot 1.6s ease-out both;-webkit-animation-delay:inherit;animation-delay:inherit}',
+        '@-webkit-keyframes skFade{0%{opacity:0}100%{opacity:1}}@keyframes skFade{0%{opacity:0}100%{opacity:1}}',
+        '@-webkit-keyframes skTrail{0%{-webkit-transform:scaleX(0);opacity:1}40%{-webkit-transform:scaleX(1);opacity:1}100%{-webkit-transform:scaleX(1);opacity:0}}',
+        '@keyframes skTrail{0%{transform:scaleX(0);opacity:1}40%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}',
+        '@-webkit-keyframes skDot{0%{left:0;opacity:1}40%{left:100%;opacity:1}55%,100%{left:100%;opacity:0}}',
+        '@keyframes skDot{0%{left:0;opacity:1}40%{left:100%;opacity:1}55%,100%{left:100%;opacity:0}}',
+        '.ls-badges-wrap[data-style="spark"] .ls-pos > *{margin:0 0 .42em 0}',
+        '.ls-badges-wrap[data-style="spark"] .ls-u.ls-sk{display:-webkit-inline-box !important;display:inline-flex !important;height:auto;padding:.05em 0 !important;border:none !important;border-radius:0;background:none !important;box-shadow:none !important;font-size:1.05em !important;min-width:0;overflow:visible}',
+        '.ls-badges-wrap[data-style="spark"] .ls-u > span{overflow:visible;text-overflow:clip}',
+        '.ls-badges-wrap[data-style="spark"] .ls-u.sk-ep,.ls-badges-wrap[data-style="spark"] .ls-u.sk-info{font-size:.88em !important}',
+        '.ls-badges-wrap[data-style="spark"] .ls-pos{-webkit-flex-shrink:0;flex-shrink:0}',
+        '.ls-badges-wrap.tb-wait .sk-in,.ls-badges-wrap.tb-wait .sk-in:after,.ls-badges-wrap.tb-wait .sk-in:before{-webkit-animation-play-state:paused;animation-play-state:paused}',
         /* ================= ЄДИНА ГЕОМЕТРІЯ (v1.7) ================= */
         '.ls-badges-wrap{font-family:var(--ls-font,inherit)}',
         '.ls-badges-wrap .ls-rowbox{left:.55em;right:.55em}',
@@ -1179,13 +1202,13 @@
         }
     }
 
-    var STYLES = ['bare', 'panel', 'neon', 'appletv', 'gold', 'minimal', 'color', 'tablo', 'bolt', 'obsid'];
+    var STYLES = ['spark', 'tablo', 'bolt', 'obsid', 'neon', 'color'];
     var PANEL_SKINS = ['bare', 'panel', 'neon', 'appletv', 'gold'];
 
     function badgeStyle() {
-        var st = Lampa.Storage.get(ID + '_style', 'theme') + '';
-        if (st === 'theme') st = 'bare'; // без плашок і рамок: лише текст і значки
-        return STYLES.indexOf(st) >= 0 ? st : 'panel';
+        var st = Lampa.Storage.get(ID + '_style', 'spark') + '';
+        // старі стилі (панель СІ, Obsidian, Apple TV, кінотеатр, мінімалістичний) прибрано — замість них «Іскра»
+        return STYLES.indexOf(st) >= 0 ? st : 'spark';
     }
 
     /* ---------------- Звукові доріжки: лише EN / UA / PL ---------------- */
@@ -1913,6 +1936,35 @@
         return [];
     }
 
+    /* Стиль «Іскра»: без рамок — іконки Obsidian і чисті кольорові літери;
+       при появі під кожною міткою пробігає іскра й лишає світний слід */
+    function skEl(icon, text, cls, wrap, right, letters) {
+        var b = obEl(icon, text, cls, wrap, right, letters);
+        b.className = b.className.replace('ls-ob', 'ls-sk').replace(/\bob-in(-r)?\b/, 'sk-in');
+        return b;
+    }
+
+    function sparkUnit(kind, m, pos, wrap) {
+        var right = pos === 'tr' || pos === 'br';
+        if (kind === 'audio') return m.audio.map(function (l) { return skEl('', l, 'sk-au', wrap, right, TB_FLAG[l]); });
+        if (kind === 'type') return [skEl(m.cat === 'movie' ? ICON.film : m.cat === 'show' ? ICON.signal : ICON.tv, String(m.type).toUpperCase(), 'sk-type is-' + m.cat, wrap, right)];
+        if (kind === 'quality') return [skEl(ICON.gauge, String(m.quality).toUpperCase(), 'sk-q', wrap, right)];
+        if (kind === 'vote') return [skEl(ICON.star, m.vote, 'sk-vote', wrap, right)];
+        if (kind === 'year') return [skEl('', m.year, 'sk-year', wrap, right)];
+        if (kind === 'ep') return [skEl(m.ep.done ? ICON.check : ICON.clock, String(m.ep.text).toUpperCase(), 'sk-ep', wrap, right)];
+        if (kind === 'info') return [skEl(m.info.kind === 'next' ? ICON.calendar : ICON.signal, String(m.info.text).toUpperCase().replace(/^ЧЕРЕЗ\s+/, 'ЗА ').replace(/\s*ДН[^\s]*$/, 'Д'), 'sk-info', wrap, right)];
+        if (kind === 'country') {
+            if (countryAsFlag() && /^[A-Z]{2}$/.test(m.country)) {
+                var f = skEl('', '', 'sk-flag', wrap, right);
+                f.appendChild(el('i', 'sk-fl'));
+                f.lastChild.style.backgroundImage = 'url(https://flagcdn.com/w80/' + m.country.toLowerCase() + '.png)';
+                return [f];
+            }
+            return [skEl(ICON.globe, m.country, 'sk-ctry', wrap, right, TB_CTRY[m.country] || null)];
+        }
+        return [];
+    }
+
     function tbWatch(wrap) {
         // анімація стартує, коли картка справді з'являється на екрані
         if (!wrap.__tbVisT && window.IntersectionObserver) {
@@ -1935,7 +1987,12 @@
         wrap.innerHTML = '';
         var st = badgeStyle();
         wrap.setAttribute('data-style', st);
-        if (st === 'obsid') {
+        if (st === 'spark') {
+            wrap.__tbN = 0;
+            renderGrid(wrap, model, function (k, m, p) { return sparkUnit(k, m, p, wrap); }, false);
+            tbWatch(wrap);
+        }
+        else if (st === 'obsid') {
             wrap.__tbN = 0;
             renderGrid(wrap, model, function (k, m, p) { return obsidUnit(k, m, p, wrap); }, false);
             tbWatch(wrap);
