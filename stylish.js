@@ -38,7 +38,7 @@
     'use strict';
 
 
-    var SUI_VERSION = '3.0.11292025';
+    var SUI_VERSION = '3.0.11301949';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4804,11 +4804,18 @@
             param: {
                 name: ID + '_style',
                 type: 'select',
-                values: { theme: 'Панель Стильного інтерфейсу (лише букви й значки)', panel: t('ls_style_panel'), neon: t('ls_style_neon'), appletv: t('ls_style_appletv'), gold: t('ls_style_gold'), minimal: t('ls_style_minimal'), color: t('ls_style_color') },
+                values: { theme: 'Панель Стильного інтерфейсу (лише букви й значки)', panel: t('ls_style_panel'), neon: t('ls_style_neon'), appletv: t('ls_style_appletv'), gold: t('ls_style_gold'), minimal: t('ls_style_minimal'), color: t('ls_style_color'), tablo: 'Табло (перекидні літери, 3D)' },
                 'default': 'theme'
             },
             field: { name: t('ls_style') },
             onChange: function () { apply(); redecorate(); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: ID,
+            param: { name: ID + '_tablo_anim', type: 'trigger', 'default': true },
+            field: { name: 'Табло: анімація', description: 'Для стилю «Табло»: літери перегортаються один раз, коли відкриваєш категорію' },
+            onChange: function () { redecorate(); }
         });
 
         Lampa.SettingsApi.addParam({
@@ -5000,6 +5007,7 @@
         neon:    { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
         appletv: { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
         gold:    { type: ['tl', 1], audio: ['tl', 2], country: ['tr', 1], ep: ['bl', 1], vote: ['bl', 2], quality: ['bl', 3], info: ['br', 1], year: ['br', 2] },
+        tablo:   { type: ['tl', 1], quality: ['tl', 2], audio: ['tl', 3], country: ['tr', 1], ep: ['tr', 2], info: ['tr', 3], vote: ['bl', 1], year: ['br', 1] },
         minimal: { ep: ['tl', 1], audio: ['tl', 2], type: ['tc', 1], year: ['tr', 1], country: ['tr', 2], quality: ['bl', 1], info: ['bc', 1], vote: ['br', 1] }
     };
 
@@ -5294,6 +5302,33 @@
 
         /* реакції — «пігулки» */
         'body.ls-on .full-start-new__reactions .reaction{border-radius:2em;background:rgba(0,0,0,.45);padding:.3em .8em}',
+        /* ================= ТАБЛО ================= */
+        '.ls-badges-wrap[data-style="tablo"] .ls-pos > *{margin:0 0 .28em 0}',
+        '.ls-tb{display:flex;gap:.12em;-webkit-perspective:20em;perspective:20em}',
+        '.tb-c{position:relative;display:block;min-width:1.05em;height:1.45em;padding:0 .08em;border-radius:.18em;text-align:center;font:900 .95em/1.45em "Courier New",Consolas,monospace;color:#fff;background:#1f1f21;background:linear-gradient(#2c2c2e 50%,#1a1a1b 50%);box-shadow:0 .15em .3em rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.12)}',
+        '.tb-c:after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.75)}',
+        '.tb-c.tb-sp{min-width:.3em;padding:0;background:none;box-shadow:none}.tb-c.tb-sp:after{display:none}',
+        '.tb-type .tb-c{background:linear-gradient(#ffd23f 50%,#f0c000 50%);color:#2a1d00}',
+        '.tb-type.is-show .tb-c{background:linear-gradient(#ff5fa2 50%,#e0407f 50%);color:#fff}',
+        '.tb-type.is-tv .tb-c{background:linear-gradient(#8b5cf6 50%,#7c3aed 50%);color:#fff}',
+        '.tb-q .tb-c{background:linear-gradient(#fff 50%,#e9e9e9 50%);color:#111}',
+        '.tb-year .tb-c{background:linear-gradient(#16a34a 50%,#15913f 50%);color:#fff}',
+        '.tb-vote .tb-c{color:#3b8cff}.tb-vote.v-hi .tb-c{color:#3ee07a}.tb-vote.v-low .tb-c{color:#ff5a5a}.tb-vote .tb-c:first-child{color:#ffd23f}',
+        '.tb-c.tb-b{color:#3b8cff}.tb-c.tb-y{color:#ffd500}.tb-c.tb-r{color:#ff3b4a}.tb-c.tb-w{color:#fff}',
+        '.tb-ctry .tb-c{color:#9fe1cb}.tb-ep .tb-c{color:#ffb84d}.tb-ep.ep-done .tb-c{color:#3ee07a}.tb-info .tb-c{color:#c9b8ff}',
+        '.tb-in-h{-webkit-transform-origin:0 50%;transform-origin:0 50%;-webkit-animation:tbInH .55s cubic-bezier(.2,.9,.3,1.25) both;animation:tbInH .55s cubic-bezier(.2,.9,.3,1.25) both}',
+        '.tb-in-v{-webkit-transform-origin:50% 0;transform-origin:50% 0;-webkit-animation:tbInV .5s cubic-bezier(.2,.9,.3,1.2) both;animation:tbInV .5s cubic-bezier(.2,.9,.3,1.2) both}',
+        '.tb-fh{-webkit-animation:tbFH .16s linear 3 backwards;animation:tbFH .16s linear 3 backwards}',
+        '.tb-fv{-webkit-animation:tbFV .16s linear 3 backwards;animation:tbFV .16s linear 3 backwards}',
+        '@-webkit-keyframes tbInH{0%{opacity:0;-webkit-transform:translateX(-2.5em) rotateY(70deg)}100%{opacity:1;-webkit-transform:none}}',
+        '@keyframes tbInH{0%{opacity:0;transform:translateX(-2.5em) rotateY(70deg)}100%{opacity:1;transform:none}}',
+        '@-webkit-keyframes tbInV{0%{opacity:0;-webkit-transform:translateY(-1.4em) rotateX(-85deg)}100%{opacity:1;-webkit-transform:none}}',
+        '@keyframes tbInV{0%{opacity:0;transform:translateY(-1.4em) rotateX(-85deg)}100%{opacity:1;transform:none}}',
+        '@-webkit-keyframes tbFH{0%{-webkit-transform:rotateY(0)}50%{-webkit-transform:rotateY(90deg)}100%{-webkit-transform:rotateY(0)}}',
+        '@keyframes tbFH{0%{transform:rotateY(0)}50%{transform:rotateY(90deg)}100%{transform:rotateY(0)}}',
+        '@-webkit-keyframes tbFV{0%{-webkit-transform:rotateX(0)}50%{-webkit-transform:rotateX(-90deg)}100%{-webkit-transform:rotateX(0)}}',
+        '@keyframes tbFV{0%{transform:rotateX(0)}50%{transform:rotateX(-90deg)}100%{transform:rotateX(0)}}',
+        'body[data-ls-contrast] .ls-badges-wrap[data-style="tablo"] .ls-u{text-shadow:none !important;background:none !important;box-shadow:none !important}',
         /* ================= ЄДИНА ГЕОМЕТРІЯ (v1.7) ================= */
         '.ls-badges-wrap{font-family:var(--ls-font,inherit)}',
         '.ls-badges-wrap .ls-rowbox{left:.55em;right:.55em}',
@@ -5385,7 +5420,8 @@
         'body[data-ls-contrast="smart"] .ls-badges-wrap:not([data-style="bare"])[data-top="dark"] .ls-rowbox--top .ls-u:not(.has-flag),body[data-ls-contrast="smart"] .ls-badges-wrap:not([data-style="bare"])[data-bot="dark"] .ls-rowbox--bot .ls-u:not(.has-flag){border-color:rgba(255,255,255,.42) !important}',
         'body[data-ls-contrast="smart"] .ls-badges-wrap[data-top="light"] .ls-mstrip--top{background:linear-gradient(to bottom,rgba(0,0,0,.97),rgba(0,0,0,.75) 60%,rgba(0,0,0,0)) !important}',
         'body[data-ls-contrast="smart"] .ls-badges-wrap[data-bot="light"] .ls-mstrip--bot{background:linear-gradient(to top,rgba(0,0,0,.97),rgba(0,0,0,.78) 60%,rgba(0,0,0,0)) !important}',
-        'body:not([data-ls-contrast="soft"]) .ls-badges-wrap .ls-u.has-flag .ls-flag{box-shadow:0 0 0 .1em rgba(0,0,0,.6),0 0 .5em rgba(0,0,0,.7)}'
+        'body:not([data-ls-contrast="soft"]) .ls-badges-wrap .ls-u.has-flag .ls-flag{box-shadow:0 0 0 .1em rgba(0,0,0,.6),0 0 .5em rgba(0,0,0,.7)}',
+        '.ls-badges-wrap[data-style="tablo"] .ls-u.ls-tb{display:flex !important;height:auto;padding:0 !important;border:none !important;border-radius:0;font-size:1.05em !important;overflow:visible;text-shadow:none !important;background:none !important;box-shadow:none !important}'
 
     ].join('\n');
 
@@ -5678,7 +5714,7 @@
         }
     }
 
-    var STYLES = ['bare', 'panel', 'neon', 'appletv', 'gold', 'minimal', 'color'];
+    var STYLES = ['bare', 'panel', 'neon', 'appletv', 'gold', 'minimal', 'color', 'tablo'];
     var PANEL_SKINS = ['bare', 'panel', 'neon', 'appletv', 'gold'];
 
     function badgeStyle() {
@@ -6258,11 +6294,52 @@
         renderGrid(wrap, m, colorUnit, false);
     }
 
+    /* Стиль «Табло»: перекидні плитки. Тип, якість, рейтинг і рік обертаються
+       зліва направо, доріжки — зверху вниз. Кожен рядок анімується один раз:
+       коли картка вперше з'являється (нова категорія — знову один раз). */
+    var TB_FLAG = { UA: ['tb-b', 'tb-y'], EN: ['tb-b', 'tb-r'], PL: ['tb-w', 'tb-r'] };
+
+    function tbRow(text, cls, wrap, vertical, letterCls) {
+        var row = el('div', 'ls-tb ' + cls);
+        var key = cls + ':' + text;
+        var seen = wrap.__tbSeen || (wrap.__tbSeen = {});
+        var anim = !seen[key] && Lampa.Storage.get(ID + '_tablo_anim', true) !== false && Lampa.Storage.get(ID + '_tablo_anim', true) !== 'false';
+        seen[key] = 1;
+        if (anim) {
+            var n = wrap.__tbN = (wrap.__tbN || 0) + 1;
+            row.classList.add(vertical ? 'tb-in-v' : 'tb-in-h');
+            row.style.animationDelay = ((n - 1) * 0.28) + 's';
+        }
+        String(text).split('').forEach(function (c, i) {
+            var t = el('span', 'tb-c' + (c === ' ' ? ' tb-sp' : '') + (letterCls && letterCls[i] ? ' ' + letterCls[i] : ''));
+            t.textContent = c;
+            if (anim && c !== ' ') {
+                t.classList.add(vertical ? 'tb-fv' : 'tb-fh');
+                t.style.animationDelay = (((wrap.__tbN - 1) * 0.28) + 0.18 + i * 0.07) + 's';
+            }
+            row.appendChild(t);
+        });
+        return row;
+    }
+
+    function tabloUnit(kind, m, pos, wrap) {
+        if (kind === 'audio') return m.audio.map(function (l) { return tbRow(l, 'tb-au', wrap, true, TB_FLAG[l]); });
+        if (kind === 'type') return [tbRow(String(m.type).toUpperCase(), 'tb-type is-' + m.cat, wrap)];
+        if (kind === 'quality') return [tbRow(String(m.quality).toUpperCase(), 'tb-q', wrap)];
+        if (kind === 'vote') return [tbRow('★' + m.vote, 'tb-vote ' + m.voteCls, wrap)];
+        if (kind === 'year') return [tbRow(m.year, 'tb-year', wrap)];
+        if (kind === 'country') return [tbRow(m.country, 'tb-ctry', wrap)];
+        if (kind === 'ep') return [tbRow(m.ep.text, 'tb-ep' + (m.ep.done ? ' ep-done' : ''), wrap)];
+        if (kind === 'info') return [tbRow(m.info.text, 'tb-info', wrap)];
+        return [];
+    }
+
     function render(wrap, model) {
         wrap.innerHTML = '';
         var st = badgeStyle();
         wrap.setAttribute('data-style', st);
-        if (st === 'minimal') renderMinimal(wrap, model);
+        if (st === 'tablo') { wrap.__tbN = 0; renderGrid(wrap, model, function (k, m, p) { return tabloUnit(k, m, p, wrap); }, false); }
+        else if (st === 'minimal') renderMinimal(wrap, model);
         else if (st === 'color') renderColor(wrap, model);
         else renderPanel(wrap, model); // Obsidian, неонова, Apple TV, кінотеатр
     }
