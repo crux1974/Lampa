@@ -68,10 +68,11 @@ c["accsdb"]["enable"] = locked
 kit = c.setdefault("kit", {})
 kit.update({"enable": True, "uidIdentity": True, "path": KIT, "configCheckIntervalSeconds": 10, "cacheToSeconds": 10})
 fx = c.setdefault("Filmix", {})
-# Filmix (серверний Pro) — лише своїм пристроям (група 1); чужі його не бачать
-fx["enable"] = True
-fx["group"] = 1
-fx["group_hide"] = True
+# Filmix — лише на пристроях зі своїм входом (вхід кодом або свій токен, файл kit);
+# загалом вимкнено, серверний ключ нікому не підставляється
+fx["enable"] = False
+fx.pop("group", None)
+fx.pop("group_hide", None)
 for k in ("FilmixTV", "FilmixPartner"):
     sec = c.get(k)
     if isinstance(sec, dict):
@@ -86,18 +87,17 @@ if json.dumps(c, sort_keys=True) != before:
     shutil.move(tmp, CONF)
     print("owners-sync: init.conf оновлено")
 
-# свої пристрої: Filmix з серверним ключем (якщо власник не ввійшов у свій)
-pro = bool(fx.get("pro", True))
-m = hashlib.md5(ids[0].encode("utf-8")).hexdigest()
-f = os.path.join(KIT, m[0], m)
-os.makedirs(os.path.dirname(f), exist_ok=True)
-try:
-    data = json.load(open(f, encoding="utf-8"))
-except Exception:
-    data = {}
-if not (data.get("Filmix") or {}).get("token"):
-    data["Filmix"] = {"enable": True, "pro": pro, "server_pro": pro}
-    json.dump(data, open(f, "w", encoding="utf-8"), ensure_ascii=False)
+# прибираємо старий «серверний Filmix» без власного входу
+for root, dirs, files in os.walk(KIT):
+    for n in files:
+        f = os.path.join(root, n)
+        try:
+            data = json.load(open(f, encoding="utf-8"))
+        except Exception:
+            continue
+        if isinstance(data, dict) and "Filmix" in data and not (data.get("Filmix") or {}).get("token"):
+            data.pop("Filmix", None)
+            json.dump(data, open(f, "w", encoding="utf-8"), ensure_ascii=False)
 jk = pwd.getpwnam("jackett")
 for root, dirs, files in os.walk(KIT):
     for n in dirs + files:

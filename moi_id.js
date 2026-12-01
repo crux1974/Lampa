@@ -180,7 +180,8 @@
     /* ---------- «Мій Filmix»: вхід у свій акаунт Filmix на цьому пристрої ---------- */
     function fx(path, ok) {
         var x = new XMLHttpRequest();
-        x.open('GET', '/jm/filmix/' + path + '?token=' + encodeURIComponent(uid()) + '&box_mac=' + encodeURIComponent(uid()), true);
+        var extra = ''; var amp = path.indexOf('&'); if (amp >= 0) { extra = path.slice(amp); path = path.slice(0, amp); }
+        x.open('GET', '/jm/filmix/' + path + '?token=' + encodeURIComponent(uid()) + '&box_mac=' + encodeURIComponent(uid()) + extra, true);
         x.timeout = 20000;
         x.onload = function () {
             var d = {};
@@ -199,7 +200,6 @@
     }
 
     function fxStatusText(d) {
-        if (d && d.server) return 'Працює через серверний Filmix (свій пристрій)';
         if (!d || !d.on) return 'Не виконано вхід';
         return 'Увійшов: ' + (d.login || '?') + (d.pro ? ' · PRO' : '');
     }
@@ -243,15 +243,27 @@
         });
     }
 
+    function fxToken() {
+        Lampa.Input.edit({ title: 'Токен Filmix', value: '', free: true, nosave: true }, function (v) {
+            v = (v || '').replace(/\s+/g, '');
+            if (!v) return goBack();
+            fx('token&value=' + encodeURIComponent(v), function (d) {
+                Lampa.Noty.show(d.ok ? 'Filmix підключено: ' + d.login + (d.pro ? ' (PRO)' : '') + '. З\'явиться серед джерел приблизно за хвилину' : (d.msg || 'Помилка'));
+                goBack();
+            });
+        });
+    }
+
     function fxMenu() {
         fx('status', function (d) {
             Lampa.Select.show({
                 title: 'Мій Filmix — ' + fxStatusText(d),
                 items: d.on
-                    ? [{ title: 'Увійти в інший акаунт', login: true }, { title: 'Вийти з Filmix на цьому пристрої', logout: true }]
-                    : [{ title: 'Увійти у свій акаунт Filmix', login: true }],
+                    ? [{ title: 'Увійти в інший акаунт', login: true }, { title: 'Ввести інший токен', tok: true }, { title: 'Вийти з Filmix на цьому пристрої', logout: true }]
+                    : [{ title: 'Увійти у свій акаунт Filmix (код)', login: true }, { title: 'Ввести свій токен Filmix', tok: true }],
                 onSelect: function (a) {
                     if (a.login) fxLogin();
+                    if (a.tok) fxToken();
                     if (a.logout) fx('logout', function () { Lampa.Noty.show('Вийшов з Filmix'); goBack(); });
                 },
                 onBack: function () { goBack(); }

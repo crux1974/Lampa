@@ -142,8 +142,21 @@ def fx_api(path, params):
     fx = kit.get("Filmix") or {}
 
     if path.endswith("/status"):
-        return 200, {"ok": True, "login": fx.get("login") or "", "pro": bool(fx.get("pro")), "on": bool(fx.get("token")),
-                     "server": bool(fx.get("enable")) and not fx.get("token")}
+        return 200, {"ok": True, "login": fx.get("login") or "", "pro": bool(fx.get("pro")), "on": bool(fx.get("token")), "server": False}
+
+    if path.endswith("/token"):
+        tok = ((params.get("value") or [""])[0]).strip()
+        if not re.match(r"^[A-Za-z0-9]{16,64}$", tok):
+            return 200, {"ok": False, "msg": "Неправильний токен (лише латинські літери й цифри, 16–64 символи)"}
+        dev_id = "".join(random.choice(string.ascii_lowercase + string.digits) for _ in range(16))
+        r = fx_get("/api/v2/user_profile?%s&user_dev_id=%s&user_dev_token=%s" % (FX_DEV, dev_id, tok))
+        u = (r or {}).get("user_data") or {}
+        if r is not None and not u.get("login"):
+            return 200, {"ok": False, "msg": "Filmix не прийняв цей токен"}
+        pro = bool(u.get("is_pro") or u.get("is_pro_plus"))
+        kit["Filmix"] = {"enable": True, "token": tok, "pro": pro, "login": u.get("login") or "токен"}
+        kit_write(key, kit)
+        return 200, {"ok": True, "login": kit["Filmix"]["login"], "pro": pro}
 
     if path.endswith("/start"):
         dev_id = "".join(random.choice(string.ascii_lowercase + string.digits) for _ in range(16))
@@ -168,11 +181,7 @@ def fx_api(path, params):
         return 200, {"ok": True, "login": u.get("login"), "pro": pro}
 
     if path.endswith("/logout"):
-        if dev in owners_list():
-            # свій пристрій повертається до серверного Filmix
-            kit["Filmix"] = {"enable": True, "pro": bool(fx.get("server_pro", True))}
-        else:
-            kit.pop("Filmix", None)
+        kit.pop("Filmix", None)
         kit_write(key, kit)
         return 200, {"ok": True}
 
