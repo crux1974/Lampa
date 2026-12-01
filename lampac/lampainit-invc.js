@@ -21,6 +21,20 @@ var lampainit_invc = {};
   } catch (x) {}
 })();
 
+/* 0б) «Стильний інтерфейс» — сервер підключає сам, на будь-якій адресі (старій і новій).
+ * Якщо його ще й додано в «Розширення», повторне завантаження нічого не зробить (є захист у плагіні). */
+(function () {
+  var n = 0;
+  (function go() {
+    if (window.Lampa && Lampa.Listener && Lampa.Storage) {
+      if (window.__sui_base) return;
+      var s = document.createElement('script');
+      s.src = 'https://crux1974.github.io/Lampa/stylish.js?v=' + Math.floor(Date.now() / 36e5);
+      (document.head || document.documentElement).appendChild(s);
+    } else if (n++ < 600) setTimeout(go, 100);
+  })();
+})();
+
 /* 1) Застосунок Alcopac UA (LG webOS): підвантажуємо заміну webOSTV.js і меню адрес ◀ */
 (function () {
   var named = null;
