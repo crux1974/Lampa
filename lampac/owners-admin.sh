@@ -8,7 +8,8 @@ SNIP=/etc/caddy/polish.caddy
 echo "1) Список своїх"
 mkdir -p /var/lib/jmerge/kit
 if [ ! -s /var/lib/jmerge/owners ] && [ -s /etc/jmerge-owners ]; then cp /etc/jmerge-owners /var/lib/jmerge/owners; fi
-touch /var/lib/jmerge/owners
+touch /var/lib/jmerge/owners /var/lib/jmerge/friends
+[ -f /var/lib/jmerge/locked ] || echo 0 > /var/lib/jmerge/locked
 chown -R jackett:jackett /var/lib/jmerge
 echo "   у списку: $(grep -c . /var/lib/jmerge/owners || true)"
 
@@ -41,6 +42,27 @@ if me is None:
     me = {"group": 1, "expires": "2100-01-01T00:00:00", "comment": "свої (Мій ID)"}
     users.append(me)
 me["id"], me["ids"], me["group"] = ids[0], ids[1:], 1
+
+# друзі: доступ до сервера без Filmix і польських роздач (група 0)
+try:
+    fr = [l.strip().lower() for l in open("/var/lib/jmerge/friends", encoding="utf-8") if l.strip() and l.strip().lower() not in ids]
+except Exception:
+    fr = []
+fu = next((u for u in users if (u.get("comment") or "") == "друзі"), None)
+if fr:
+    if fu is None:
+        fu = {"expires": "2100-01-01T00:00:00", "comment": "друзі"}
+        users.append(fu)
+    fu["id"], fu["ids"], fu["group"] = fr[0], fr[1:], 0
+elif fu is not None:
+    users.remove(fu)
+
+# «Закрити сервер для чужих»: пускає лише своїх і друзів
+try:
+    locked = open("/var/lib/jmerge/locked").read().strip() == "1"
+except Exception:
+    locked = False
+c["accsdb"]["enable"] = locked
 
 # кожен пристрій — свої налаштування (kit): Filmix вмикається лише там, де є свій вхід
 kit = c.setdefault("kit", {})
@@ -97,6 +119,8 @@ cat > /etc/systemd/system/owners-sync.path <<'UNIT'
 Description=Стежити за списком своїх пристроїв
 [Path]
 PathChanged=/var/lib/jmerge/owners
+PathChanged=/var/lib/jmerge/friends
+PathChanged=/var/lib/jmerge/locked
 [Install]
 WantedBy=multi-user.target
 UNIT
