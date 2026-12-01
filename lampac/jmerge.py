@@ -160,16 +160,40 @@ def kit_write(key, data):
         json.dump(data, fh, ensure_ascii=False)
 
 
+def fx_date(v):
+    """Дата з профілю Filmix у вигляді ДД.ММ.РРРР (рядок, дата з часом або unix-час)."""
+    if v is None or v is False:
+        return ""
+    sv = str(v).strip()
+    if re.fullmatch(r"\d{9,11}", sv):
+        try:
+            return time.strftime("%d.%m.%Y", time.gmtime(int(sv)))
+        except Exception:
+            return ""
+    m = re.search(r"(\d{4})-(\d{2})-(\d{2})", sv)
+    if m:
+        return "%s.%s.%s" % (m.group(3), m.group(2), m.group(1))
+    m = re.search(r"\d{2}\.\d{2}\.\d{4}", sv)
+    return m.group(0) if m else ""
+
+
 def fx_info(u):
-    """Підписка з профілю Filmix: назва і до якого числа."""
-    plan = "PRO+" if u.get("is_pro_plus") else "PRO" if u.get("is_pro") else ""
-    until = ""
-    for k in ("pro_plus_date", "pro_date", "pro_until", "pro_expire", "pro_end"):
-        v = u.get(k)
-        if v and str(v) not in ("0", "null", "None"):
-            until = str(v)
-            break
-    return {"pro": bool(plan), "plan": plan, "until": until, "login": u.get("login") or "", "checked": int(time.time())}
+    """Підписка з профілю Filmix: PRO / PRO+ і до якого числа."""
+    plus = any(v for k, v in u.items() if "plus" in k.lower() and isinstance(v, (bool, int)) and not isinstance(v, str) and v)
+    pro = bool(u.get("is_pro")) or plus
+    plan = "PRO+" if plus else "PRO" if pro else ""
+    until, best = "", -1
+    for k, v in u.items():
+        kl = k.lower()
+        if not any(w in kl for w in ("pro", "expire", "until", "end", "paid")):
+            continue
+        d = fx_date(v)
+        if not d:
+            continue
+        score = (2 if "plus" in kl else 1) if plus else (2 if "plus" not in kl else 1)
+        if score > best:
+            until, best = d, score
+    return {"pro": pro, "plan": plan, "until": until, "login": u.get("login") or "", "checked": int(time.time())}
 
 
 def fx_api(path, params):
