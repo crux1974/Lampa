@@ -160,6 +160,25 @@ def kit_write(key, data):
         json.dump(data, fh, ensure_ascii=False)
 
 
+FXDEVS = os.environ.get("FXDEVS", "/var/lib/jmerge/fxdevs")
+
+
+def fxdevs_set(key, on):
+    try:
+        with open(FXDEVS, encoding="utf-8") as f:
+            ids = [l.strip() for l in f if l.strip()]
+    except Exception:
+        ids = []
+    if on and key not in ids:
+        ids.append(key)
+    elif not on and key in ids:
+        ids.remove(key)
+    else:
+        return
+    with open(FXDEVS, "w", encoding="utf-8") as f:
+        f.write("\n".join(ids) + "\n")
+
+
 def fx_date(v):
     """Дата з профілю Filmix у вигляді ДД.ММ.РРРР (рядок, дата з часом або unix-час)."""
     if v is None or v is False:
@@ -204,6 +223,8 @@ def fx_api(path, params):
     fx = kit.get("Filmix") or {}
 
     if path.endswith("/status"):
+        if fx.get("token"):
+            fxdevs_set(key, True)
         # раз на 6 годин оновлюємо дані підписки з Filmix
         if fx.get("token") and time.time() - int(fx.get("checked") or 0) > 6 * 3600:
             r = fx_get("/api/v2/user_profile?%s&user_dev_id=%s&user_dev_token=%s" % (FX_DEV, fx.get("dev_id") or "lampa" + dev[:10], fx["token"]))
@@ -230,6 +251,7 @@ def fx_api(path, params):
             info["checked"] = 0
         kit["Filmix"] = dict({"enable": True, "token": tok, "dev_id": dev_id}, **info)
         kit_write(key, kit)
+        fxdevs_set(key, True)
         return 200, dict({"ok": True}, **info)
 
     if path.endswith("/start"):
@@ -251,12 +273,14 @@ def fx_api(path, params):
         info = fx_info(u)
         kit["Filmix"] = dict({"enable": True, "token": p["code"], "dev_id": p["dev_id"]}, **info)
         kit_write(key, kit)
+        fxdevs_set(key, True)
         _fx_pending.pop(dev, None)
         return 200, dict({"ok": True}, **info)
 
     if path.endswith("/logout"):
         kit.pop("Filmix", None)
         kit_write(key, kit)
+        fxdevs_set(key, False)
         return 200, {"ok": True}
 
     return 404, {"ok": False}

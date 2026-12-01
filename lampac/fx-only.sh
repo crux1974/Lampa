@@ -15,7 +15,9 @@ echo "== Перевірка"
 echo "   пристрій без входу: Filmix $(has nobody$RANDOM) (має бути «немає»)"
 T=kgtest$RANDOM; M=$(echo -n "$T" | md5sum | cut -c1-32); F="$KIT/${M:0:1}/$M"
 mkdir -p "$(dirname "$F")"; echo '{"Filmix":{"enable":true,"token":"test","login":"test"}}' > "$F"; chown -R jackett:jackett "$KIT"
-sleep 12
+echo "$T" >> /var/lib/jmerge/fxdevs
+sleep 15
 echo "   пристрій зі своїм входом: Filmix $(has $T) (має бути «є»)"
-rm -f "$F"
+rm -f "$F"; sed -i "/^$T\$/d" /var/lib/jmerge/fxdevs
+echo "   свої пристрої: група $(python3 -c "import json;c=json.load(open('/opt/lampac-ng/init.conf',encoding='utf-8-sig'));print([u.get('group') for u in c['accsdb']['users'] if u.get('comment')=='свої (Мій ID)'])" 2>/dev/null) (2 — є свій вхід у Filmix)"
 echo "== Готово. На кожному пристрої: Налаштування → Мій Filmix → увійти кодом або ввести свій токен."
