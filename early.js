@@ -29,3 +29,31 @@
     s.src = base + 'splash.js?v=' + Math.floor(Date.now() / 36e5);
     (document.head || document.documentElement).appendChild(s);
 })();
+
+/* «Вийти» з Lampa у наших застосунках.
+ * Android (KAGANETS/Alcopac UA): Lampa там «браузер» і на виході робить history.back() — нікуди. Закриваємо через KgApp.exit().
+ * LG webOS: Lampa робить window.close(); якщо телевізор його ігнорує — повертаємось у меню ТВ (platformBack). */
+(function () {
+    try {
+        if (window.KgApp && typeof window.KgApp.exit === 'function') {
+            var hb = window.history.back;
+            window.history.back = function () {
+                try { window.KgApp.exit(); return; } catch (e) { }
+                return hb.apply(window.history, arguments);
+            };
+        }
+        var palm = window.PalmSystem, wo = window.webOS;
+        if ((palm && palm.platformBack) || (wo && wo.platformBack) || /Web0S|webOS/i.test(navigator.userAgent)) {
+            var wc = window.close;
+            window.close = function () {
+                try { if (typeof wc === 'function') wc.call(window); } catch (e) { }
+                setTimeout(function () {
+                    try { if (window.PalmSystem && window.PalmSystem.platformBack) return window.PalmSystem.platformBack(); } catch (e) { }
+                    try { if (window.webOS && window.webOS.platformBack) window.webOS.platformBack(); } catch (e) { }
+                }, 300);
+            };
+            // якщо Lampa не впізнала телевізор і пішла «браузерним» шляхом (history.back) — теж виходимо
+            if (!(window.KgApp && window.KgApp.exit)) window.history.back = function () { window.close(); };
+        }
+    } catch (e) { }
+})();
