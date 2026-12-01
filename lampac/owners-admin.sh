@@ -8,7 +8,7 @@ SNIP=/etc/caddy/polish.caddy
 echo "1) Список своїх"
 mkdir -p /var/lib/jmerge/kit
 if [ ! -s /var/lib/jmerge/owners ] && [ -s /etc/jmerge-owners ]; then cp /etc/jmerge-owners /var/lib/jmerge/owners; fi
-touch /var/lib/jmerge/owners /var/lib/jmerge/friends
+touch /var/lib/jmerge/owners /var/lib/jmerge/friends /var/lib/jmerge/fxdevs
 [ -f /var/lib/jmerge/locked ] || echo 0 > /var/lib/jmerge/locked
 chown -R jackett:jackett /var/lib/jmerge
 echo "   у списку: $(grep -c . /var/lib/jmerge/owners || true)"
@@ -41,7 +41,26 @@ me = next((u for u in users if (u.get("comment") or "") == "свої (Мій ID)
 if me is None:
     me = {"group": 1, "expires": "2100-01-01T00:00:00", "comment": "свої (Мій ID)"}
     users.append(me)
-me["id"], me["ids"], me["group"] = ids[0], ids[1:], 1
+# пристрої зі своїм входом у Filmix (пише jmerge); для своїх — ключ owners[0], він спільний
+try:
+    fxd = [l.strip().lower() for l in open("/var/lib/jmerge/fxdevs", encoding="utf-8") if l.strip()]
+except Exception:
+    fxd = []
+# старі входи (до появи списку): шукаємо токен у файлах kit своїх і друзів
+def _has_fx(i):
+    m = hashlib.md5(i.encode("utf-8")).hexdigest()
+    try:
+        return bool((json.load(open(os.path.join(KIT, m[0], m), encoding="utf-8")).get("Filmix") or {}).get("token"))
+    except Exception:
+        return False
+try:
+    _fr_all = [l.strip().lower() for l in open("/var/lib/jmerge/friends", encoding="utf-8") if l.strip()]
+except Exception:
+    _fr_all = []
+for i in [ids[0]] + _fr_all:
+    if i not in fxd and _has_fx(i):
+        fxd.append(i)
+me["id"], me["ids"], me["group"] = ids[0], ids[1:], (2 if ids[0] in fxd else 1)
 
 # друзі: доступ до сервера без Filmix і польських роздач (група 0)
 try:
@@ -49,6 +68,8 @@ try:
 except Exception:
     fr = []
 fu = next((u for u in users if (u.get("comment") or "") == "друзі"), None)
+fr_fx = [i for i in fr if i in fxd]
+fr = [i for i in fr if i not in fxd]
 if fr:
     if fu is None:
         fu = {"expires": "2100-01-01T00:00:00", "comment": "друзі"}
@@ -64,15 +85,26 @@ except Exception:
     locked = False
 c["accsdb"]["enable"] = locked
 
+# Filmix зі своїм входом: друзі з входом і (поки сервер відкритий) інші пристрої з входом — група 2
+others = [] if locked else [i for i in fxd if i not in ids and i not in fr and i not in fr_fx]
+gx = fr_fx + others
+xu = next((u for u in users if (u.get("comment") or "") == "Filmix: свій вхід"), None)
+if gx:
+    if xu is None:
+        xu = {"expires": "2100-01-01T00:00:00", "comment": "Filmix: свій вхід"}
+        users.append(xu)
+    xu["id"], xu["ids"], xu["group"] = gx[0], gx[1:], 2
+elif xu is not None:
+    users.remove(xu)
+
 # кожен пристрій — свої налаштування (kit): Filmix вмикається лише там, де є свій вхід
 kit = c.setdefault("kit", {})
 kit.update({"enable": True, "uidIdentity": True, "path": KIT, "configCheckIntervalSeconds": 10, "cacheToSeconds": 10})
 fx = c.setdefault("Filmix", {})
-# Filmix — лише на пристроях зі своїм входом (вхід кодом або свій токен, файл kit);
-# загалом вимкнено, серверний ключ нікому не підставляється
-fx["enable"] = False
-fx.pop("group", None)
-fx.pop("group_hide", None)
+# Filmix — лише пристроям зі своїм входом (група 2); токен кожного — у його файлі kit
+fx["enable"] = True
+fx["group"] = 2
+fx["group_hide"] = True
 for k in ("FilmixTV", "FilmixPartner"):
     sec = c.get(k)
     if isinstance(sec, dict):
@@ -121,6 +153,7 @@ Description=Стежити за списком своїх пристроїв
 PathChanged=/var/lib/jmerge/owners
 PathChanged=/var/lib/jmerge/friends
 PathChanged=/var/lib/jmerge/locked
+PathChanged=/var/lib/jmerge/fxdevs
 [Install]
 WantedBy=multi-user.target
 UNIT
