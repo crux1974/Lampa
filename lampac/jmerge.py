@@ -74,6 +74,32 @@ def save_friends(ids):
         f.write("\n".join(ids) + "\n")
 
 
+NAMES = os.environ.get("NAMES", "/var/lib/jmerge/names.json")
+NAME_RE = re.compile(r"[^0-9A-Za-zА-Яа-яІіЇїЄєҐґЁёЫыЭэЪъ .,'’()_+-]")
+
+
+def names_read():
+    try:
+        with open(NAMES, encoding="utf-8") as f:
+            d = json.load(f)
+            return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def names_set(i, name):
+    d = names_read()
+    name = NAME_RE.sub("", (name or "")).strip()[:40]
+    if name:
+        d[i] = name
+    else:
+        d.pop(i, None)
+    tmp = NAMES + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False)
+    os.replace(tmp, NAMES)
+
+
 def is_locked():
     try:
         with open(LOCKED, encoding="utf-8") as f:
@@ -337,7 +363,14 @@ class Handler(BaseHTTPRequestHandler):
             ids, save_owners = own, globals()["save_owners"]
         add = (params.get("add") or [""])[0].strip().lower()
         rem = (params.get("del") or [""])[0].strip().lower()
+        nm = (params.get("name") or [None])[0]
+        nfor = (params.get("for") or [""])[0].strip().lower()
         msg = ""
+        if nfor and nm is not None and (nfor in owners_list() or nfor in friends_list()):
+            names_set(nfor, nm)
+            msg = "named"
+        if add and nm is not None and ID_RE.match(add):
+            names_set(add, nm)
         if add:
             if not ID_RE.match(add):
                 msg = "bad id"
@@ -351,8 +384,10 @@ class Handler(BaseHTTPRequestHandler):
             elif rem in ids:
                 ids.remove(rem)
                 save_owners(ids)
+                names_set(rem, "")
                 msg = "removed"
-        out = json.dumps({"me": me, "ids": ids, "msg": msg, "locked": is_locked()}, ensure_ascii=False).encode("utf-8")
+        nms = names_read()
+        out = json.dumps({"me": me, "ids": ids, "msg": msg, "locked": is_locked(), "names": {i: nms[i] for i in ids if i in nms}}, ensure_ascii=False).encode("utf-8")
         self.reply(200, out, "application/json; charset=utf-8")
 
     def lock_api(self, params):

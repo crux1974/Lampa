@@ -94,43 +94,63 @@
         x.send();
     }
 
-    var MSG = { added: 'Додано. Діє приблизно за хвилину', removed: 'Прибрано', 'bad id': 'Неправильний ID', 'cannot remove yourself': 'Себе прибрати не можна' };
+    var MSG = { named: 'Ім\'я збережено', added: 'Додано. Діє приблизно за хвилину', removed: 'Прибрано', 'bad id': 'Неправильний ID', 'cannot remove yourself': 'Себе прибрати не можна' };
 
     function owners() {
         api('', function (d) { showOwners(d); });
     }
     function openList(kind) { LIST = kind; owners(); }
 
+    function esc(t) { return (t + '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function askName(title, val, done) {
+        Lampa.Input.edit({ title: title, value: val || '', free: true, nosave: true }, function (n) { done((n || '').trim()); });
+    }
     function showOwners(d) {
         if (d.msg && MSG[d.msg]) Lampa.Noty.show(MSG[d.msg]);
+        var names = d.names || {};
         var items = [{ title: '+ Додати ID пристрою', add: true }];
         (d.ids || []).forEach(function (id) {
-            items.push({ title: id, subtitle: id === d.me ? 'цей пристрій' : 'натисни — прибрати', id: id, me: id === d.me });
+            var nm = names[id];
+            items.push({
+                title: nm ? esc(nm) : id,
+                subtitle: (nm ? id + ' · ' : '') + (id === d.me ? 'цей пристрій' : 'натисни — ім\'я або прибрати'),
+                id: id, me: id === d.me, nm: nm || ''
+            });
         });
         Lampa.Select.show({
             title: (LIST === 'friends' ? 'Друзі: ' : 'Свої пристрої: ') + (d.ids || []).length,
             items: items,
             onSelect: function (a) {
                 if (a.add) {
-                    Lampa.Input.edit({ title: 'ID пристрою (з розділу «ID для сервера» на ньому)', value: '', free: true, nosave: true }, function (v) {
+                    Lampa.Input.edit({ title: 'ID пристрою (з розділу «Мій ID» на ньому)', value: '', free: true, nosave: true }, function (v) {
                         v = (v || '').replace(/\s+/g, '').toLowerCase();
                         if (!v) return goBack();
-                        api('add=' + encodeURIComponent(v), showOwners);
+                        askName('Чий це пристрій? (ім\'я, можна пропустити)', '', function (n) {
+                            api('add=' + encodeURIComponent(v) + '&name=' + encodeURIComponent(n), showOwners);
+                        });
                     });
-                } else if (a.me) {
-                    Lampa.Noty.show('Це цей пристрій — його прибрати не можна');
-                    goBack();
-                } else {
-                    Lampa.Select.show({
-                        title: 'Прибрати ' + a.id + '?',
-                        items: [{ title: 'Так, прибрати', yes: true }, { title: 'Скасувати' }],
-                        onSelect: function (b) {
-                            if (b.yes) api('del=' + encodeURIComponent(a.id), showOwners);
-                            else owners();
-                        },
-                        onBack: owners
-                    });
+                    return;
                 }
+                var acts = [{ title: a.nm ? 'Змінити ім\'я' : 'Додати ім\'я', ren: true }];
+                if (!a.me) acts.push({ title: 'Прибрати зі списку', del: true });
+                acts.push({ title: 'Скасувати' });
+                Lampa.Select.show({
+                    title: (a.nm ? esc(a.nm) + ' · ' : '') + a.id + (a.me ? ' (цей пристрій)' : ''),
+                    items: acts,
+                    onSelect: function (b) {
+                        if (b.ren) return askName('Ім\'я для ' + a.id, a.nm, function (n) {
+                            api('for=' + encodeURIComponent(a.id) + '&name=' + encodeURIComponent(n), showOwners);
+                        });
+                        if (b.del) return Lampa.Select.show({
+                            title: 'Прибрати ' + (a.nm ? esc(a.nm) : a.id) + '?',
+                            items: [{ title: 'Так, прибрати', yes: true }, { title: 'Скасувати' }],
+                            onSelect: function (c) { if (c.yes) api('del=' + encodeURIComponent(a.id), showOwners); else owners(); },
+                            onBack: owners
+                        });
+                        owners();
+                    },
+                    onBack: owners
+                });
             },
             onBack: function () { goBack(); }
         });
