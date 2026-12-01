@@ -83,7 +83,7 @@ try {
 })();
 
 /* 4) Наші плагіни для всіх пристроїв, що відкривають цей сервер:
- *    «ID для сервера» (свої пристрої, «Мій Filmix») і редактор кнопок LampaUA */
+ *    «Мій ID» (свої пристрої, «Мій Filmix») і редактор кнопок LampaUA */
 lampainit_invc.appload = function () {
   function has(n) { var a = document.scripts; for (var i = 0; i < a.length; i++) if ((a[i].src || '').indexOf(n) >= 0) return true; return false; }
   function add(u) {
