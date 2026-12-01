@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12011953';
+    var SUI_VERSION = '3.0.12012008';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -7902,10 +7902,11 @@
     }
 
     /* =====================================================================
-     * 3. Українські назви: картки з російською назвою (історія, закладки,
-     *    стрічки CUB тощо) → назва з TMDB українською. Англійські не чіпаємо.
+     * 3. Українські назви й постери: картки з російською назвою (стрічки CUB,
+     *    NUM parser, історія, закладки…) → назва з TMDB українською і постер
+     *    UA → EN → без тексту. Англійські назви не чіпаємо. Заголовки рядків NUM — українською.
      * ===================================================================== */
-    var UKC = null, UK_KEY = 'kg_uk_titles2';
+    var UKC = null, UK_KEY = 'kg_uk_cards3';
     var UA_L = /[іїєґІЇЄҐ]/, RU_L = /[ыэъёЫЭЪЁ]/, CYR = /[а-яА-Я]/;
     function ukCache() {
         if (!UKC) { try { UKC = JSON.parse(localStorage.getItem(UK_KEY) || '{}') || {}; } catch (e) { UKC = {}; } }
@@ -7917,55 +7918,91 @@
         ukSaveT = setTimeout(function () {
             try {
                 var k = Object.keys(UKC);
-                if (k.length > 3000) k.slice(0, k.length - 2500).forEach(function (x) { delete UKC[x]; });
+                if (k.length > 2500) k.slice(0, k.length - 2000).forEach(function (x) { delete UKC[x]; });
                 localStorage.setItem(UK_KEY, JSON.stringify(UKC));
             } catch (e) { }
         }, 1500);
     }
     function isRu(t) { return !!t && CYR.test(t) && !UA_L.test(t); }
+    // латиниця або кирилиця без російських літер — читабельно; китайська, корейська тощо — ні
+    function readable(t) { return !!t && !RU_L.test(t) && !/[^\u0000-ɏЀ-ӿ -⁯\s]/.test(t); }
     var ukWait = {}, ukQueue = [], ukActive = 0;
     function ukNext() {
         while (ukActive < 4 && ukQueue.length) (function (key) {
             ukActive++;
-            var type = key.charAt(0) === 't' ? 'tv' : 'movie', id = key.slice(1), done = false;
-            function fin(title) {
+            var type = key.charAt(0) === 't' ? 'tv' : 'movie', id = key.slice(1), done = false, res = { t: '', p: '' };
+            function fin(ok) {
                 if (done) return; done = true; ukActive--;
-                if (title !== null) { ukCache()[key] = title; ukSave(); }
+                if (ok) { ukCache()[key] = res; ukSave(); }
                 var cbs = ukWait[key] || []; delete ukWait[key];
-                cbs.forEach(function (cb) { try { cb(title || ''); } catch (e) { } });
+                cbs.forEach(function (cb) { try { cb(res); } catch (e) { } });
                 ukNext();
             }
-            function get(lang, ok) {
+            function get(q, ok) {
                 try {
-                    var url = Lampa.TMDB.api(type + '/' + id + '?language=' + lang);
-                    url += (url.indexOf('?') < 0 ? '?' : '&') + 'api_key=' + Lampa.TMDB.key();
+                    var url = Lampa.TMDB.api(type + '/' + id + '?' + q);
+                    url += '&api_key=' + Lampa.TMDB.key();
                     var x = new XMLHttpRequest();
                     x.open('GET', url, true); x.timeout = 15000;
                     x.onload = function () {
-                        if (x.status !== 200) return fin(x.status === 404 ? '' : null);
+                        if (x.status !== 200) return fin(x.status === 404);
                         var j = {}; try { j = JSON.parse(x.responseText); } catch (e) { }
-                        ok((j.title || j.name || '') + '');
+                        ok(j);
                     };
-                    x.onerror = x.ontimeout = function () { fin(null); };
+                    x.onerror = x.ontimeout = function () { fin(false); };
                     x.send();
-                } catch (e) { fin(null); }
+                } catch (e) { fin(false); }
             }
-            // латиниця або кирилиця — читабельно; інакше (китайська, корейська…) беремо англійську назву
-            function readable(t) { return !!t && !RU_L.test(t) && !/[^\u0000-\u024F\u0400-\u04FF\u2000-\u206F\s]/.test(t); }
-            get('uk', function (t) {
-                if (readable(t)) return fin(t);
-                get('en-US', function (e) { fin(readable(e) ? e : ''); });
+            get('language=uk&append_to_response=images&include_image_language=uk,en,null', function (j) {
+                var ps = (j.images && j.images.posters) || [];
+                ['uk', 'en', null].some(function (l) {
+                    for (var i = 0; i < ps.length; i++) if (ps[i].iso_639_1 === l) { res.p = ps[i].file_path; return true; }
+                    return false;
+                });
+                var t = (j.title || j.name || '') + '';
+                if (readable(t)) { res.t = t; return fin(true); }
+                get('language=en-US', function (e) { var et = (e.title || e.name || '') + ''; if (readable(et)) res.t = et; fin(true); });
             });
         })(ukQueue.shift());
     }
-    function ukTitle(type, id, cb) {
+    function ukGet(type, id, cb) {
         var key = (type === 'tv' ? 't' : 'm') + id, c = ukCache();
         if (Object.prototype.hasOwnProperty.call(c, key)) return cb(c[key]);
         if (ukWait[key]) return ukWait[key].push(cb);
         ukWait[key] = [cb]; ukQueue.push(key); ukNext();
     }
+    function ukPoster(card) {
+        var p = card.__ukPoster, img = card.querySelector('.card__img');
+        if (!p || !img) return;
+        var src = img.getAttribute('src') || '';
+        if (!src || src.indexOf(p) >= 0 || src.indexOf('image.tmdb.org') < 0 && src.indexOf('/t/p/') < 0) return;
+        var m = src.match(/\/t\/p\/([a-z0-9]+)\//), size = m ? m[1] : 'w300';
+        var u = 'https://image.tmdb.org/t/p/' + size + p;
+        try { if (Lampa.TMDB && Lampa.TMDB.image) u = Lampa.TMDB.image('t/p/' + size + p); } catch (e) { }
+        img.setAttribute('src', u);
+    }
+    var UK_LINES = {
+        'Аниме': 'Аніме', 'В высоком качестве (новые)': 'У високій якості (нові)', 'В высоком качестве': 'У високій якості',
+        'Мультсериалы': 'Мультсеріали', 'Мультфильмы': 'Мультфільми', 'Новые русские фильмы': 'Нові російські фільми',
+        'Новые фильмы': 'Нові фільми', 'Русские сериалы': 'Російські серіали', 'Русские фильмы': 'Російські фільми',
+        'Сериалы': 'Серіали', 'Топ фильмы': 'Топ фільми', 'Фильмы': 'Фільми',
+        'Название источника': 'Назва джерела', 'Порог просмотра': 'Поріг перегляду', 'Скрыть просмотренные': 'Приховати переглянуте'
+    };
+    function ukLines() {
+        var els = document.querySelectorAll('.items-line__title, .head__title, .settings-param__name, .settings-folder__name, .menu__text, .selectbox-item__title');
+        for (var i = 0; i < els.length; i++) {
+            var el = els[i];
+            if (el.children.length) continue;
+            var t = el.textContent.trim(), n = UK_LINES[t];
+            if (!n && /^Фильмы \d/.test(t)) n = t.replace('Фильмы', 'Фільми');
+            if (n) el.textContent = n;
+        }
+    }
     function ukScan() {
         if (!on('uk_titles', true)) return;
+        ukLines();
+        var done = document.querySelectorAll('.card.kg-uk-p');
+        for (var k = 0; k < done.length; k++) ukPoster(done[k]);
         var cards = document.querySelectorAll('.card:not(.kg-uk)');
         for (var i = 0; i < cards.length; i++) (function (card) {
             card.classList.add('kg-uk');
@@ -7977,10 +8014,14 @@
             if (!el || !isRu(el.textContent)) return;
             var type = d.media_type === 'tv' || d.media_type === 'movie' ? d.media_type
                 : (+d.number_of_seasons > 0 || d.first_air_date || d.original_name || (d.name && !d.title && !d.original_title && !d.release_date)) ? 'tv' : 'movie';
-            ukTitle(type, d.id, function (t) { if (t && el.textContent !== t) el.textContent = t; });
+            ukGet(type, d.id, function (r) {
+                if (!r) return;
+                if (r.t && el.textContent !== r.t) el.textContent = r.t;
+                if (r.p && on('uk_posters', true)) { card.__ukPoster = r.p; card.classList.add('kg-uk-p'); ukPoster(card); }
+            });
         })(cards[i]);
     }
-    function ukStart() { setInterval(ukScan, 1200); setTimeout(ukScan, 300); }
+    function ukStart() { setInterval(ukScan, 1000); setTimeout(ukScan, 300); }
 
     /* ---------------- Налаштування ---------------- */
     function settings() {
@@ -7998,6 +8039,7 @@
 
         add({ component: SX, param: { name: P + 'h3', type: 'title' }, field: { name: 'Назви' } });
         add({ component: SX, param: { name: P + 'uk_titles', type: 'trigger', 'default': true }, field: { name: 'Українські назви замість російських', description: 'В історії, закладках, стрічках — назва з TMDB українською (якщо є). Англійські назви не змінюються' } });
+        add({ component: SX, param: { name: P + 'uk_posters', type: 'trigger', 'default': true }, field: { name: 'Українські постери замість російських', description: 'Для таких карток постер з TMDB: український → англійський → без тексту' } });
         add({ component: SX, param: { name: P + 'h2', type: 'title' }, field: { name: 'Бейджі в торентах' } });
         add({ component: SX, param: { name: P + 'bdg_on', type: 'trigger', 'default': true }, field: { name: 'Показувати бейджі', description: 'Значки 4K, HDR, Dolby Vision, Atmos, кодек, джерело — під назвою роздачі' }, onChange: rescan });
         var sv = {};
