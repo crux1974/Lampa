@@ -2336,7 +2336,10 @@
         view.appendChild(wrap);
         whenVisible(card, function () { measure(card, wrap); });
 
-        var tmdbLike = !data.source || data.source === 'tmdb' || data.source === 'cub';
+        // TMDB-картки: tmdb, cub, а також добірки на даних TMDB (NUM parser, LNUM тощо)
+        var tmdbLike = !data.source || data.source === 'tmdb' || data.source === 'cub' ||
+            (!isNaN(+data.id) && (/^(l?num|numparser)/i.test(data.source + '') ||
+                /^\/[A-Za-z0-9]+\.(jpg|png|webp)$|image\.tmdb\.org|\/t\/p\//.test((data.poster_path || data.backdrop_path || '') + '')));
 
         if (model.tv && data.id && opt('series') && tmdbLike) {
             whenVisible(card, function () {

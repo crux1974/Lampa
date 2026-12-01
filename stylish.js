@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12012008';
+    var SUI_VERSION = '3.0.12012017';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -6938,7 +6938,10 @@
         view.appendChild(wrap);
         whenVisible(card, function () { measure(card, wrap); });
 
-        var tmdbLike = !data.source || data.source === 'tmdb' || data.source === 'cub';
+        // TMDB-картки: tmdb, cub, а також добірки на даних TMDB (NUM parser, LNUM тощо)
+        var tmdbLike = !data.source || data.source === 'tmdb' || data.source === 'cub' ||
+            (!isNaN(+data.id) && (/^(l?num|numparser)/i.test(data.source + '') ||
+                /^\/[A-Za-z0-9]+\.(jpg|png|webp)$|image\.tmdb\.org|\/t\/p\//.test((data.poster_path || data.backdrop_path || '') + '')));
 
         if (model.tv && data.id && opt('series') && tmdbLike) {
             whenVisible(card, function () {
@@ -8009,7 +8012,8 @@
             var d = card.card_data;
             if (!d || !d.id || isNaN(+d.id)) return;
             var ns = (Lampa.Storage.get('numparser_source_name', 'NUMParser') + '').toLowerCase();
-            if (d.source && !/^(tmdb|cub|numparser)$/i.test(d.source) && (d.source + '').toLowerCase() !== ns) return;
+            var tm = /^\/[A-Za-z0-9]+\.(jpg|png|webp)$|image\.tmdb\.org|\/t\/p\//.test((d.poster_path || d.backdrop_path || '') + '');
+            if (d.source && !/^(tmdb|cub|l?num|numparser)/i.test(d.source) && (d.source + '').toLowerCase() !== ns && !tm) return;
             var el = card.querySelector('.card__title');
             if (!el || !isRu(el.textContent)) return;
             var type = d.media_type === 'tv' || d.media_type === 'movie' ? d.media_type
