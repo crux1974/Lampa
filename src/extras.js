@@ -406,7 +406,8 @@
             var d = card.card_data;
             if (!d || !d.id || isNaN(+d.id)) return;
             var ns = (Lampa.Storage.get('numparser_source_name', 'NUMParser') + '').toLowerCase();
-            if (d.source && !/^(tmdb|cub|numparser)$/i.test(d.source) && (d.source + '').toLowerCase() !== ns) return;
+            var tm = /^\/[A-Za-z0-9]+\.(jpg|png|webp)$|image\.tmdb\.org|\/t\/p\//.test((d.poster_path || d.backdrop_path || '') + '');
+            if (d.source && !/^(tmdb|cub|l?num|numparser)/i.test(d.source) && (d.source + '').toLowerCase() !== ns && !tm) return;
             var el = card.querySelector('.card__title');
             if (!el || !isRu(el.textContent)) return;
             var type = d.media_type === 'tv' || d.media_type === 'movie' ? d.media_type
