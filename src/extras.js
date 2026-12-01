@@ -302,7 +302,7 @@
      * 3. Українські назви: картки з російською назвою (історія, закладки,
      *    стрічки CUB тощо) → назва з TMDB українською. Англійські не чіпаємо.
      * ===================================================================== */
-    var UKC = null, UK_KEY = 'kg_uk_titles';
+    var UKC = null, UK_KEY = 'kg_uk_titles2';
     var UA_L = /[іїєґІЇЄҐ]/, RU_L = /[ыэъёЫЭЪЁ]/, CYR = /[а-яА-Я]/;
     function ukCache() {
         if (!UKC) { try { UKC = JSON.parse(localStorage.getItem(UK_KEY) || '{}') || {}; } catch (e) { UKC = {}; } }
@@ -332,20 +332,27 @@
                 cbs.forEach(function (cb) { try { cb(title || ''); } catch (e) { } });
                 ukNext();
             }
-            try {
-                var url = Lampa.TMDB.api(type + '/' + id + '?language=uk');
-                url += (url.indexOf('?') < 0 ? '?' : '&') + 'api_key=' + Lampa.TMDB.key();
-                var x = new XMLHttpRequest();
-                x.open('GET', url, true); x.timeout = 15000;
-                x.onload = function () {
-                    if (x.status !== 200) return fin(x.status === 404 ? '' : null);
-                    var j = {}; try { j = JSON.parse(x.responseText); } catch (e) { }
-                    var t = (j.title || j.name || '') + '';
-                    fin(t && !RU_L.test(t) ? t : '');
-                };
-                x.onerror = x.ontimeout = function () { fin(null); };
-                x.send();
-            } catch (e) { fin(null); }
+            function get(lang, ok) {
+                try {
+                    var url = Lampa.TMDB.api(type + '/' + id + '?language=' + lang);
+                    url += (url.indexOf('?') < 0 ? '?' : '&') + 'api_key=' + Lampa.TMDB.key();
+                    var x = new XMLHttpRequest();
+                    x.open('GET', url, true); x.timeout = 15000;
+                    x.onload = function () {
+                        if (x.status !== 200) return fin(x.status === 404 ? '' : null);
+                        var j = {}; try { j = JSON.parse(x.responseText); } catch (e) { }
+                        ok((j.title || j.name || '') + '');
+                    };
+                    x.onerror = x.ontimeout = function () { fin(null); };
+                    x.send();
+                } catch (e) { fin(null); }
+            }
+            // латиниця або кирилиця — читабельно; інакше (китайська, корейська…) беремо англійську назву
+            function readable(t) { return !!t && !RU_L.test(t) && !/[^\u0000-\u024F\u0400-\u04FF\u2000-\u206F\s]/.test(t); }
+            get('uk', function (t) {
+                if (readable(t)) return fin(t);
+                get('en-US', function (e) { fin(readable(e) ? e : ''); });
+            });
         })(ukQueue.shift());
     }
     function ukTitle(type, id, cb) {
@@ -361,10 +368,12 @@
             card.classList.add('kg-uk');
             var d = card.card_data;
             if (!d || !d.id || isNaN(+d.id)) return;
-            if (d.source && !/^(tmdb|cub)$/.test(d.source)) return;
+            var ns = (Lampa.Storage.get('numparser_source_name', 'NUMParser') + '').toLowerCase();
+            if (d.source && !/^(tmdb|cub|numparser)$/i.test(d.source) && (d.source + '').toLowerCase() !== ns) return;
             var el = card.querySelector('.card__title');
             if (!el || !isRu(el.textContent)) return;
-            var type = d.media_type === 'tv' || d.media_type === 'movie' ? d.media_type : ((d.name || d.original_name || d.first_air_date) && !d.title ? 'tv' : 'movie');
+            var type = d.media_type === 'tv' || d.media_type === 'movie' ? d.media_type
+                : (+d.number_of_seasons > 0 || d.first_air_date || d.original_name || (d.name && !d.title && !d.original_title && !d.release_date)) ? 'tv' : 'movie';
             ukTitle(type, d.id, function (t) { if (t && el.textContent !== t) el.textContent = t; });
         })(cards[i]);
     }
