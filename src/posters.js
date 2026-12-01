@@ -220,13 +220,13 @@
 
         Lampa.SettingsApi.addParam({
             component: ID,
-            param: { name: ID + '_sk_in', type: 'select', values: { zoom: 'Ривок з камери', blast: 'Вибух-збирання', slam: 'Удар з відскоком', vortex: 'Вихор', rocket: 'Ракета', tele: 'Телепорт', soft: 'Плавна поява', random: 'Випадково' }, 'default': 'zoom' },
+            param: { name: ID + '_sk_in', type: 'select', values: { fall: 'Падіння літер згори', zoom: 'Ривок з камери', blast: 'Вибух-збирання', slam: 'Удар з відскоком', vortex: 'Вихор', rocket: 'Ракета', tele: 'Телепорт', soft: 'Плавна поява', random: 'Випадково' }, 'default': 'fall' },
             field: { name: 'Іскра: поява', description: 'Як 3D-мітки з’являються на постері' },
             onChange: function () { redecorate(); }
         });
         Lampa.SettingsApi.addParam({
             component: ID,
-            param: { name: ID + '_sk_fx', type: 'select', values: { glow: 'Сяйво', glint: 'Блиск', fire: 'Вогонь', elec: 'Електрика', laser: 'Лазер', stars: 'Зорепад', burst: 'Бризки', confetti: 'Конфеті', snow: 'Постріл сніжинками', smoke: 'Димок', ripple: 'Хвиля', rainbow: 'Веселка', pulse: 'Серцебиття', flash: 'Фотоспалах', none: 'Без спецефекту', random: 'Випадково' }, 'default': 'snow' },
+            param: { name: ID + '_sk_fx', type: 'select', values: { bullets: 'Влучання куль у постер', glow: 'Сяйво', glint: 'Блиск', fire: 'Вогонь', elec: 'Електрика', laser: 'Лазер', stars: 'Зорепад', burst: 'Бризки', confetti: 'Конфеті', snow: 'Постріл сніжинками', smoke: 'Димок', ripple: 'Хвиля', rainbow: 'Веселка', pulse: 'Серцебиття', flash: 'Фотоспалах', none: 'Без спецефекту', random: 'Випадково' }, 'default': 'bullets' },
             field: { name: 'Іскра: спецефект', description: 'Що відбувається з міткою після появи' },
             onChange: function () { redecorate(); }
         });
@@ -827,6 +827,11 @@
         '.sk-pt--sm{width:.6em;height:.6em;margin:-.3em 0 0 -.3em;background:rgba(220,220,230,.55);box-shadow:none;-webkit-filter:blur(.15em);filter:blur(.15em)}',
         '.sk-ripple{position:absolute;left:-.4em;top:-.35em;right:-.4em;bottom:-.35em;border:.12em solid currentColor;border-radius:1em;box-shadow:0 0 .4em currentColor;pointer-events:none}',
         '.sk-clip{position:absolute;left:0;top:0;right:0;bottom:0;overflow:hidden;border-radius:inherit;pointer-events:none}',
+        '.sk-trc{position:absolute;width:60px;height:2px;-webkit-transform-origin:0 50%;transform-origin:0 50%;background:linear-gradient(90deg,transparent,#ffe9a8 60%,#fff);box-shadow:0 0 6px #ffd36b;pointer-events:none}',
+        '.sk-hole{position:absolute;width:2.2em;height:2.2em;margin:-1.1em 0 0 -1.1em;pointer-events:none}.sk-hole svg{width:100%;height:100%;overflow:visible}',
+        '.sk-hfl{position:absolute;width:2em;height:2em;margin:-1em 0 0 -1em;border-radius:50%;background:radial-gradient(circle,#fff 0 18%,#ffd36b 35%,rgba(255,140,0,.5) 55%,transparent 72%);pointer-events:none}',
+        '.sk-spk{position:absolute;width:3px;height:3px;margin:-1.5px;border-radius:50%;background:#ffe7a0;box-shadow:0 0 4px #ffb300;pointer-events:none}',
+        '.sk-dbr{position:absolute;width:3px;height:3px;background:rgba(220,220,220,.9);pointer-events:none}',
         '.sk-bul{position:absolute;width:.3em;height:.75em;margin-left:-.15em;border-radius:.2em;background:linear-gradient(#fff,#bfe6ff);box-shadow:0 0 .4em #fff,0 0 .8em #9fd8ff;pointer-events:none;z-index:6}',
         '.sk-bfl{position:absolute;width:1.6em;height:1.6em;margin:-.8em 0 0 -.8em;border-radius:50%;background:radial-gradient(circle,#fff 0 20%,rgba(191,230,255,.8) 40%,transparent 70%);pointer-events:none;z-index:6}',
         '.sk-sn{position:absolute;color:#fff;font-size:.75em;line-height:1;text-shadow:0 0 .35em #bfe6ff,0 0 .6em #7cc8ff;pointer-events:none;z-index:6}',
@@ -1995,8 +2000,8 @@
     /* ---- Іскра: поява й спецефекти (Web Animations) ---- */
     function skR(a, b) { return a + Math.random() * (b - a); }
     function skPick(v, list) { return v === 'random' ? list[Math.floor(Math.random() * list.length)] : v; }
-    var SK_IN = ['zoom', 'blast', 'slam', 'vortex', 'rocket', 'tele'];
-    var SK_FX = ['glint', 'fire', 'elec', 'glow', 'laser', 'stars', 'burst', 'confetti', 'snow', 'smoke', 'ripple', 'rainbow', 'pulse', 'flash'];
+    var SK_IN = ['fall', 'zoom', 'blast', 'slam', 'vortex', 'rocket', 'tele'];
+    var SK_FX = ['bullets', 'glint', 'fire', 'elec', 'glow', 'laser', 'stars', 'burst', 'confetti', 'snow', 'smoke', 'ripple', 'rainbow', 'pulse', 'flash'];
 
     function skAnim(node, frames, opt) {
         try { return node.animate(frames, opt); } catch (e) { node.style.opacity = ''; return null; }
@@ -2058,6 +2063,43 @@
         };
     }
 
+    // «Влучання куль»: трасер, спалах, іскри й уламки, отвір із тріщинами на постері (тане за ~2 с)
+    function skHoleSvg() {
+        var cr = '';
+        for (var i = 0; i < 7; i++) {
+            var a = i / 7 * 6.283 + skR(-0.3, 0.3), l = skR(9, 16), mx = Math.cos(a) * l * 0.5 + skR(-2, 2), my = Math.sin(a) * l * 0.5 + skR(-2, 2);
+            cr += '<path d="M17 17 L' + (17 + mx).toFixed(1) + ' ' + (17 + my).toFixed(1) + ' L' + (17 + Math.cos(a) * l).toFixed(1) + ' ' + (17 + Math.sin(a) * l).toFixed(1) + '" stroke="rgba(255,255,255,.75)" stroke-width=".9" fill="none"/>';
+        }
+        return '<svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="9" fill="none" stroke="rgba(255,255,255,.35)" stroke-width=".7"/>' + cr + '<circle cx="17" cy="17" r="3.6" fill="#0b0b0b" stroke="rgba(255,255,255,.55)" stroke-width="1"/><circle cx="16" cy="16" r="1.2" fill="rgba(255,255,255,.35)"/></svg>';
+    }
+    function skBullet(wrap) {
+        if (!wrap.parentNode) return;
+        var box = wrap.querySelector('.sk-clip');
+        if (!box) { box = el('div', 'sk-clip'); wrap.appendChild(box); }
+        var W = wrap.offsetWidth, H = wrap.offsetHeight; if (!W || !H) return;
+        var x = skR(0.2, 0.8) * W, y = skR(0.25, 0.75) * H;
+        var sx = Math.random() < 0.5 ? -20 : W + 20, sy = skR(-20, H * 0.6);
+        var dx = x - sx, dy = y - sy, len = Math.sqrt(dx * dx + dy * dy), ang = Math.atan2(dy, dx);
+        var t = el('i', 'sk-trc'); t.style.left = sx + 'px'; t.style.top = sy + 'px'; box.appendChild(t);
+        var ta = skAnim(t, [{ transform: 'rotate(' + ang + 'rad) translateX(0)' }, { transform: 'rotate(' + ang + 'rad) translateX(' + (len - 60) + 'px)' }], { duration: 110, easing: 'linear', fill: 'both' });
+        if (!ta) { if (t.parentNode) t.parentNode.removeChild(t); return; }
+        ta.onfinish = function () {
+            if (t.parentNode) t.parentNode.removeChild(t);
+            function tmp(cls, html, frames, dur) {
+                var d = el('i', cls, html || ''); d.style.left = x + 'px'; d.style.top = y + 'px'; box.appendChild(d);
+                var a = skAnim(d, frames, { duration: dur, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' });
+                if (a) a.onfinish = function () { if (d.parentNode) d.parentNode.removeChild(d); }; else if (d.parentNode) d.parentNode.removeChild(d);
+            }
+            tmp('sk-hfl', '', [{ opacity: 1, transform: 'scale(.4)' }, { opacity: 0, transform: 'scale(1.6)' }], 220);
+            tmp('sk-hole', skHoleSvg(), [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1)', offset: 0.05 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], 2200);
+            for (var n = 0; n < 9; n++) {
+                var a2 = ang + Math.PI + skR(-1.1, 1.1), d2 = skR(10, 30);
+                tmp(Math.random() < 0.6 ? 'sk-spk' : 'sk-dbr', '', [{ opacity: 1, transform: 'translate(0,0)' }, { opacity: 0, transform: 'translate(' + (Math.cos(a2) * d2).toFixed(1) + 'px,' + (Math.sin(a2) * d2 + skR(4, 14)).toFixed(1) + 'px) rotate(' + skR(0, 360).toFixed(0) + 'deg)' }], skR(300, 600));
+            }
+            skAnim(wrap, [{ transform: 'none' }, { transform: 'translate(1px,-1px)' }, { transform: 'translate(-1px,1px)' }, { transform: 'none' }], { duration: 140 });
+        };
+    }
+
     var SK_ENTER = {
         soft: function (m) { return [[{ opacity: 0, transform: 'translateY(.4em)' }, { opacity: 1, transform: 'none' }], 450, 'ease-out']; },
         zoom: function (m) { return [[{ opacity: 0, transform: 'perspective(20em) translateZ(14em) rotateX(25deg) rotateY(-25deg)' }, { opacity: 1, transform: 'perspective(20em) translateZ(0) scale(.92)', offset: 0.75 }, { opacity: 1, transform: 'none' }], 620, 'cubic-bezier(.55,0,.2,1)']; },
@@ -2068,6 +2110,14 @@
 
     function skEnter(wrap, m, mode, delay) {
         var parts = m.querySelectorAll('.ob-t b, svg'), dur = 650;
+        if (mode === 'fall') {
+            m.style.opacity = '';
+            for (var q = 0; q < parts.length; q++) {
+                skAnim(parts[q], [{ opacity: 0, transform: 'translateY(-' + skR(3, 7) + 'em) rotate(' + skR(-40, 40) + 'deg)' }, { opacity: 1, transform: 'translateY(0) rotate(0) scaleY(.8)', offset: 0.6 }, { opacity: 1, transform: 'translateY(-.3em) scaleY(1.05)', offset: 0.78 }, { opacity: 1, transform: 'none' }],
+                    { duration: 620, delay: delay + q * 55, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'both' });
+            }
+            return 620 + parts.length * 55;
+        }
         if (mode === 'blast' || mode === 'vortex') {
             m.style.opacity = '';
             for (var j = 0; j < parts.length; j++) {
@@ -2117,14 +2167,20 @@
     function skRun(wrap) {
         var q = wrap.__skQ; if (!q || !q.length) return;
         wrap.__skQ = [];
-        var inM = Lampa.Storage.get(ID + '_sk_in', 'zoom') + '', fxM = Lampa.Storage.get(ID + '_sk_fx', 'snow') + '';
-        if (fxM === 'spark') fxM = 'snow';
+        var inM = Lampa.Storage.get(ID + '_sk_in', 'fall') + '', fxM = Lampa.Storage.get(ID + '_sk_fx', 'bullets') + '';
+        if (fxM === 'spark') fxM = 'bullets';
         var mode = skPick(inM, SK_IN), fx = skPick(fxM, SK_FX);
+        var end = 0;
         for (var i = 0; i < q.length; i++) {
             var m = q[i]; if (!m.parentNode) continue;
-            var delay = i * 110;
+            var delay = i * (mode === 'fall' ? 120 : 110);
             var dur = skEnter(wrap, m, mode, delay);
-            if (fx !== 'none') skFx(wrap, m, fx, delay + dur * 0.8);
+            end = Math.max(end, delay + dur);
+            if (fx !== 'none' && fx !== 'bullets') skFx(wrap, m, fx, delay + dur * 0.8);
+        }
+        if (fx === 'bullets' && !wrap.__skShot) {
+            wrap.__skShot = true;
+            for (var b = 0; b < 3; b++) (function (b) { setTimeout(function () { skBullet(wrap); }, end + b * skR(180, 320)); })(b);
         }
     }
 
