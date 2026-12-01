@@ -160,6 +160,18 @@ def kit_write(key, data):
         json.dump(data, fh, ensure_ascii=False)
 
 
+def fx_info(u):
+    """Підписка з профілю Filmix: назва і до якого числа."""
+    plan = "PRO+" if u.get("is_pro_plus") else "PRO" if u.get("is_pro") else ""
+    until = ""
+    for k in ("pro_plus_date", "pro_date", "pro_until", "pro_expire", "pro_end"):
+        v = u.get(k)
+        if v and str(v) not in ("0", "null", "None"):
+            until = str(v)
+            break
+    return {"pro": bool(plan), "plan": plan, "until": until, "login": u.get("login") or "", "checked": int(time.time())}
+
+
 def fx_api(path, params):
     dev, key = kit_key(params)
     if not dev or not ID_RE.match(dev):
@@ -168,7 +180,16 @@ def fx_api(path, params):
     fx = kit.get("Filmix") or {}
 
     if path.endswith("/status"):
-        return 200, {"ok": True, "login": fx.get("login") or "", "pro": bool(fx.get("pro")), "on": bool(fx.get("token")), "server": False}
+        # раз на 6 годин оновлюємо дані підписки з Filmix
+        if fx.get("token") and time.time() - int(fx.get("checked") or 0) > 6 * 3600:
+            r = fx_get("/api/v2/user_profile?%s&user_dev_id=%s&user_dev_token=%s" % (FX_DEV, fx.get("dev_id") or "lampa" + dev[:10], fx["token"]))
+            u = (r or {}).get("user_data") or {}
+            if u.get("login"):
+                fx.update(fx_info(u))
+                kit["Filmix"] = fx
+                kit_write(key, kit)
+        return 200, {"ok": True, "login": fx.get("login") or "", "pro": bool(fx.get("pro")), "plan": fx.get("plan") or "",
+                     "until": fx.get("until") or "", "on": bool(fx.get("token")), "server": False}
 
     if path.endswith("/token"):
         tok = ((params.get("value") or [""])[0]).strip()
@@ -179,10 +200,13 @@ def fx_api(path, params):
         u = (r or {}).get("user_data") or {}
         if r is not None and not u.get("login"):
             return 200, {"ok": False, "msg": "Filmix не прийняв цей токен"}
-        pro = bool(u.get("is_pro") or u.get("is_pro_plus"))
-        kit["Filmix"] = {"enable": True, "token": tok, "pro": pro, "login": u.get("login") or "токен"}
+        info = fx_info(u)
+        if not info["login"]:
+            info["login"] = "токен"
+            info["checked"] = 0
+        kit["Filmix"] = dict({"enable": True, "token": tok, "dev_id": dev_id}, **info)
         kit_write(key, kit)
-        return 200, {"ok": True, "login": kit["Filmix"]["login"], "pro": pro}
+        return 200, dict({"ok": True}, **info)
 
     if path.endswith("/start"):
         dev_id = "".join(random.choice(string.ascii_lowercase + string.digits) for _ in range(16))
@@ -200,11 +224,11 @@ def fx_api(path, params):
         u = (r or {}).get("user_data") or {}
         if not u.get("login"):
             return 200, {"ok": False, "wait": True, "msg": "Ще не підтверджено на сайті Filmix"}
-        pro = bool(u.get("is_pro") or u.get("is_pro_plus"))
-        kit["Filmix"] = {"enable": True, "token": p["code"], "pro": pro, "login": u.get("login")}
+        info = fx_info(u)
+        kit["Filmix"] = dict({"enable": True, "token": p["code"], "dev_id": p["dev_id"]}, **info)
         kit_write(key, kit)
         _fx_pending.pop(dev, None)
-        return 200, {"ok": True, "login": u.get("login"), "pro": pro}
+        return 200, dict({"ok": True}, **info)
 
     if path.endswith("/logout"):
         kit.pop("Filmix", None)
