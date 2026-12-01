@@ -4,9 +4,20 @@ var lampainit_invc = {};
 /* 0) Ранній хук із GitHub (заставка KAGANETS UA тощо) — зміни без оновлення сервера */
 (function () {
   try {
+    var off = false; try { off = localStorage.getItem('kg_splash_off') === '1'; } catch (z) {}
+    var h = document.head || document.documentElement, v = Math.floor(Date.now() / 36e5);
+    if (!off) {
+      // стандартну заставку Лампи ховаємо одразу, поки вантажиться наша (без «мигання» старої)
+      var st = document.createElement('style'); st.id = 'kg-prehide';
+      st.textContent = '.welcome{visibility:hidden!important}body{background:#111216!important}';
+      h.appendChild(st);
+      setTimeout(function () { if (!document.getElementById('kg-splash')) { var p = document.getElementById('kg-prehide'); if (p) p.parentNode.removeChild(p); } }, 4000);
+      var sp = document.createElement('script'); sp.src = 'https://crux1974.github.io/Lampa/splash/splash.js?v=' + v; h.appendChild(sp);
+      window.__kg_early = true;
+    }
     var e = document.createElement('script');
-    e.src = 'https://crux1974.github.io/Lampa/early.js?v=' + Math.floor(Date.now() / 36e5);
-    (document.head || document.documentElement).appendChild(e);
+    e.src = 'https://crux1974.github.io/Lampa/early.js?v=' + v;
+    h.appendChild(e);
   } catch (x) {}
 })();
 

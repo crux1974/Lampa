@@ -148,7 +148,7 @@
     function close() {
         if (closed || !root) return; closed = true;
         root.className = 'kg-out';
-        setTimeout(function () { rm(root); }, 500);
+        setTimeout(function () { rm(root); rm(document.getElementById('kg-prehide')); }, 500);
     }
     function tick() {
         if (!root) { if (!mount()) return setTimeout(tick, 30); }
