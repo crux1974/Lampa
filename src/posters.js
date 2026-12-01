@@ -205,7 +205,7 @@
                 name: ID + '_style',
                 type: 'select',
                 values: { spark: 'Кулі (літери падають, кулі влучають у постер)', tablo: 'Табло (перекидні літери, 3D)', bolt: 'Блискавка (3D-бруски)', neon: t('ls_style_neon'), color: t('ls_style_color') },
-                'default': 'spark'
+                'default': 'tablo'
             },
             field: { name: t('ls_style'), description: suiTheme() === 'obsidian' ? 'З темою Obsidian: тема сама показує тип, рейтинг, якість, рік і серії — наші мітки (країна, доріжки, статус) стоять справа вгорі й не накладаються' : '' },
             onChange: function () { apply(); redecorate(); }
@@ -1227,9 +1227,9 @@
     var PANEL_SKINS = ['bare', 'panel', 'neon', 'appletv', 'gold'];
 
     function badgeStyle() {
-        var st = Lampa.Storage.get(ID + '_style', 'spark') + '';
+        var st = Lampa.Storage.get(ID + '_style', 'tablo') + '';
         // старі стилі (панель СІ, Obsidian, Apple TV, кінотеатр, мінімалістичний) прибрано — замість них «Іскра»
-        return STYLES.indexOf(st) >= 0 ? st : 'spark';
+        return STYLES.indexOf(st) >= 0 ? st : 'tablo';
     }
 
     /* ---------------- Звукові доріжки: лише EN / UA / PL ---------------- */
