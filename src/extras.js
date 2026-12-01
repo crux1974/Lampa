@@ -298,6 +298,78 @@
         document.head.appendChild(st);
     }
 
+    /* =====================================================================
+     * 3. Українські назви: картки з російською назвою (історія, закладки,
+     *    стрічки CUB тощо) → назва з TMDB українською. Англійські не чіпаємо.
+     * ===================================================================== */
+    var UKC = null, UK_KEY = 'kg_uk_titles';
+    var UA_L = /[іїєґІЇЄҐ]/, RU_L = /[ыэъёЫЭЪЁ]/, CYR = /[а-яА-Я]/;
+    function ukCache() {
+        if (!UKC) { try { UKC = JSON.parse(localStorage.getItem(UK_KEY) || '{}') || {}; } catch (e) { UKC = {}; } }
+        return UKC;
+    }
+    var ukSaveT = 0;
+    function ukSave() {
+        clearTimeout(ukSaveT);
+        ukSaveT = setTimeout(function () {
+            try {
+                var k = Object.keys(UKC);
+                if (k.length > 3000) k.slice(0, k.length - 2500).forEach(function (x) { delete UKC[x]; });
+                localStorage.setItem(UK_KEY, JSON.stringify(UKC));
+            } catch (e) { }
+        }, 1500);
+    }
+    function isRu(t) { return !!t && CYR.test(t) && !UA_L.test(t); }
+    var ukWait = {}, ukQueue = [], ukActive = 0;
+    function ukNext() {
+        while (ukActive < 4 && ukQueue.length) (function (key) {
+            ukActive++;
+            var type = key.charAt(0) === 't' ? 'tv' : 'movie', id = key.slice(1), done = false;
+            function fin(title) {
+                if (done) return; done = true; ukActive--;
+                if (title !== null) { ukCache()[key] = title; ukSave(); }
+                var cbs = ukWait[key] || []; delete ukWait[key];
+                cbs.forEach(function (cb) { try { cb(title || ''); } catch (e) { } });
+                ukNext();
+            }
+            try {
+                var url = Lampa.TMDB.api(type + '/' + id + '?language=uk');
+                url += (url.indexOf('?') < 0 ? '?' : '&') + 'api_key=' + Lampa.TMDB.key();
+                var x = new XMLHttpRequest();
+                x.open('GET', url, true); x.timeout = 15000;
+                x.onload = function () {
+                    if (x.status !== 200) return fin(x.status === 404 ? '' : null);
+                    var j = {}; try { j = JSON.parse(x.responseText); } catch (e) { }
+                    var t = (j.title || j.name || '') + '';
+                    fin(t && !RU_L.test(t) ? t : '');
+                };
+                x.onerror = x.ontimeout = function () { fin(null); };
+                x.send();
+            } catch (e) { fin(null); }
+        })(ukQueue.shift());
+    }
+    function ukTitle(type, id, cb) {
+        var key = (type === 'tv' ? 't' : 'm') + id, c = ukCache();
+        if (Object.prototype.hasOwnProperty.call(c, key)) return cb(c[key]);
+        if (ukWait[key]) return ukWait[key].push(cb);
+        ukWait[key] = [cb]; ukQueue.push(key); ukNext();
+    }
+    function ukScan() {
+        if (!on('uk_titles', true)) return;
+        var cards = document.querySelectorAll('.card:not(.kg-uk)');
+        for (var i = 0; i < cards.length; i++) (function (card) {
+            card.classList.add('kg-uk');
+            var d = card.card_data;
+            if (!d || !d.id || isNaN(+d.id)) return;
+            if (d.source && !/^(tmdb|cub)$/.test(d.source)) return;
+            var el = card.querySelector('.card__title');
+            if (!el || !isRu(el.textContent)) return;
+            var type = d.media_type === 'tv' || d.media_type === 'movie' ? d.media_type : ((d.name || d.original_name || d.first_air_date) && !d.title ? 'tv' : 'movie');
+            ukTitle(type, d.id, function (t) { if (t && el.textContent !== t) el.textContent = t; });
+        })(cards[i]);
+    }
+    function ukStart() { setInterval(ukScan, 1200); setTimeout(ukScan, 300); }
+
     /* ---------------- Налаштування ---------------- */
     function settings() {
         Lampa.Template.add('settings_' + SX, '<div></div>');
@@ -312,6 +384,8 @@
         HOL.forEach(function (h) { fv[h.id] = h.e + ' ' + h.name; });
         add({ component: SX, param: { name: P + 'hol_force', type: 'select', values: fv, 'default': 'auto' }, field: { name: 'Свято', description: 'Можна закріпити будь-яке свято вручну (і для перевірки вигляду)' }, onChange: holRender });
 
+        add({ component: SX, param: { name: P + 'h3', type: 'title' }, field: { name: 'Назви' } });
+        add({ component: SX, param: { name: P + 'uk_titles', type: 'trigger', 'default': true }, field: { name: 'Українські назви замість російських', description: 'В історії, закладках, стрічках — назва з TMDB українською (якщо є). Англійські назви не змінюються' } });
         add({ component: SX, param: { name: P + 'h2', type: 'title' }, field: { name: 'Бейджі в торентах' } });
         add({ component: SX, param: { name: P + 'bdg_on', type: 'trigger', 'default': true }, field: { name: 'Показувати бейджі', description: 'Значки 4K, HDR, Dolby Vision, Atmos, кодек, джерело — під назвою роздачі' }, onChange: rescan });
         var sv = {};
@@ -327,6 +401,7 @@
         settings();
         try { if (window.__suiMemClear) window.__suiMemClear(); } catch (e) { }
         watchTorrents();
+        ukStart();
         setTimeout(holRender, 1500);
         setInterval(holRender, 30 * 60 * 1000);
     }
