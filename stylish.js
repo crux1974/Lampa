@@ -36,9 +36,11 @@
  */
 (function () {
     'use strict';
+    if (window.__sui_base) return; // уже завантажено (сервер + список розширень)
+    window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12011443';
+    var SUI_VERSION = '3.0.12011843';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
