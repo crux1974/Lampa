@@ -226,7 +226,7 @@
         });
         Lampa.SettingsApi.addParam({
             component: ID,
-            param: { name: ID + '_sk_fx', type: 'select', values: { glow: 'Сяйво', glint: 'Блиск', fire: 'Вогонь', elec: 'Електрика', laser: 'Лазер', stars: 'Зорепад', burst: 'Бризки', confetti: 'Конфеті', snow: 'Сніжинки', smoke: 'Димок', ripple: 'Хвиля', rainbow: 'Веселка', pulse: 'Серцебиття', flash: 'Фотоспалах', none: 'Без спецефекту', random: 'Випадково' }, 'default': 'glow' },
+            param: { name: ID + '_sk_fx', type: 'select', values: { glow: 'Сяйво', glint: 'Блиск', fire: 'Вогонь', elec: 'Електрика', laser: 'Лазер', stars: 'Зорепад', burst: 'Бризки', confetti: 'Конфеті', snow: 'Сніжинки', smoke: 'Димок', ripple: 'Хвиля', rainbow: 'Веселка', pulse: 'Серцебиття', flash: 'Фотоспалах', none: 'Без спецефекту', random: 'Випадково' }, 'default': 'snow' },
             field: { name: 'Іскра: спецефект', description: 'Що відбувається з міткою після появи' },
             onChange: function () { redecorate(); }
         });
@@ -2064,7 +2064,7 @@
             var col = getComputedStyle(m).color;
             if (fx === 'burst') skParts(wrap, m, 9);
             else if (fx === 'confetti') skParts(wrap, m, 10, 'cf');
-            else if (fx === 'snow') skParts(wrap, m, 6, 'sn');
+            else if (fx === 'snow') skParts(wrap, m, 9, 'sn');
             else if (fx === 'smoke') skParts(wrap, m, 6, 'sm');
             else if (fx === 'ripple') { var rp = el('i', 'sk-ripple'); m.appendChild(rp); var ra = skAnim(rp, [{ opacity: 0.9, transform: 'scale(.6)' }, { opacity: 0, transform: 'scale(1.9)' }], { duration: 750, easing: 'ease-out', fill: 'both' }); if (ra) ra.onfinish = function () { if (rp.parentNode) rp.parentNode.removeChild(rp); }; }
             else if (fx === 'rainbow') skAnim(m, [{ filter: 'hue-rotate(0deg) saturate(1)' }, { filter: 'hue-rotate(360deg) saturate(2)', offset: 0.8 }, { filter: 'hue-rotate(360deg) saturate(1)' }], { duration: 1100 });
@@ -2082,8 +2082,8 @@
     function skRun(wrap) {
         var q = wrap.__skQ; if (!q || !q.length) return;
         wrap.__skQ = [];
-        var inM = Lampa.Storage.get(ID + '_sk_in', 'zoom') + '', fxM = Lampa.Storage.get(ID + '_sk_fx', 'glow') + '';
-        if (fxM === 'spark') fxM = 'glow';
+        var inM = Lampa.Storage.get(ID + '_sk_in', 'zoom') + '', fxM = Lampa.Storage.get(ID + '_sk_fx', 'snow') + '';
+        if (fxM === 'spark') fxM = 'snow';
         var mode = skPick(inM, SK_IN), fx = skPick(fxM, SK_FX);
         for (var i = 0; i < q.length; i++) {
             var m = q[i]; if (!m.parentNode) continue;
