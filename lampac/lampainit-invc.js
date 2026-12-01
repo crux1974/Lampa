@@ -1,6 +1,15 @@
 // Lampac: /opt/lampac-ng/plugins/override/lampainit-invc.js
 var lampainit_invc = {};
 
+/* 0) Ранній хук із GitHub (заставка KAGANETS UA тощо) — зміни без оновлення сервера */
+(function () {
+  try {
+    var e = document.createElement('script');
+    e.src = 'https://crux1974.github.io/Lampa/early.js?v=' + Math.floor(Date.now() / 36e5);
+    (document.head || document.documentElement).appendChild(e);
+  } catch (x) {}
+})();
+
 /* 1) Застосунок Alcopac UA (LG webOS): підвантажуємо заміну webOSTV.js і меню адрес ◀ */
 (function () {
   var named = null;
