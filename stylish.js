@@ -38,7 +38,7 @@
     'use strict';
 
 
-    var SUI_VERSION = '3.0.12011434';
+    var SUI_VERSION = '3.0.12011443';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4804,7 +4804,7 @@
             param: {
                 name: ID + '_style',
                 type: 'select',
-                values: { spark: 'Іскра (без рамок, з іконками)', tablo: 'Табло (перекидні літери, 3D)', bolt: 'Блискавка (3D-бруски)', obsid: 'Обсидіан 3D (з іконками)', neon: t('ls_style_neon'), color: t('ls_style_color') },
+                values: { spark: 'Кулі (літери падають, кулі влучають у постер)', tablo: 'Табло (перекидні літери, 3D)', bolt: 'Блискавка (3D-бруски)', neon: t('ls_style_neon'), color: t('ls_style_color') },
                 'default': 'spark'
             },
             field: { name: t('ls_style'), description: suiTheme() === 'obsidian' ? 'З темою Obsidian: тема сама показує тип, рейтинг, якість, рік і серії — наші мітки (країна, доріжки, статус) стоять справа вгорі й не накладаються' : '' },
@@ -4814,22 +4814,10 @@
         Lampa.SettingsApi.addParam({
             component: ID,
             param: { name: ID + '_tablo_anim', type: 'trigger', 'default': true },
-            field: { name: 'Анімація міток', description: 'Для стилів «Іскра», «Табло», «Блискавка», «Обсидіан 3D»: анімація один раз, коли картка з’являється на екрані' },
+            field: { name: 'Анімація міток', description: 'Для стилів «Кулі», «Табло», «Блискавка»: анімація один раз, коли картка з’являється на екрані' },
             onChange: function () { redecorate(); }
         });
 
-        Lampa.SettingsApi.addParam({
-            component: ID,
-            param: { name: ID + '_sk_in', type: 'select', values: { fall: 'Падіння літер згори', zoom: 'Ривок з камери', blast: 'Вибух-збирання', slam: 'Удар з відскоком', vortex: 'Вихор', rocket: 'Ракета', tele: 'Телепорт', soft: 'Плавна поява', random: 'Випадково' }, 'default': 'fall' },
-            field: { name: 'Іскра: поява', description: 'Як 3D-мітки з’являються на постері' },
-            onChange: function () { redecorate(); }
-        });
-        Lampa.SettingsApi.addParam({
-            component: ID,
-            param: { name: ID + '_sk_fx', type: 'select', values: { bullets: 'Влучання куль у постер', glow: 'Сяйво', glint: 'Блиск', fire: 'Вогонь', elec: 'Електрика', laser: 'Лазер', stars: 'Зорепад', burst: 'Бризки', confetti: 'Конфеті', snow: 'Постріл сніжинками', smoke: 'Димок', ripple: 'Хвиля', rainbow: 'Веселка', pulse: 'Серцебиття', flash: 'Фотоспалах', none: 'Без спецефекту', random: 'Випадково' }, 'default': 'bullets' },
-            field: { name: 'Іскра: спецефект', description: 'Що відбувається з міткою після появи' },
-            onChange: function () { redecorate(); }
-        });
 
         Lampa.SettingsApi.addParam({
             component: ID,
@@ -5835,7 +5823,7 @@
         }
     }
 
-    var STYLES = ['spark', 'tablo', 'bolt', 'obsid', 'neon', 'color'];
+    var STYLES = ['spark', 'tablo', 'bolt', 'neon', 'color'];
     var PANEL_SKINS = ['bare', 'panel', 'neon', 'appletv', 'gold'];
 
     function badgeStyle() {
@@ -6767,8 +6755,7 @@
     function skRun(wrap) {
         var q = wrap.__skQ; if (!q || !q.length) return;
         wrap.__skQ = [];
-        var inM = Lampa.Storage.get(ID + '_sk_in', 'fall') + '', fxM = Lampa.Storage.get(ID + '_sk_fx', 'bullets') + '';
-        if (fxM === 'spark') fxM = 'bullets';
+        var inM = 'fall', fxM = 'bullets'; // стиль «Кулі»: літери падають згори, кулі влучають у постер
         var mode = skPick(inM, SK_IN), fx = skPick(fxM, SK_FX);
         var end = 0;
         for (var i = 0; i < q.length; i++) {
