@@ -223,7 +223,8 @@
     function fxPlanText(d) {
         if (!d || !d.on) return 'Не виконано вхід';
         var t = (d.login || '?');
-        t += d.plan ? ' · ' + d.plan : ' · без підписки';
+        var plan = d.plan || (d.pro ? 'PRO' : '');
+        t += plan ? ' · ' + plan : ' · без підписки';
         if (d.until) t += ' · діє до ' + d.until;
         return t;
     }
