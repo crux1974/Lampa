@@ -52,6 +52,36 @@ def save_owners(ids):
         f.write("\n".join(ids) + "\n")
 
 
+FRIENDS = os.environ.get("FRIENDS", "/var/lib/jmerge/friends")
+LOCKED = os.environ.get("LOCKED", "/var/lib/jmerge/locked")
+
+
+def friends_list():
+    try:
+        with open(FRIENDS, encoding="utf-8") as f:
+            out = []
+            for l in f:
+                l = l.strip().lower()
+                if l and not l.startswith("#") and l not in out:
+                    out.append(l)
+            return out
+    except Exception:
+        return []
+
+
+def save_friends(ids):
+    with open(FRIENDS, "w", encoding="utf-8") as f:
+        f.write("\n".join(ids) + "\n")
+
+
+def is_locked():
+    try:
+        with open(LOCKED, encoding="utf-8") as f:
+            return f.read().strip() == "1"
+    except Exception:
+        return False
+
+
 # ---------------- «Мій Filmix»: кожен пристрій входить у свій акаунт ----------------
 import hashlib
 import random
@@ -286,12 +316,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
-    def owners_api(self, params):
-        """Керування списком «своїх» прямо з Lampa. Доступ — лише зі «своїх» пристроїв."""
+    def owners_api(self, params, kind="owners"):
+        """Керування списками «свої» / «друзі» прямо з Lampa. Доступ — лише зі «своїх» пристроїв."""
         me = (params.get("box_mac") or [""])[0].strip().lower()
-        ids = owners_list()
-        if not me or me not in ids:
+        own = owners_list()
+        if not me or me not in own:
             return self.reply(403, b'{"error":"not admin"}', "application/json; charset=utf-8")
+        if kind == "friends":
+            ids, save_owners = friends_list(), save_friends
+        else:
+            ids, save_owners = own, globals()["save_owners"]
         add = (params.get("add") or [""])[0].strip().lower()
         rem = (params.get("del") or [""])[0].strip().lower()
         msg = ""
@@ -309,14 +343,38 @@ class Handler(BaseHTTPRequestHandler):
                 ids.remove(rem)
                 save_owners(ids)
                 msg = "removed"
-        out = json.dumps({"me": me, "ids": ids, "msg": msg}, ensure_ascii=False).encode("utf-8")
+        out = json.dumps({"me": me, "ids": ids, "msg": msg, "locked": is_locked()}, ensure_ascii=False).encode("utf-8")
         self.reply(200, out, "application/json; charset=utf-8")
+
+    def lock_api(self, params):
+        """Увімкнути/вимкнути «лише свої й друзі». Лише зі «своїх» пристроїв."""
+        me = (params.get("box_mac") or [""])[0].strip().lower()
+        if not me or me not in owners_list():
+            return self.reply(403, b'{"error":"not admin"}', "application/json; charset=utf-8")
+        v = (params.get("set") or [""])[0]
+        if v in ("0", "1"):
+            with open(LOCKED, "w", encoding="utf-8") as f:
+                f.write(v + "\n")
+        self.reply(200, json.dumps({"locked": is_locked()}).encode("utf-8"), "application/json; charset=utf-8")
+
+    def whoami(self, params):
+        me = (params.get("box_mac") or [""])[0].strip().lower()
+        own = owners_list()
+        allowed = bool(me) and (me in own or me in friends_list())
+        out = {"id": me, "locked": is_locked(), "allowed": allowed or not is_locked(), "owner": me in own}
+        self.reply(200, json.dumps(out).encode("utf-8"), "application/json; charset=utf-8")
 
     def do_GET(self):
         qs = self.path.split("?", 1)[1] if "?" in self.path else ""
         params = urllib.parse.parse_qs(qs, keep_blank_values=True)
         if self.path.startswith("/jm/owners"):
             return self.owners_api(params)
+        if self.path.startswith("/jm/friends"):
+            return self.owners_api(params, "friends")
+        if self.path.startswith("/jm/lock"):
+            return self.lock_api(params)
+        if self.path.startswith("/jm/whoami"):
+            return self.whoami(params)
         if self.path.startswith("/fxproxy/"):
             return self.fxproxy()
         if self.path.startswith("/jm/filmix/"):

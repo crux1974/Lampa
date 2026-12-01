@@ -80,9 +80,10 @@
 
 
     /* ---------- «Свої пристрої»: керування списком прямо з Lampa ---------- */
-    function api(q, ok) {
+    var LIST = 'owners';
+    function api(q, ok, path) {
         var x = new XMLHttpRequest();
-        x.open('GET', '/jm/owners?box_mac=' + encodeURIComponent(uid()) + (q ? '&' + q : ''), true);
+        x.open('GET', '/jm/' + (path || LIST) + '?box_mac=' + encodeURIComponent(uid()) + (q ? '&' + q : ''), true);
         x.timeout = 10000;
         x.onload = function () {
             if (x.status === 403) return Lampa.Noty.show('Цей пристрій не в списку своїх — керувати може лише свій');
@@ -98,6 +99,7 @@
     function owners() {
         api('', function (d) { showOwners(d); });
     }
+    function openList(kind) { LIST = kind; owners(); }
 
     function showOwners(d) {
         if (d.msg && MSG[d.msg]) Lampa.Noty.show(MSG[d.msg]);
@@ -106,7 +108,7 @@
             items.push({ title: id, subtitle: id === d.me ? 'цей пристрій' : 'натисни — прибрати', id: id, me: id === d.me });
         });
         Lampa.Select.show({
-            title: 'Свої пристрої: ' + (d.ids || []).length,
+            title: (LIST === 'friends' ? 'Друзі: ' : 'Свої пристрої: ') + (d.ids || []).length,
             items: items,
             onSelect: function (a) {
                 if (a.add) {
@@ -132,6 +134,47 @@
             },
             onBack: function () { goBack(); }
         });
+    }
+
+    /* ---------- «Закрити сервер для чужих» ---------- */
+    function lockMenu() {
+        api('', function (d) {
+            Lampa.Select.show({
+                title: d.locked ? 'Сервер закритий: працює лише для своїх і друзів' : 'Сервер відкритий для всіх',
+                items: d.locked
+                    ? [{ title: 'Відкрити сервер для всіх', set: '0' }, { title: 'Залишити закритим' }]
+                    : [{ title: 'Закрити: лише свої й друзі', set: '1', subtitle: 'Спершу додай усі свої пристрої (телевізор теж!)' }, { title: 'Залишити відкритим' }],
+                onSelect: function (a) {
+                    if (!a.set) return goBack();
+                    api('set=' + a.set, function (r) {
+                        Lampa.Noty.show(r.locked ? 'Закрито. Діє приблизно за хвилину' : 'Відкрито. Діє приблизно за хвилину');
+                        goBack();
+                    }, 'lock');
+                },
+                onBack: function () { goBack(); }
+            });
+        }, 'lock');
+    }
+
+    /* чужий пристрій на закритому сервері — показуємо його ID, щоб надіслати власнику */
+    function checkAccess() {
+        var x = new XMLHttpRequest();
+        x.open('GET', '/jm/whoami?box_mac=' + encodeURIComponent(uid()), true);
+        x.timeout = 10000;
+        x.onload = function () {
+            var d = {};
+            try { d = JSON.parse(x.responseText); } catch (e) { return; }
+            if (!d.locked || d.allowed) return;
+            var text = 'Доступ до сервера закритий. Ваш ID: ' + uid() + ' — надішліть його власнику сервера';
+            Lampa.Select.show({
+                title: 'Доступ закритий',
+                items: [{ title: 'Ваш ID: ' + uid(), subtitle: 'Надішліть цей ID власнику сервера. Натисніть — скопіювати', cp: true }, { title: 'Закрити' }],
+                onSelect: function (a) { if (a.cp) copy(uid()); try { Lampa.Controller.toggle('content'); } catch (e) {} },
+                onBack: function () { try { Lampa.Controller.toggle('content'); } catch (e) {} }
+            });
+            try { console.log(text); } catch (e) {}
+        };
+        x.send();
     }
 
     /* ---------- «Мій Filmix»: вхід у свій акаунт Filmix на цьому пристрої ---------- */
@@ -258,7 +301,21 @@
             component: COMPONENT,
             param: { name: COMPONENT + '_owners', type: 'button' },
             field: { name: 'Свої пристрої', description: 'Додати або прибрати ID (працює лише на своєму пристрої)' },
-            onChange: function () { backTo = 'settings_component'; owners(); }
+            onChange: function () { backTo = 'settings_component'; openList('owners'); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: COMPONENT,
+            param: { name: COMPONENT + '_friends', type: 'button' },
+            field: { name: 'Друзі', description: 'Мають доступ до сервера, але без вашого Filmix і польських роздач' },
+            onChange: function () { backTo = 'settings_component'; openList('friends'); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: COMPONENT,
+            param: { name: COMPONENT + '_lock', type: 'button' },
+            field: { name: 'Закрити сервер для чужих', description: 'Лише свої пристрої й друзі' },
+            onChange: function () { backTo = 'settings_component'; lockMenu(); }
         });
 
         Lampa.SettingsApi.addParam({
@@ -300,6 +357,7 @@
         // пункт у лівому меню: Стильний інтерфейс може перемальовувати меню — повертаємо пункт, якщо зник
         addMenu();
         setInterval(addMenu, 3000);
+        setTimeout(checkAccess, 4000);
     }
 
     if (window.appready) start();
