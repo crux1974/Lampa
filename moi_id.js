@@ -278,7 +278,7 @@
     }
 
     function start() {
-        Lampa.SettingsApi.addComponent({ component: COMPONENT, name: 'ID для сервера', icon: ICON });
+        Lampa.SettingsApi.addComponent({ component: COMPONENT, name: 'Мій ID', icon: ICON });
 
         Lampa.SettingsApi.addParam({
             component: COMPONENT,
@@ -355,8 +355,18 @@
         });
 
         // пункт у лівому меню: Стильний інтерфейс може перемальовувати меню — повертаємо пункт, якщо зник
-        addMenu();
-        setInterval(addMenu, 3000);
+        // «Мій ID» — першим у налаштуваннях
+        function toTop(body) {
+            try {
+                var el = (body && body.find) ? body.find('[data-component="' + COMPONENT + '"]') : $('.settings-folder[data-component="' + COMPONENT + '"]');
+                if (el && el.length) el.parent().prepend(el);
+            } catch (e) {}
+        }
+        try {
+            Lampa.Settings.listener.follow('open', function (e) {
+                if (e.name === 'main') { toTop(e.body); setTimeout(function () { toTop(); }, 50); }
+            });
+        } catch (e) {}
         setTimeout(checkAccess, 4000);
     }
 
