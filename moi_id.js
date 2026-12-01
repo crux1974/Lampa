@@ -219,57 +219,85 @@
         try { Lampa.Controller.toggle(backTo); } catch (e) {}
     }
 
-    function fxStatusText(d) {
+    var CROWN = '<svg viewBox="0 0 24 24" style="width:1em !important;height:1em !important;display:inline-block;vertical-align:-0.12em;margin-right:.3em"><path fill="#ffc81e" d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5z"/><rect x="5" y="19" width="14" height="2" rx="1" fill="#ffc81e"/></svg>';
+    function fxPlanText(d) {
         if (!d || !d.on) return 'Не виконано вхід';
-        return 'Увійшов: ' + (d.login || '?') + (d.pro ? ' · PRO' : '');
+        var t = (d.login || '?');
+        t += d.plan ? ' · ' + d.plan : ' · без підписки';
+        if (d.until) t += ' · діє до ' + d.until;
+        return t;
+    }
+    function fxStatusText(d) { return fxPlanText(d); }
+    function fxStatusHtml(d) {
+        if (!d || !d.on) return 'Не виконано вхід';
+        return (d.pro ? CROWN : '') + esc(fxPlanText(d));
     }
 
+    /* Вікно входу: код великими літерами вгорі, нижче — інструкція */
+    function fxCss() {
+        if (document.getElementById('moi-fx-css')) return;
+        var st = document.createElement('style'); st.id = 'moi-fx-css';
+        st.textContent = '.moi-fx{padding:1em 1.2em;text-align:center}' +
+            '.moi-fx__code{font-size:4.2em;font-weight:900;letter-spacing:.18em;line-height:1.1;color:#ffc81e;margin:.1em 0 .35em;font-family:monospace}' +
+            '.moi-fx__hint{font-size:1.05em;opacity:.85;text-align:left;line-height:1.6;max-width:34em;margin:0 auto}' +
+            '.moi-fx__hint b{color:#fff}' +
+            '.moi-fx__wait{margin-top:1em;font-size:.95em;opacity:.6}' +
+            '.moi-fx__ok{font-size:1.6em;font-weight:700;margin:.3em 0}' +
+            '.moi-fx__btn{display:inline-block;margin-top:1.1em;padding:.6em 1.4em;border-radius:.6em;background:rgba(255,255,255,.12)}' +
+            '.moi-fx__btn.focus{background:#fff;color:#000}';
+        document.head.appendChild(st);
+    }
+    function fxModal(html, onBack) {
+        fxCss();
+        var body = $('<div class="moi-fx">' + html + '</div>');
+        Lampa.Modal.open({ title: 'Мій Filmix', html: body, size: 'medium', onBack: function () { clearInterval(fxTimer); Lampa.Modal.close(); (onBack || goBack)(); } });
+        return body;
+    }
     function fxLogin() {
         fx('start', function (d) {
             if (!d.ok) return Lampa.Noty.show(d.msg || 'Помилка');
+            var body = fxModal(
+                '<div class="moi-fx__code">' + esc(d.user_code) + '</div>' +
+                '<div class="moi-fx__hint">' +
+                '1. На телефоні або комп\'ютері відкрийте <b>filmix.my/consoles</b><br>' +
+                '2. Увійдіть у свій акаунт Filmix<br>' +
+                '3. Введіть цей код і підтвердіть<br>' +
+                '4. Після підтвердження <b>перезапустіть Lampa</b> — Filmix з\'явиться серед джерел' +
+                '</div>' +
+                '<div class="moi-fx__wait">Чекаю підтвердження…</div>' +
+                '<div class="moi-fx__btn selector">Скасувати</div>');
+            body.find('.moi-fx__btn').on('hover:enter click', function () { clearInterval(fxTimer); Lampa.Modal.close(); goBack(); });
             var tries = 0;
-            Lampa.Select.show({
-                title: 'Код для Filmix: ' + d.user_code,
-                items: [
-                    { title: '1. Відкрий на телефоні filmix.my/consoles', subtitle: 'увійди у свій акаунт Filmix' },
-                    { title: '2. Введи код: ' + d.user_code },
-                    { title: '3. Я ввів код — перевірити', check: true },
-                    { title: 'Скасувати', cancel: true }
-                ],
-                onSelect: function (a) {
-                    if (a.cancel) { clearInterval(fxTimer); return goBack(); }
-                    if (a.check) fxCheck(true);
-                },
-                onBack: function () { clearInterval(fxTimer); goBack(); }
-            });
             clearInterval(fxTimer);
             fxTimer = setInterval(function () {
-                if (++tries > 60) return clearInterval(fxTimer);
-                fxCheck(false);
+                if (++tries > 180) { clearInterval(fxTimer); body.find('.moi-fx__wait').text('Код застарів — відкрийте вхід ще раз'); return; }
+                fx('check', function (r) {
+                    if (r.ok) { clearInterval(fxTimer); fxDone(body, r); }
+                    else if (!r.wait) { clearInterval(fxTimer); body.find('.moi-fx__wait').text(r.msg || 'Помилка'); }
+                });
             }, 5000);
         });
     }
-
-    function fxCheck(loud) {
-        fx('check', function (d) {
-            if (d.ok) {
-                clearInterval(fxTimer);
-                Lampa.Noty.show('Filmix підключено: ' + d.login + (d.pro ? ' (PRO)' : '') + '. Він з\'явиться серед джерел онлайн приблизно за хвилину');
-                goBack();
-            } else if (loud || !d.wait) {
-                if (!d.wait) clearInterval(fxTimer);
-                Lampa.Noty.show(d.msg || 'Ще не підтверджено');
-            }
-        });
+    function fxDone(body, r) {
+        r.on = true;
+        body.html(
+            '<div class="moi-fx__ok">' + (r.pro ? CROWN : '') + esc(r.login || '') + '</div>' +
+            '<div class="moi-fx__hint" style="text-align:center">' +
+            (r.plan ? 'Підписка <b>' + esc(r.plan) + '</b>' + (r.until ? ', діє до <b>' + esc(r.until) + '</b>' : '') : 'Без підписки PRO') +
+            '<br>Перезапустіть Lampa, щоб Filmix з\'явився серед джерел</div>' +
+            '<div class="moi-fx__btn selector">Перезапустити Lampa</div>');
+        body.find('.moi-fx__btn').on('hover:enter click', function () { location.reload(); });
+        try { Lampa.Controller.collectionSet(body); Lampa.Controller.collectionFocus(body.find('.selector')[0], body); } catch (e) { }
     }
+    function fxCheck(loud) { /* залишено для сумісності */ }
 
     function fxToken() {
         Lampa.Input.edit({ title: 'Токен Filmix', value: '', free: true, nosave: true }, function (v) {
             v = (v || '').replace(/\s+/g, '');
             if (!v) return goBack();
             fx('token&value=' + encodeURIComponent(v), function (d) {
-                Lampa.Noty.show(d.ok ? 'Filmix підключено: ' + d.login + (d.pro ? ' (PRO)' : '') + '. З\'явиться серед джерел приблизно за хвилину' : (d.msg || 'Помилка'));
-                goBack();
+                if (!d.ok) { Lampa.Noty.show(d.msg || 'Помилка'); return goBack(); }
+                fxDone(fxModal(''), d);
             });
         });
     }
@@ -365,7 +393,7 @@
             field: { name: 'Стан', description: 'Перевіряю…' },
             onRender: function (item) {
                 var d = item.find ? item.find('.settings-param__descr') : null;
-                if (d && d.length) fx('status', function (r) { d.text(fxStatusText(r)); });
+                if (d && d.length) fx('status', function (r) { d.html(fxStatusHtml(r)); });
             },
             onChange: function () { backTo = 'settings_component'; fxMenu(); }
         });
@@ -373,8 +401,15 @@
         Lampa.SettingsApi.addParam({
             component: 'moi_filmix',
             param: { name: 'moi_filmix_login', type: 'button' },
-            field: { name: 'Увійти у свій акаунт Filmix', description: 'Код вводиться на filmix.my/consoles' },
+            field: { name: 'Увійти у свій акаунт Filmix', description: 'Покажу код — введіть його на filmix.my/consoles' },
             onChange: function () { backTo = 'settings_component'; fxLogin(); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'moi_filmix',
+            param: { name: 'moi_filmix_token', type: 'button' },
+            field: { name: 'Ввести свій токен Filmix', description: 'Якщо маєте токен від Filmix' },
+            onChange: function () { backTo = 'settings_component'; fxToken(); }
         });
 
         Lampa.SettingsApi.addParam({
