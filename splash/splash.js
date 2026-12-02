@@ -1,237 +1,276 @@
-/* Заставка KAGANETS UA (треш-метал, кривавий метал):
- * назва падає згори → три кулі (трасер, спалах, тріщини на склі) → назва розлітається → збирається назад.
- * Ховається, коли Lampa готова і анімація відіграла. Вимкнути: localStorage.kg_splash_off = '1'. */
+/* Заставка «Каганець UA» (стиль іконки, «Пушка» без рамки):
+ * сталеві 3D-літери КАГАНЕЦЬ з розжареними краями → три кулі (розпечені дірки) → ядро розносить літери в 3D,
+ * вони збираються → загоряється вогняна «U» і електрична «A», іскри, «Підготовка…».
+ * Ховається, коли Lampa готова і анімація відіграла (не довше 20 с). Вимкнути: localStorage.kg_splash_off = '1'. */
 (function () {
     'use strict';
     if (window.__kg_splash) return; window.__kg_splash = true;
-    var BASE = 'https://crux1974.github.io/Lampa/splash/';
-    var T0 = Date.now();
+    try { if (localStorage.getItem('kg_splash_off') === '1') return; } catch (e) { }
+    var T0 = Date.now(), closed = false, seqEnd = 0, ready = false;
+    window.KG3_NOFRAME = window.KG3_NOFRAME !== false;
+
+    // Кутасті «металеві» гліфи (висота 100), з шипами вгорі/внизу
+    var G = {
+        'К': 'M0 0H18V38L40 0H62L36 44L64 100H43L23 60L18 66V100H0Z M0 0L-7 -16L13 0Z M64 100L72 114L48 100Z',
+        'А': 'M-2 100L24 0H42L68 100H48L43 78H23L18 100Z M27 62H39L33 34Z M29 0L33 -17L37 0Z M-2 100L-10 113L13 100Z',
+        'Г': 'M0 0H62L56 18H18V100L9 115L0 100Z M62 0L72 -13L60 16Z M0 0L-7 -15L13 0Z',
+        'Н': 'M0 0H18V40H44V0H62V100H44V58H18V100H0Z M0 0L-7 -16L13 0Z M62 0L69 -16L49 0Z M0 100L-8 113L14 100Z',
+        'Е': 'M0 0H64L58 16H18V42H50V58H18V84H64L70 100H0Z M0 0L-8 -15L14 0Z M70 100L78 112L56 100Z',
+        'Ц': 'M0 0H18V82H42V0H60V82H70L74 118L62 100H0Z M0 0L-7 -16L13 0Z M42 0L49 -16L60 0Z',
+        'Ь': 'M0 0H18V40H48L62 52V88L50 100H0Z M18 56V84H44V56Z M0 0L-7 -16L13 0Z',
+        'U': 'M0 0H20V80H44V0H64V90L54 100H10L0 90Z',
+        'A': 'M-2 100L25 0H43L70 100H49L44 79H24L19 100Z M28 63H40L34 36Z'
+    };
+    var GW = { 'К': 64, 'А': 66, 'Г': 64, 'Н': 62, 'Е': 70, 'Ц': 72, 'Ь': 62, 'U': 64, 'A': 68 };
+    var uid = 0;
+    function steel(ch) {
+        var w = GW[ch], p = G[ch], id = 'kgs' + (++uid), L = '';
+        for (var i = 10; i >= 1; i--) L += '<path d="' + p + '" fill-rule="evenodd" transform="translate(' + (i * 0.55).toFixed(2) + ' ' + (i * 1.05).toFixed(2) + ')" fill="' + (i > 8 ? '#050506' : '#1c1f24') + '"/>';
+        return '<svg viewBox="-12 -22 ' + (w + 28) + ' 150" style="height:1em;width:' + ((w + 28) / 150).toFixed(3) + 'em;overflow:visible;display:block">' +
+            '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0.25" y2="1">' +
+            '<stop offset="0" stop-color="#f4f6fa"/><stop offset=".22" stop-color="#a9b0ba"/><stop offset=".48" stop-color="#4a5058"/><stop offset=".52" stop-color="#2b2f35"/><stop offset=".7" stop-color="#8e959f"/><stop offset="1" stop-color="#d9dde3"/>' +
+            '</linearGradient></defs>' + L +
+            '<path class="kg3-glow" d="' + p + '" fill-rule="evenodd" fill="none" stroke="#ff7a1a" stroke-width="7" stroke-linejoin="miter" opacity="0" style="filter:blur(1.5px)"/>' +
+            '<path d="' + p + '" fill-rule="evenodd" fill="url(#' + id + ')" stroke="#0a0b0d" stroke-width="2"/>' +
+            '<path class="kg3-edge" d="' + p + '" fill-rule="evenodd" fill="none" stroke="#ffb15a" stroke-width="1.1" transform="translate(-.5 -.6)" opacity=".25"/></svg>';
+    }
+    function hot(ch, kind) {
+        var w = GW[ch], p = G[ch], id = 'kgh' + (++uid), L = '';
+        var stops = kind === 'u'
+            ? '<stop offset="0" stop-color="#fff7c2"/><stop offset=".35" stop-color="#ffd23a"/><stop offset=".7" stop-color="#ff8a00"/><stop offset="1" stop-color="#e04a00"/>'
+            : '<stop offset="0" stop-color="#e8f6ff"/><stop offset=".35" stop-color="#6cc8ff"/><stop offset=".7" stop-color="#1f7bff"/><stop offset="1" stop-color="#0b3fb0"/>';
+        var deep = kind === 'u' ? '#5a2300' : '#06205a';
+        for (var i = 8; i >= 1; i--) L += '<path d="' + p + '" fill-rule="evenodd" transform="translate(' + (i * 0.55).toFixed(2) + ' ' + (i * 1.05).toFixed(2) + ')" fill="' + (i > 6 ? '#050506' : deep) + '"/>';
+        return '<svg viewBox="-12 -22 ' + (w + 28) + ' 150" style="height:1em;width:' + ((w + 28) / 150).toFixed(3) + 'em;overflow:visible;display:block">' +
+            '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' + stops + '</linearGradient></defs>' + L +
+            '<path d="' + p + '" fill-rule="evenodd" fill="url(#' + id + ')" stroke="' + (kind === 'u' ? '#fff1a0' : '#c8ecff') + '" stroke-width="2.4"/></svg>';
+    }
 
     var css = [
-        '@font-face{font-family:KgThrash;src:url(' + BASE + 'grenze-gotisch.woff2) format("woff2");font-display:block}',
-        '#kg-splash{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;overflow:hidden;background:#111216;background:radial-gradient(ellipse at 50% 42%,#2a2d35,#111216 70%);-webkit-transition:opacity .45s;transition:opacity .45s}',
+        '#kg-splash{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;overflow:hidden;background:#07090c;background:radial-gradient(ellipse at 50% 45%,#1b222b,#07090c 72%);-webkit-transition:opacity .45s;transition:opacity .45s}',
         '#kg-splash.kg-out{opacity:0}',
-        '.kg-logo{position:absolute;left:0;right:0;top:40%;text-align:center;white-space:nowrap;-webkit-perspective:500px;perspective:500px;font-size:19vmin}',
-        '.kg-in{display:inline-block;-webkit-transform:rotateX(14deg);transform:rotateX(14deg)}',
-        '.kg-k{display:inline-block;vertical-align:bottom;margin:0 -.04em;line-height:1;-webkit-filter:drop-shadow(0 0 .25em rgba(255,0,0,.35)) drop-shadow(0 .15em .15em rgba(0,0,0,.85));filter:drop-shadow(0 0 .25em rgba(255,0,0,.35)) drop-shadow(0 .15em .15em rgba(0,0,0,.85))}',
-        '.kg-old{color:#d40000;background:linear-gradient(180deg,#ffd0d0 0%,#ff5a5a 18%,#e00000 38%,#4a0000 50%,#b00000 58%,#ff3030 82%,#ff9090 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;-webkit-filter:drop-shadow(0 0 1px #000) drop-shadow(0 .025em 0 #4a0000) drop-shadow(0 .025em 0 #3a0000) drop-shadow(0 .025em 0 #300000) drop-shadow(0 .025em 0 #260000) drop-shadow(0 .025em 0 #1c0000) drop-shadow(0 .025em 0 #120000) drop-shadow(0 0 .3em rgba(255,0,0,.5)) drop-shadow(0 .2em .2em rgba(0,0,0,.9));filter:drop-shadow(0 0 1px #000) drop-shadow(0 .025em 0 #4a0000) drop-shadow(0 .025em 0 #3a0000) drop-shadow(0 .025em 0 #300000) drop-shadow(0 .025em 0 #260000) drop-shadow(0 .025em 0 #1c0000) drop-shadow(0 .025em 0 #120000) drop-shadow(0 0 .3em rgba(255,0,0,.5)) drop-shadow(0 .2em .2em rgba(0,0,0,.9))}',
-        '.kg-ua{display:inline-block;font-size:.6em;margin-left:.15em;vertical-align:top}.kg-ua .kg-k{display:inline-block}',
-        '.kg-k.kg-u,.kg-k.kg-a{-webkit-filter:drop-shadow(0 0 1px #000) drop-shadow(0 .025em 0 #222) drop-shadow(0 .025em 0 #1b1b1b) drop-shadow(0 .025em 0 #141414) drop-shadow(0 .025em 0 #0e0e0e) drop-shadow(0 .2em .2em rgba(0,0,0,.9));filter:drop-shadow(0 0 1px #000) drop-shadow(0 .025em 0 #222) drop-shadow(0 .025em 0 #1b1b1b) drop-shadow(0 .025em 0 #141414) drop-shadow(0 .025em 0 #0e0e0e) drop-shadow(0 .2em .2em rgba(0,0,0,.9))}',
-        '.kg-k.kg-u{color:#2f7bff;background:linear-gradient(180deg,#bcd6ff,#2f7bff 45%,#0b2a6e 52%,#2f7bff 70%,#9cc0ff);-webkit-background-clip:text;background-clip:text}',
-        '.kg-k.kg-a{color:#ffd400;background:linear-gradient(180deg,#fff6b0,#ffd400 45%,#6e5a00 52%,#ffd400 70%,#fff0a0);-webkit-background-clip:text;background-clip:text}',
-        '.kg-st{position:absolute;left:0;right:0;top:calc(40% + 19vmin);text-align:center;color:#fff;font:500 3.2vmin/1.3 Roboto,"Segoe UI",Arial,sans-serif;opacity:0}',
-        '.kg-st small{display:block;color:#8b8f99;font-size:.75em;margin-top:.3em}',
-        '.kg-bar{position:absolute;left:30%;right:30%;top:calc(40% + 30vmin);height:.5vmin;min-height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden;opacity:0}',
-        '.kg-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5a0000,#ff2a2a)}',
-        '.kg-trc{position:absolute;width:12vmin;height:2px;-webkit-transform-origin:0 50%;transform-origin:0 50%;background:linear-gradient(90deg,transparent,#ffe9a8 60%,#fff);box-shadow:0 0 6px #ffd36b;z-index:6}',
-        '.kg-hfl{position:absolute;width:7vmin;height:7vmin;margin:-3.5vmin 0 0 -3.5vmin;border-radius:50%;background:radial-gradient(circle,#fff 0 18%,#ffd36b 35%,rgba(255,140,0,.5) 55%,transparent 72%);z-index:7}',
-        '.kg-spk{position:absolute;width:3px;height:3px;margin:-1.5px;border-radius:50%;background:#ffe7a0;box-shadow:0 0 4px #ffb300;z-index:7}',
-        '.kg-shard{position:absolute;width:6px;height:4px;background:linear-gradient(135deg,#ff4d4d,#5a0000);z-index:6}',
-        '.kg-ball{position:absolute;width:7vmin;height:7vmin;margin:-3.5vmin 0 0 -3.5vmin;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8a8f98,#2a2d33 45%,#050506 75%);box-shadow:0 0 1vmin rgba(0,0,0,.8);z-index:8}',
-        '.kg-smk{position:absolute;width:5vmin;height:5vmin;margin:-2.5vmin 0 0 -2.5vmin;border-radius:50%;background:radial-gradient(circle,rgba(200,200,205,.55),rgba(120,120,128,.25) 55%,transparent 72%);z-index:7;pointer-events:none}',
-        '.kg-fb{position:absolute;width:30vmin;height:30vmin;margin:-15vmin 0 0 -15vmin;border-radius:50%;background:radial-gradient(circle,#fff 0 10%,#ffe27a 22%,#ff8c00 40%,rgba(200,30,0,.75) 58%,rgba(60,0,0,0) 72%);z-index:9;pointer-events:none}',
-        '.kg-sw{position:absolute;width:20vmin;height:20vmin;margin:-10vmin 0 0 -10vmin;border-radius:50%;border:.8vmin solid rgba(255,220,160,.8);box-shadow:0 0 3vmin rgba(255,140,0,.6);z-index:9;pointer-events:none}',
-        '.kg-flash{position:absolute;left:0;top:0;right:0;bottom:0;background:#fff;z-index:10;pointer-events:none}',
-        '.kg-chunk{position:absolute;width:1.4vmin;height:1vmin;background:linear-gradient(135deg,#ff6a3a,#3a0000);z-index:8}',
-        '.kg-crk{position:absolute;width:16vmin;height:16vmin;margin:-8vmin 0 0 -8vmin;z-index:5;pointer-events:none}.kg-crk svg{width:100%;height:100%;overflow:visible}'
+        '.kg3-stage{position:absolute;left:50%;top:44%;width:100vmin;height:64vmin;margin:-32vmin 0 0 -50vmin;-webkit-perspective:900px;perspective:900px}',
+        '.kg3-tilt{position:absolute;left:0;top:0;right:0;bottom:0;-webkit-transform-style:preserve-3d;transform-style:preserve-3d}',
+        '.kg3-plate{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}',
+        '.kg3-title{position:absolute;left:0;right:0;top:13%;text-align:center;white-space:nowrap;font-size:16vmin;line-height:1}',
+        '.kg3-l{display:inline-block;vertical-align:bottom;margin:0 -.045em;-webkit-filter:drop-shadow(0 .06em .06em rgba(0,0,0,.9));filter:drop-shadow(0 .06em .06em rgba(0,0,0,.9))}',
+        '.kg3-l.lit .kg3-glow{opacity:1}.kg3-l.lit .kg3-edge{opacity:.95}',
+        '.kg3-l.lit{-webkit-filter:drop-shadow(0 0 .1em rgba(255,110,20,.9)) drop-shadow(0 .06em .06em rgba(0,0,0,.9));filter:drop-shadow(0 0 .1em rgba(255,110,20,.9)) drop-shadow(0 .06em .06em rgba(0,0,0,.9))}',
+        '.kg3-ua{position:absolute;left:0;right:0;top:50%;text-align:center;white-space:nowrap;font-size:23vmin;line-height:1}',
+        '.kg3-h{display:inline-block;vertical-align:bottom;margin:0 .01em;position:relative;opacity:0}',
+        '.kg3-h.on.u{-webkit-filter:drop-shadow(0 0 .05em #ffd23a) drop-shadow(0 0 .16em rgba(255,120,0,.9));filter:drop-shadow(0 0 .05em #ffd23a) drop-shadow(0 0 .16em rgba(255,120,0,.9))}',
+        '.kg3-h.on.a{-webkit-filter:drop-shadow(0 0 .05em #9be0ff) drop-shadow(0 0 .16em rgba(40,140,255,.95));filter:drop-shadow(0 0 .05em #9be0ff) drop-shadow(0 0 .16em rgba(40,140,255,.95))}',
+        '.kg3-fl{position:absolute;width:2.2vmin;height:3.4vmin;margin:-1.7vmin 0 0 -1.1vmin;border-radius:50% 50% 45% 45%;background:radial-gradient(ellipse at 50% 70%,#fff3b0 0,#ffb300 35%,rgba(255,70,0,.6) 60%,transparent 72%);pointer-events:none}',
+        '.kg3-zap{position:absolute;pointer-events:none;overflow:visible}',
+        '.kg3-sp{position:absolute;width:.5vmin;height:.5vmin;min-width:2px;min-height:2px;margin:-.25vmin;border-radius:50%;background:#fff2c0;box-shadow:0 0 .6vmin #ffae00,0 0 1.2vmin rgba(255,120,0,.7);pointer-events:none}',
+        '.kg3-st{position:absolute;left:0;right:0;top:calc(44% + 35vmin);text-align:center;color:#e9ecf1;font:500 3vmin/1.3 Roboto,"Segoe UI",Arial,sans-serif;opacity:0}',
+        '.kg3-bar{position:absolute;left:32%;right:32%;top:calc(44% + 41vmin);height:.5vmin;min-height:3px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden;opacity:0}',
+        '.kg3-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff7a1a,#ffd23a 60%,#3aa0ff)}',
+        '.kg3-hole{position:absolute;width:14vmin;height:14vmin;margin:-7vmin 0 0 -7vmin;pointer-events:none}',
+        '.kg3-ball{position:absolute;width:7vmin;height:7vmin;margin:-3.5vmin 0 0 -3.5vmin;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9aa1aa,#2a2d33 45%,#050506 75%)}',
+        '.kg3-fb{position:absolute;width:34vmin;height:34vmin;margin:-17vmin 0 0 -17vmin;border-radius:50%;background:radial-gradient(circle,#fff 0 10%,#ffe27a 22%,#ff8c00 40%,rgba(200,40,0,.7) 58%,transparent 72%);pointer-events:none}',
+        '.kg3-flash{position:absolute;left:0;top:0;right:0;bottom:0;background:#fff;pointer-events:none}'
     ].join('\n');
 
-
-    var G = {
-        K: 'M0 0H18V36L40 0H62L34 44L64 100H43L22 58L18 64V100H0Z M0 0L-7 -15L12 0Z',
-        A: 'M-2 100L24 0H42L68 100H48L43 78H23L18 100Z M27 62H39L33 34Z M29 0L33 -16L37 0Z M-2 100L-10 112L12 100Z',
-        G: 'M10 0H62L56 18H22V82H44V64H32V48H64V100H10L0 90V10Z M62 0L72 -12L62 18Z',
-        N: 'M0 0H18L44 60V0H62V100H46L18 40V100H0Z M62 0L70 -15L62 14Z M0 100L-8 113L14 100Z',
-        E: 'M0 0H64L58 16H18V42H50V58H18V84H64L70 100H0Z M0 0L-8 -14L14 0Z',
-        T: 'M0 0H68L62 16H43V100L34 116L25 100V16H6Z',
-        S: 'M8 0H64L58 16H20V42H56L66 52V90L56 100H0L6 84H46V58H10L0 48V10Z M64 0L72 -13L60 10Z',
-        U: 'M0 0H18V82H44V0H62V92L54 100H8L0 92Z'
-    };
-    var GW = { K: 64, A: 66, G: 64, N: 62, E: 70, T: 68, S: 66, U: 62 };
-    function glyph(ch, top, deep) {
-        var w = GW[ch] || 64, p = G[ch], id = 'g' + Math.random().toString(36).slice(2, 7), L = '';
-        for (var i = 14; i >= 1; i--) L += '<path d="' + p + '" transform="translate(' + (i * 0.75).toFixed(2) + ' ' + (i * 1.35).toFixed(2) + ')" fill="' + (i > 12 ? '#000' : (i % 3 === 0 ? '#000' : deep)) + '" ' + (i % 3 === 0 ? 'fill-opacity=".35"' : '') + '/>';
-        return '<svg viewBox="-12 -20 ' + (w + 28) + ' 148" style="height:1em;width:' + ((w + 28) / 148).toFixed(3) + 'em;overflow:visible;display:block"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' + top + '</linearGradient></defs><g transform="skewX(-12)">' + L +
-            '<path d="' + p + '" fill="url(#' + id + ')" stroke="#000" stroke-width="2.2" stroke-linejoin="miter"/><path d="' + p + '" fill="none" stroke="rgba(255,255,255,.35)" stroke-width=".8" transform="translate(-.6 -.8)"/></g></svg>';
+    // Плита: скошені кути, рамка, «друковані» розжарені лінії
+    var PL = 'M40 0H960L1000 40V560L960 600H40L0 560V40Z';
+    var IN = 'M58 26H942L974 58V542L942 574H58L26 542V58Z';
+    var CIRC = [
+        'M120 26H330L350 46H650L670 26H880', 'M120 574H330L350 554H650L670 574H880',
+        'M26 160V240L46 260V340L26 360V440', 'M974 160V240L954 260V340L974 360V440',
+        'M58 26L26 58', 'M942 26L974 58', 'M58 574L26 542', 'M942 574L974 542',
+        'M380 46H620', 'M380 554H620'
+    ];
+    function plateSVG() {
+        var c = CIRC.map(function (d, i) { return '<path class="kg3-c" d="' + d + '" fill="none" stroke="#ff8a1e" stroke-width="5" stroke-linecap="round" stroke-dasharray="1400" stroke-dashoffset="1400"/>'; }).join('');
+        return '<svg class="kg3-plate" viewBox="-20 -20 1040 640" preserveAspectRatio="none">' +
+            '<defs><linearGradient id="kg3m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a4048"/><stop offset=".45" stop-color="#1d2127"/><stop offset=".55" stop-color="#262b32"/><stop offset="1" stop-color="#111317"/></linearGradient>' +
+            '<linearGradient id="kg3r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9ced6"/><stop offset=".5" stop-color="#4b5159"/><stop offset="1" stop-color="#a9afb8"/></linearGradient>' +
+            '<filter id="kg3g" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
+            '<pattern id="kg3b" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 1H6" stroke="rgba(255,255,255,.035)" stroke-width="1"/></pattern></defs>' +
+            '<path d="' + PL + '" transform="translate(8 14)" fill="#000" opacity=".6"/>' +
+            '<path d="' + PL + '" fill="url(#kg3r)"/><path d="' + IN + '" fill="url(#kg3m)" stroke="#0b0c0f" stroke-width="3"/><path d="' + IN + '" fill="url(#kg3b)"/>' +
+            '<path class="kg3-ring" d="' + IN + '" fill="none" stroke="#ff7a1a" stroke-width="2.5" opacity="0" filter="url(#kg3g)"/>' +
+            '<g filter="url(#kg3g)">' + c + '</g></svg>';
     }
-    var RED = '<stop offset="0" stop-color="#ffd0d0"/><stop offset=".18" stop-color="#ff4a4a"/><stop offset=".45" stop-color="#d00000"/><stop offset=".5" stop-color="#3a0000"/><stop offset=".6" stop-color="#a80000"/><stop offset=".85" stop-color="#ff2a2a"/><stop offset="1" stop-color="#ff8a8a"/>';
-    var BLUE = '<stop offset="0" stop-color="#cfe0ff"/><stop offset=".45" stop-color="#2f7bff"/><stop offset=".5" stop-color="#0b2a6e"/><stop offset=".75" stop-color="#2f7bff"/><stop offset="1" stop-color="#9cc0ff"/>';
-    var YEL = '<stop offset="0" stop-color="#fff6b0"/><stop offset=".45" stop-color="#ffd400"/><stop offset=".5" stop-color="#6e5a00"/><stop offset=".75" stop-color="#ffd400"/><stop offset="1" stop-color="#fff0a0"/>';
 
     function R(a, b) { return a + Math.random() * (b - a); }
     function A(n, f, o) { try { return n.animate(f, o); } catch (e) { return null; } }
     function rm(n) { if (n && n.parentNode) n.parentNode.removeChild(n); }
     function done(a, n) { if (a) a.onfinish = function () { rm(n); }; else rm(n); }
 
-    var root, ks, ready = false, seqEnd = 0, closed = false;
-
+    var root, stage, tilt, letters, U, Aa;
     function mount() {
-        if (root || !document.body) return !!root;
         var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
         root = document.createElement('div'); root.id = 'kg-splash';
-        root.innerHTML = '<div class="kg-logo"><span class="kg-in"></span></div><div class="kg-st">Підготовка<small>Prepare ready</small></div><div class="kg-bar"><i></i></div>';
+        root.innerHTML = '<div class="kg3-stage"><div class="kg3-tilt">' + (window.KG3_NOFRAME ? '' : plateSVG()) + '<div class="kg3-title"></div><div class="kg3-ua"></div></div></div>' +
+            '<div class="kg3-st">Підготовка…</div><div class="kg3-bar"><i></i></div>';
         document.body.appendChild(root);
-        var inn = root.querySelector('.kg-in');
-        'KAGANETS'.split('').forEach(function (c) { var k = document.createElement('span'); k.className = 'kg-k'; k.innerHTML = glyph(c, RED, '#3a0000'); inn.appendChild(k); });
-        var ua = document.createElement('span'); ua.className = 'kg-ua';
-        ua.innerHTML = '<span class="kg-k kg-u">' + glyph('U', BLUE, '#0b1f50') + '</span><span class="kg-k kg-a">' + glyph('A', YEL, '#4a3c00') + '</span>'; inn.appendChild(ua);
-        ks = [].slice.call(inn.querySelectorAll('.kg-k'));
-        ks.forEach(function (k) { k.style.opacity = '0'; });
-        var go = function () { play(); };
-        if (document.fonts && document.fonts.load) {
-            var t = setTimeout(go, 900);
-            document.fonts.load('40px KgThrash').then(function () { clearTimeout(t); go(); }, function () { clearTimeout(t); go(); });
-        } else setTimeout(go, 300);
-        return true;
+        stage = root.querySelector('.kg3-stage'); tilt = root.querySelector('.kg3-tilt');
+        var t = root.querySelector('.kg3-title');
+        'КАГАНЕЦЬ'.split('').forEach(function (c) { var s = document.createElement('span'); s.className = 'kg3-l'; s.innerHTML = steel(c); t.appendChild(s); });
+        letters = [].slice.call(t.children);
+        var ua = root.querySelector('.kg3-ua');
+        U = document.createElement('span'); U.className = 'kg3-h u'; U.innerHTML = hot('U', 'u'); ua.appendChild(U);
+        Aa = document.createElement('span'); Aa.className = 'kg3-h a'; Aa.innerHTML = hot('A', 'a'); ua.appendChild(Aa);
     }
+    function pos(n) { var r = n.getBoundingClientRect(), s = root.getBoundingClientRect(); return [r.left - s.left + r.width / 2, r.top - s.top + r.height / 2, r.width, r.height]; }
 
-    function crack(x, y) {
-        var p = '';
-        for (var i = 0; i < 8; i++) {
-            var a = i / 8 * 6.283 + R(-0.3, 0.3), L = R(22, 40), seg = 'M75 75', cx, cy;
-            for (var j = 1; j <= 4; j++) {
-                var l = L * j / 4, ja = a + R(-0.25, 0.25); cx = 75 + Math.cos(ja) * l; cy = 75 + Math.sin(ja) * l;
-                seg += ' L' + cx.toFixed(1) + ' ' + cy.toFixed(1);
-                if (j === 2 && Math.random() < 0.6) { var ba = ja + R(-0.9, 0.9), bl = R(6, 12); p += '<path d="M' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' L' + (cx + Math.cos(ba) * bl).toFixed(1) + ' ' + (cy + Math.sin(ba) * bl).toFixed(1) + '"/>'; }
-            }
-            p += '<path d="' + seg + '"/>';
-        }
-        var rr = R(17, 21), d = '';
-        for (var k = 0; k <= 12; k++) { var aa = k / 12 * 6.283, q = rr + R(-3, 3); d += (k ? ' L' : 'M') + (75 + Math.cos(aa) * q).toFixed(1) + ' ' + (75 + Math.sin(aa) * q).toFixed(1); }
-        var c = document.createElement('i'); c.className = 'kg-crk'; c.style.left = x + 'px'; c.style.top = y + 'px';
-        c.innerHTML = '<svg viewBox="0 0 150 150" fill="none" stroke="rgba(235,240,255,.7)" stroke-width=".9" stroke-linecap="round">' + p + '<path d="' + d + '" opacity=".55"/><circle cx="75" cy="75" r="15" fill="rgba(0,0,0,.35)"/><circle cx="75" cy="75" r="12.5" fill="#1a1a1a" stroke="rgba(255,255,255,.75)" stroke-width="1.6"/><circle cx="75" cy="75" r="9" fill="#020202"/><path d="M68 70 A9 9 0 0 1 80 68" stroke="rgba(255,255,255,.35)" stroke-width="1.4"/></svg>';
-        root.appendChild(c);
-        done(A(c, [{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1)', offset: 0.04 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: 3200, easing: 'ease-out', fill: 'both' }), c);
-    }
-    function impact(x, y) {
-        crack(x, y);
-        var f = document.createElement('i'); f.className = 'kg-hfl'; f.style.left = x + 'px'; f.style.top = y + 'px'; root.appendChild(f);
-        done(A(f, [{ opacity: 1, transform: 'scale(.4)' }, { opacity: 0, transform: 'scale(1.8)' }], { duration: 260, fill: 'both' }), f);
-        for (var n = 0; n < 14; n++) (function () {
-            var p = document.createElement('i'); p.className = Math.random() < 0.5 ? 'kg-spk' : 'kg-shard'; p.style.left = x + 'px'; p.style.top = y + 'px'; root.appendChild(p);
-            var a = R(0, 6.28), d = R(20, 90);
-            done(A(p, [{ opacity: 1, transform: 'translate(0,0) rotate(0)' }, { opacity: 0, transform: 'translate(' + (Math.cos(a) * d).toFixed(0) + 'px,' + (Math.sin(a) * d + R(10, 50)).toFixed(0) + 'px) rotate(' + R(0, 720).toFixed(0) + 'deg)' }], { duration: R(500, 900), easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' }), p);
+    function sparks(x, y, n, spread, up) {
+        for (var i = 0; i < n; i++) (function () {
+            var p = document.createElement('i'); p.className = 'kg3-sp'; p.style.left = x + 'px'; p.style.top = y + 'px'; root.appendChild(p);
+            var a = R(0, 6.283), v = R(.3, 1) * spread, dx = Math.cos(a) * v, dy = Math.sin(a) * v - (up || 0), g = R(60, 160), T = R(500, 1100);
+            done(A(p, [{ opacity: 1, transform: 'translate(0,0) scale(1)' },
+                { opacity: 1, transform: 'translate(' + (dx * .6).toFixed(0) + 'px,' + (dy * .6 + g * .3).toFixed(0) + 'px) scale(.9)', offset: .5 },
+                { opacity: 0, transform: 'translate(' + dx.toFixed(0) + 'px,' + (dy + g).toFixed(0) + 'px) scale(.4)' }], { duration: T, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' }), p);
         })();
-        A(root, [{ transform: 'none' }, { transform: 'translate(3px,-2px)' }, { transform: 'translate(-3px,2px)' }, { transform: 'translate(1px,1px)' }, { transform: 'none' }], { duration: 200 });
     }
-    function shoot(x, y, cb) {
-        var W = root.clientWidth, H = root.clientHeight, sx = Math.random() < 0.5 ? -60 : W + 60, sy = R(-60, H * 0.3);
-        var dx = x - sx, dy = y - sy, len = Math.sqrt(dx * dx + dy * dy), ang = Math.atan2(dy, dx);
-        var t = document.createElement('i'); t.className = 'kg-trc'; t.style.left = sx + 'px'; t.style.top = sy + 'px'; root.appendChild(t);
-        var tw = t.offsetWidth || 80;
-        var a = A(t, [{ transform: 'rotate(' + ang + 'rad) translateX(0)' }, { transform: 'rotate(' + ang + 'rad) translateX(' + (len - tw) + 'px)' }], { duration: 120, fill: 'both' });
-        var fin = function () { rm(t); impact(x, y); if (cb) cb(ang); };
-        if (a) a.onfinish = fin; else fin();
+    function cornerSparks() {
+        var s = stage.getBoundingClientRect(), r = root.getBoundingClientRect();
+        [[0.03, 0.05], [0.97, 0.05], [0.03, 0.95], [0.97, 0.95]].forEach(function (c, i) {
+            setTimeout(function () { sparks(s.left - r.left + s.width * c[0], s.top - r.top + s.height * c[1], 26, 110, 30); }, i * 90);
+        });
     }
-    function center(n) { var r = n.getBoundingClientRect(), sr = root.getBoundingClientRect(); return [r.left - sr.left + r.width / 2, r.top - sr.top + r.height / 2]; }
-
-    function play() {
-        // 1. падіння: KAGANETS по одній з поворотом, удар об «підлогу», два відскоки; «UA» — останнім, після паузи
-        var S = 'none';
-        var landAt = 0;
-        // хаотичне падіння: випадкові затримки, висоти, нахили; удар і пружина (загасаючі коливання)
-        var order = ks.slice(0, ks.length - 2).map(function (k, j) { return j; }).sort(function () { return Math.random() - 0.5; });
-        var delays = [];
-        order.forEach(function (j, n) { delays[j] = 60 + n * R(60, 140) + R(0, 120); });
-        var maxD = Math.max.apply(null, delays.filter(function (x) { return x != null; }));
-        delays[ks.length - 2] = maxD + 520; delays[ks.length - 1] = maxD + 640;
-        ks.forEach(function (k, j) {
-            var delay = delays[j], h = R(55, 85), rot = R(-260, 260), dx = R(-25, 25), fallT = R(380, 520), springT = 900;
-            var fr = [{ opacity: 0, transform: 'translate(' + dx.toFixed(0) + 'vw,-' + h.toFixed(0) + 'vh) rotate(' + rot.toFixed(0) + 'deg)', offset: 0, easing: 'cubic-bezier(.55,0,1,.45)' }];
-            var total = fallT + springT, o0 = fallT / total;
-            fr.push({ opacity: 1, transform: 'translate(0,0) rotate(0) scale(1.25,.7)', offset: o0 });
-            var amp = R(.35, .55), wob = R(-12, 12);
-            for (var n = 1; n <= 10; n++) {
-                var tt = n / 10, e = Math.exp(-4.2 * tt), c = Math.cos(tt * Math.PI * 4.5);
-                var y = -amp * e * Math.abs(Math.sin(tt * Math.PI * 4.5)), sq = 1 + 0.28 * e * c;
-                fr.push({ opacity: 1, transform: 'translateY(' + y.toFixed(3) + 'em) rotate(' + (wob * e * c).toFixed(1) + 'deg) scale(' + (2 - sq).toFixed(3) + ',' + sq.toFixed(3) + ')', offset: +(o0 + (1 - o0) * tt).toFixed(4) });
+    function circuits(delay) {
+        [].slice.call(root.querySelectorAll('.kg3-c')).forEach(function (c, i) {
+            A(c, [{ strokeDashoffset: 1400 }, { strokeDashoffset: 0 }], { duration: 900, delay: delay + i * 60, easing: 'ease-out', fill: 'both' });
+        });
+        A(root.querySelector('.kg3-ring'), [{ opacity: 0 }, { opacity: .9, offset: .5 }, { opacity: .55 }], { duration: 1200, delay: delay + 500, fill: 'both' });
+    }
+    function flames() {
+        var b = pos(U), stop = Date.now() + 60000;
+        (function tick() {
+            if (!root || closed || Date.now() > stop) return;
+            for (var i = 0; i < 2; i++) {
+                var f = document.createElement('i'); f.className = 'kg3-fl';
+                var x = b[0] + R(-.42, .42) * b[2], y = b[1] + R(-.45, .35) * b[3];
+                f.style.left = x + 'px'; f.style.top = y + 'px'; root.appendChild(f);
+                done(A(f, [{ opacity: .9, transform: 'translate(0,0) scale(1)' }, { opacity: 0, transform: 'translate(' + R(-8, 8).toFixed(0) + 'px,-' + R(25, 55).toFixed(0) + 'px) scale(.3)' }], { duration: R(450, 800), easing: 'ease-out', fill: 'both' }), f);
             }
-            k.style.opacity = '';
-            A(k, fr, { duration: total, delay: delay, fill: 'both' });
-            setTimeout(function () { if (!closed) A(root, [{ transform: 'none' }, { transform: 'translate(' + R(-3, 3).toFixed(0) + 'px,4px)' }, { transform: 'none' }], { duration: 120 }); }, delay + fallT);
-            landAt = Math.max(landAt, delay + total);
-        });
-        var t1 = landAt + 250;
-        // 2. три постріли — літери відкидає
-        [1, 4, 7].forEach(function (h, i) {
-            setTimeout(function () {
-                if (closed) return;
-                var c = center(ks[h]);
-                shoot(c[0], c[1], function (ang) {
-                    ks.forEach(function (o, j) {
-                        var d = Math.abs(j - h); if (d > 2) return; var p = 1 - d / 3;
-                        A(o, [{ transform: 'none' }, { transform: 'translate(' + ((j - h) * R(18, 34) * p + Math.cos(ang) * 14 * p).toFixed(0) + 'px,' + (R(-40, 40) * p).toFixed(0) + 'px) rotate(' + (R(-70, 70) * p).toFixed(0) + 'deg) scale(' + (1 - 0.2 * p).toFixed(2) + ')' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'both' });
-                    });
-                });
-            }, t1 + i * 340);
-        });
-        var t2 = t1 + 3 * 340 + 300;
-        // 3. постріл з гармати: ядро з димним слідом → вогняна куля, ударна хвиля, спалах, дим, уламки; літери розлітаються в 3D
+            setTimeout(tick, 70);
+        })();
+    }
+    function zap() {
+        var b = pos(Aa), z = document.createElement('div'); z.className = 'kg3-zap';
+        var w = b[2] * 1.5, h = b[3] * 1.3; z.style.left = (b[0] - w / 2) + 'px'; z.style.top = (b[1] - h / 2) + 'px'; z.style.width = w + 'px'; z.style.height = h + 'px';
+        var d = '';
+        for (var k = 0; k < 3; k++) {
+            var x = R(10, 90), y = R(0, 10); d += 'M' + x.toFixed(0) + ' ' + y.toFixed(0);
+            for (var j = 0; j < 6; j++) { x += R(-14, 14); y += R(12, 18); d += ' L' + x.toFixed(0) + ' ' + y.toFixed(0); }
+        }
+        z.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="width:100%;height:100%;overflow:visible"><path d="' + d + '" fill="none" stroke="#bfeaff" stroke-width="1.6" style="filter:drop-shadow(0 0 3px #3aa0ff)"/></svg>';
+        root.appendChild(z);
+        done(A(z, [{ opacity: 1 }, { opacity: .2, offset: .3 }, { opacity: 1, offset: .5 }, { opacity: 0 }], { duration: 260, fill: 'both' }), z);
+    }
+    function ignite(at) {
         setTimeout(function () {
-            if (closed) return;
-            var c = center(root.querySelector('.kg-in')), W = root.clientWidth, H = root.clientHeight;
-            var sx = Math.random() < 0.5 ? -100 : W + 100, sy = H * R(0.05, 0.25);
-            var ball = document.createElement('i'); ball.className = 'kg-ball'; ball.style.left = sx + 'px'; ball.style.top = sy + 'px'; root.appendChild(ball);
-            var trail = setInterval(function () {
-                var r = ball.getBoundingClientRect(), sr = root.getBoundingClientRect();
-                var s = document.createElement('i'); s.className = 'kg-smk'; s.style.left = (r.left - sr.left + r.width / 2) + 'px'; s.style.top = (r.top - sr.top + r.height / 2) + 'px'; root.appendChild(s);
-                done(A(s, [{ opacity: 0.9, transform: 'scale(.5)' }, { opacity: 0, transform: 'scale(2.6) translateY(-1vmin)' }], { duration: 900, fill: 'both' }), s);
-            }, 30);
-            var ba = A(ball, [{ transform: 'translate(0,0) scale(.6) rotate(0)' }, { transform: 'translate(' + (c[0] - sx) + 'px,' + (c[1] - sy) + 'px) scale(1.15) rotate(540deg)' }], { duration: 420, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'both' });
+            U.classList.add('on'); A(U, [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'scale(.95)', offset: .6 }, { opacity: 1, transform: 'scale(1)' }], { duration: 450, easing: 'ease-out', fill: 'both' });
+            var b = pos(U); sparks(b[0], b[1], 30, 140, 40); flames();
+        }, at);
+        setTimeout(function () {
+            Aa.classList.add('on'); A(Aa, [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'scale(.95)', offset: .6 }, { opacity: 1, transform: 'scale(1)' }], { duration: 450, easing: 'ease-out', fill: 'both' });
+            zap(); setTimeout(zap, 260); setTimeout(zap, 700);
+            var zi = setInterval(function () { if (!root || closed) return clearInterval(zi); zap(); }, 1300);
+        }, at + 380);
+    }
+    function shake(n) { A(tilt, [{ transform: 'none' }, { transform: 'translate(' + n + 'px,-' + n + 'px)' }, { transform: 'translate(-' + n + 'px,' + n + 'px)' }, { transform: 'none' }], { duration: 180 }); }
+    function finale(at) {
+        setTimeout(function () {
+            cornerSparks();
+            A(root.querySelector('.kg3-st'), [{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: 'both' });
+            A(root.querySelector('.kg3-bar'), [{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: 'both' });
+            A(root.querySelector('.kg3-bar i'), [{ width: '0%' }, { width: '100%' }], { duration: 2400, easing: 'ease-in-out', fill: 'both' });
+        }, at);
+        // легке «дихання» плити в 3D
+        A(tilt, [{ transform: 'rotateX(6deg) rotateY(-4deg)' }, { transform: 'rotateX(3deg) rotateY(4deg)' }], { duration: 6000, easing: 'ease-in-out', fill: 'both' });
+    }
+
+    /* 1. «Розжарення»: плита з'являється, лінії біжать по рамці, літери розпікаються зліва направо, загоряється UA */
+    function v1() {
+        A(stage, [{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 700, easing: 'ease-out', fill: 'both' });
+        circuits(300);
+        letters.forEach(function (l, i) {
+            l.style.opacity = '0';
+            setTimeout(function () { l.style.opacity = '1'; l.style.filter = 'brightness(.3)'; A(l, [{ opacity: 0 }, { opacity: 1 }], { duration: 500 }); }, 200);
+            setTimeout(function () {
+                l.classList.add('lit'); l.style.filter = '';
+                A(l, [{ filter: 'brightness(2.4) drop-shadow(0 0 .2em #ff7a1a)' }, { filter: 'brightness(1) drop-shadow(0 0 .1em rgba(255,110,20,.9))' }], { duration: 600, easing: 'ease-out' });
+                var b = pos(l); sparks(b[0], b[1] + b[3] * .45, 6, 60, 20);
+            }, 1100 + i * 140);
+        });
+        ignite(2500); finale(3400);
+    }
+    /* 2. «Кування»: літери важко падають на плиту, удар — іскри й розпечений спалах, що холоне до сталі */
+    function v2() {
+        A(stage, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: 'both' });
+        circuits(200);
+        var order = letters.map(function (l, i) { return i; }).sort(function () { return Math.random() - .5; });
+        order.forEach(function (i, n) {
+            var l = letters[i], d = 500 + n * 210;
+            A(l, [{ opacity: 0, transform: 'translateY(-70vh) rotate(' + R(-30, 30).toFixed(0) + 'deg)', easing: 'cubic-bezier(.6,0,1,.6)' },
+                { opacity: 1, transform: 'translateY(0) rotate(0)', offset: .55, easing: 'ease-out' },
+                { transform: 'translateY(-4vmin) scaleY(1.04)', offset: .72, easing: 'ease-in' },
+                { opacity: 1, transform: 'translateY(0) scaleY(.94)', offset: .86 },
+                { opacity: 1, transform: 'none' }], { duration: 700, delay: d, fill: 'both' });
+            setTimeout(function () {
+                l.classList.add('lit');
+                A(l, [{ filter: 'brightness(3) sepia(1) saturate(4) hue-rotate(-20deg)' }, { filter: 'brightness(1)' }], { duration: 900, easing: 'ease-out' });
+                var b = pos(l); sparks(b[0], b[1] + b[3] * .5, 16, 90, 50); shake(4);
+            }, d + 385);
+        });
+        var end = 500 + letters.length * 210 + 600;
+        ignite(end); finale(end + 900);
+    }
+    /* 3. «Пушка»: плита з назвою, три влучання з розпеченими дірками, ядро — назва розлітається в 3D і збирається */
+    function hole(x, y) {
+        var h = document.createElement('i'); h.className = 'kg3-hole'; h.style.left = x + 'px'; h.style.top = y + 'px';
+        h.innerHTML = '<svg viewBox="0 0 100 100" style="width:100%;height:100%;overflow:visible"><circle cx="50" cy="50" r="22" fill="#ff7a1a" opacity=".55" style="filter:blur(4px)"/><circle cx="50" cy="50" r="15" fill="#050506" stroke="#ffb15a" stroke-width="3"/>' +
+            '<g stroke="#ffb15a" stroke-width="1.3" opacity=".75">' + [0, 1, 2, 3, 4, 5].map(function (k) { var a = k / 6 * 6.283 + R(-.3, .3), l = R(24, 38); return '<path d="M' + (50 + Math.cos(a) * 15).toFixed(0) + ' ' + (50 + Math.sin(a) * 15).toFixed(0) + ' L' + (50 + Math.cos(a) * l).toFixed(0) + ' ' + (50 + Math.sin(a) * l).toFixed(0) + '"/>'; }).join('') + '</g></svg>';
+        root.appendChild(h);
+        A(h, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)', offset: .1 }, { opacity: 1, offset: .8 }, { opacity: 0 }], { duration: 2600, fill: 'both' });
+        setTimeout(function () { rm(h); }, 2700);
+        sparks(x, y, 18, 100, 30); shake(5);
+    }
+    function v3() {
+        A(stage, [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 600, fill: 'both' });
+        circuits(200);
+        letters.forEach(function (l, i) { setTimeout(function () { l.classList.add('lit'); }, 700 + i * 60); A(l, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 500 + i * 60, fill: 'both' }); });
+        var s = stage.getBoundingClientRect(), r = root.getBoundingClientRect();
+        var pts = [[.27, .32], [.62, .24], [.45, .45]];
+        pts.forEach(function (p, i) { setTimeout(function () { hole(s.left - r.left + s.width * p[0], s.top - r.top + s.height * p[1]); }, 1500 + i * 380); });
+        setTimeout(function () {
+            var cx = s.left - r.left + s.width * .5, cy = s.top - r.top + s.height * .4;
+            var b = document.createElement('i'); b.className = 'kg3-ball'; root.appendChild(b);
+            var a = A(b, [{ left: (r.width + 60) + 'px', top: '-60px', transform: 'scale(.6)' }, { left: cx + 'px', top: cy + 'px', transform: 'scale(1.1)' }], { duration: 420, easing: 'ease-in', fill: 'both' });
             var boom = function () {
-                clearInterval(trail); rm(ball);
-                var fl = document.createElement('i'); fl.className = 'kg-flash'; root.appendChild(fl);
-                done(A(fl, [{ opacity: 0.85 }, { opacity: 0 }], { duration: 260, fill: 'both' }), fl);
-                var fb = document.createElement('i'); fb.className = 'kg-fb'; fb.style.left = c[0] + 'px'; fb.style.top = c[1] + 'px'; root.appendChild(fb);
-                done(A(fb, [{ opacity: 1, transform: 'scale(.15)' }, { opacity: 1, transform: 'scale(1)', offset: 0.35 }, { opacity: 0, transform: 'scale(1.5)' }], { duration: 750, easing: 'ease-out', fill: 'both' }), fb);
-                var sw = document.createElement('i'); sw.className = 'kg-sw'; sw.style.left = c[0] + 'px'; sw.style.top = c[1] + 'px'; root.appendChild(sw);
-                done(A(sw, [{ opacity: 1, transform: 'scale(.2)' }, { opacity: 0, transform: 'scale(5)' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' }), sw);
-                for (var n = 0; n < 12; n++) (function () {
-                    var s = document.createElement('i'); s.className = 'kg-smk'; s.style.left = c[0] + 'px'; s.style.top = c[1] + 'px'; root.appendChild(s);
-                    var a2 = R(0, 6.28), d = R(40, 160);
-                    done(A(s, [{ opacity: 0.9, transform: 'translate(0,0) scale(1)' }, { opacity: 0, transform: 'translate(' + (Math.cos(a2) * d).toFixed(0) + 'px,' + (Math.sin(a2) * d - 30).toFixed(0) + 'px) scale(' + R(3, 5).toFixed(1) + ')' }], { duration: R(1000, 1600), easing: 'ease-out', fill: 'both' }), s);
-                })();
-                for (var m = 0; m < 30; m++) (function () {
-                    var p = document.createElement('i'); p.className = Math.random() < 0.4 ? 'kg-spk' : 'kg-chunk'; p.style.left = c[0] + 'px'; p.style.top = c[1] + 'px'; root.appendChild(p);
-                    var a3 = R(0, 6.28), d3 = R(80, 380);
-                    done(A(p, [{ opacity: 1, transform: 'translate(0,0) rotate(0)' }, { opacity: 0, transform: 'translate(' + (Math.cos(a3) * d3).toFixed(0) + 'px,' + (Math.sin(a3) * d3 + R(40, 160)).toFixed(0) + 'px) rotate(' + R(-900, 900).toFixed(0) + 'deg)' }], { duration: R(700, 1300), easing: 'cubic-bezier(.15,.8,.3,1)', fill: 'both' }), p);
-                })();
-                crack(c[0], c[1]);
-                A(root, [{ transform: 'none' }, { transform: 'translate(10px,-8px)' }, { transform: 'translate(-12px,8px)' }, { transform: 'translate(8px,6px)' }, { transform: 'translate(-6px,-4px)' }, { transform: 'translate(3px,2px)' }, { transform: 'none' }], { duration: 480 });
-                ks.forEach(function (o) {
-                    var a4 = Math.atan2(o.getBoundingClientRect().top - c[1], (o.getBoundingClientRect().left - root.getBoundingClientRect().left) - c[0]) + R(-0.5, 0.5), d4 = R(220, 480);
-                    A(o, [{ opacity: 1, transform: 'perspective(600px) translateZ(0)' }, { opacity: 1, transform: 'perspective(600px) translate3d(' + (Math.cos(a4) * d4 * 0.6).toFixed(0) + 'px,' + (Math.sin(a4) * d4 * 0.6 - 80).toFixed(0) + 'px,300px) rotateX(' + R(-360, 360).toFixed(0) + 'deg) rotateY(' + R(-540, 540).toFixed(0) + 'deg)', offset: 0.5 }, { opacity: 0, transform: 'perspective(600px) translate3d(' + (Math.cos(a4) * d4).toFixed(0) + 'px,' + (Math.sin(a4) * d4 + 200).toFixed(0) + 'px,100px) rotateX(' + R(-720, 720).toFixed(0) + 'deg) rotateY(' + R(-900, 900).toFixed(0) + 'deg)' }], { duration: 900, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'both' });
+                rm(b);
+                var f = document.createElement('div'); f.className = 'kg3-flash'; root.appendChild(f); done(A(f, [{ opacity: .9 }, { opacity: 0 }], { duration: 250, fill: 'both' }), f);
+                var fb = document.createElement('i'); fb.className = 'kg3-fb'; fb.style.left = cx + 'px'; fb.style.top = cy + 'px'; root.appendChild(fb);
+                done(A(fb, [{ opacity: 1, transform: 'scale(.2)' }, { opacity: 0, transform: 'scale(1.7)' }], { duration: 700, easing: 'ease-out', fill: 'both' }), fb);
+                sparks(cx, cy, 60, 260, 60); shake(9);
+                letters.forEach(function (l) {
+                    var dx = R(-60, 60), dy = R(-50, 40), rz = R(-540, 540), rx = R(-200, 200), tz = R(100, 500);
+                    A(l, [{ transform: 'none' }, { transform: 'translate3d(' + dx.toFixed(0) + 'vw,' + dy.toFixed(0) + 'vh,' + tz.toFixed(0) + 'px) rotateZ(' + rz.toFixed(0) + 'deg) rotateX(' + rx.toFixed(0) + 'deg)', offset: .45, easing: 'cubic-bezier(.3,0,.2,1)' }, { transform: 'none' }], { duration: 1700, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'both' });
                 });
             };
-            if (ba) ba.onfinish = boom; else boom();
-        }, t2);
-        // 4. збирання назад + статус
-        var t3 = t2 + 420 + 1150;
-        setTimeout(function () {
-            if (closed) return;
-            ks.forEach(function (o, j) {
-                if (o.getAnimations) o.getAnimations().forEach(function (a) { a.cancel(); });
-                var a = R(0, 6.28), d = R(160, 300);
-                A(o, [{ opacity: 0, transform: 'translate(' + (Math.cos(a) * d).toFixed(0) + 'px,' + (Math.sin(a) * d).toFixed(0) + 'px) rotate(' + R(-360, 360).toFixed(0) + 'deg) scale(.4)' }, { opacity: 1, transform: 'scale(1.12)', offset: 0.8 }, { opacity: 1, transform: 'none' }], { duration: 650, delay: j * 40, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' });
-            });
-            var st = root.querySelector('.kg-st'), bar = root.querySelector('.kg-bar');
-            A(st, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 400, delay: 500, fill: 'both' });
-            A(bar, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 500, fill: 'both' });
-            A(bar.firstChild, [{ width: '0' }, { width: '100%' }], { duration: 1800, delay: 500, fill: 'both', easing: 'ease-in-out' });
-        }, t3);
-        seqEnd = Date.now() + t3 + 1300;
+            if (a) a.onfinish = boom; else boom();
+        }, 2900);
+        ignite(5000); finale(5800);
     }
 
     function close() {
         if (closed || !root) return; closed = true;
         root.className = 'kg-out';
-        setTimeout(function () { rm(root); rm(document.getElementById('kg-prehide')); }, 500);
+        setTimeout(function () { rm(root); root = null; rm(document.getElementById('kg-prehide')); }, 500);
     }
     function tick() {
-        if (!root) { if (!mount()) return setTimeout(tick, 30); }
+        if (!root) {
+            if (!document.body) return setTimeout(tick, 30);
+            mount(); v3(); seqEnd = Date.now() + 8300;
+        }
         if (window.appready) ready = true;
         var now = Date.now();
-        if ((ready && seqEnd && now >= seqEnd) || now - T0 > 20000) return close();
+        if ((ready && now >= seqEnd) || now - T0 > 20000) return close();
         setTimeout(tick, 150);
     }
     tick();
