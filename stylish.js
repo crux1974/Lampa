@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12022153';
+    var SUI_VERSION = '3.0.12022200';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4021,7 +4021,7 @@
     // модель: назви в Google часто змінюються, тож за потреби беремо найкращу «flash» зі списку доступних
     function aiModels(cb) {
         var own = trim(S('ai_model', '')), auto = trim(S('ai_model_auto', ''));
-        var list = [own, auto, 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+        var list = [own, auto, 'gemini-flash-lite-latest', 'gemini-flash-latest'].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
         cb(list);
     }
     function aiDiscover(cb) {
@@ -4035,18 +4035,18 @@
         }, function () { cb([]); });
     }
     function aiPrompt(q) {
-        return 'You are an expert film and TV curator for a home media player (catalog = TheMovieDB). ' +
-            'The user writes in Ukrainian, Russian, Polish or English and may describe a plot, mood, actor, director, era, country or name a title (even misspelled or translated). Request: «' + q + '».\n' +
-            'Think about what the user really wants, then return ONLY JSON: {"items":[{"en":"English title as on TMDB","orig":"original title","year":2014,"type":"movie"}]}.\n' +
-            'Rules: 15-18 REAL, existing titles, best match first, never fewer than 12; exact year of first release; type "movie" or "tv". ' +
-            'If a specific title is described or named, it MUST be first, then the most similar ones. Respect requested genre, country, years, actors and "series"/"film". ' +
-            'Prefer well-known, well-rated titles; no duplicates; no made-up titles. No comments, no markdown.';
+        return 'You are a film and TV recommendation engine for a home media player. ' +
+            'The user writes in Ukrainian, Russian, Polish or English. Request: «' + q + '».\n' +
+            'Return ONLY JSON of the form {"items":[{"title":"original title","year":2014,"type":"movie"}]} — ' +
+            'ALWAYS return 15 to 18 REAL, existing films or series, best match first — never fewer than 12. ' +
+            'type is "movie" or "tv". If the user describes or names one specific film, put that film first and fill the rest with the most similar films. ' +
+            'If the user asks for series, return only "tv". No comments, no markdown.';
     }
     // одна спроба однієї моделі; «думання» вимикаємо — для списку фільмів воно лише сповільнює
     function aiCall(model, q, ok, fail) {
         var url = AI_BASE + 'models/' + model + ':generateContent?key=' + encodeURIComponent(aiKey());
         var gemma = /gemma/i.test(model);
-        var gc = { temperature: 0.4, maxOutputTokens: 2048 };
+        var gc = { temperature: 0.6, maxOutputTokens: 2048 };
         if (!gemma) gc.responseMimeType = 'application/json';
         var think = !gemma ? (/2\.5/.test(model) ? { thinkingBudget: 0 } : { thinkingLevel: 'minimal' }) : null;
         var send = function (withThink) {
@@ -4076,12 +4076,8 @@
             var hardFail = function (m) { finish(fail, m); };
             var launch = function () {
                 if (finished) return;
-                // спершу краща модель; запасна стартує, лише якщо перша мовчить 7 с або впала
-                if (!running && i < models.length) {
-                    one(models[i++]);
-                    var at = i;
-                    setTimeout(function () { if (!finished && running && i === at && i < models.length) one(models[i++]); }, 7000);
-                }
+                // дві моделі одночасно — хто перший відповість, той і переміг
+                while (running < 2 && i < models.length) one(models[i++]);
                 if (running) return;
                 if (!discovered) {
                     discovered = true;
@@ -4125,46 +4121,22 @@
     }
     // кожну назву знаходимо в TMDB; вигадані нейромережею фільми просто не потрапляють у список
     function tmdbFind(it, cb) {
-        var tv = it.type === 'tv', y = parseInt(it.year, 10) || 0;
-        var names = [trim(it.en || ''), trim(it.orig || ''), trim(it.title || it.name || '')].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
-        if (!names.length) return cb(null);
-        var norm = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9а-яіїєґё]+/gi, ''); };
-        var yr = function (x) { return parseInt(String(x.release_date || x.first_air_date || '').slice(0, 4), 10) || 0; };
-        var pick = function (j, name) {
-            var r = ((j && j.results) || []).filter(function (x) { return x.media_type ? (x.media_type === 'movie' || x.media_type === 'tv') : true; });
-            if (!r.length) return null;
-            var n = norm(name);
-            r.forEach(function (x) {
-                var sc = 0, d = yr(x);
-                if (y && d) sc += d === y ? 40 : Math.abs(d - y) === 1 ? 25 : Math.abs(d - y) <= 3 ? 5 : -30;
-                if ([x.title, x.name, x.original_title, x.original_name].some(function (t) { return norm(t) === n; })) sc += 30;
-                sc += Math.min(20, Math.log(1 + (x.popularity || 0)) * 4) + Math.min(10, (x.vote_count || 0) / 200);
-                x.__sc = sc;
-            });
-            r.sort(function (p, q) { return q.__sc - p.__sc; });
-            return r[0].__sc > 10 ? r[0] : null;
+        var tv = it.type === 'tv', t = trim(it.title || it.name || ''), y = parseInt(it.year, 10) || 0;
+        if (!t) return cb(null);
+        var path = (tv ? 'search/tv' : 'search/movie') + '?language=uk-UA&query=' + encodeURIComponent(t);
+        var pick = function (j) {
+            var r = (j && j.results) || [];
+            if (y) { var exact = r.filter(function (x) { var d = parseInt(String(x.release_date || x.first_air_date || '').slice(0, 4), 10); return d && Math.abs(d - y) <= 1; }); if (exact.length) r = exact; }
+            return r[0] || null;
         };
-        var k = 0;
-        var next = function () {
-            if (k >= names.length) {
-                // остання спроба — змішаний пошук без типу
-                return getJSON(tmdbUrl('search/multi?language=uk-UA&query=' + encodeURIComponent(names[0])), function (j) { cb(pick(j, names[0])); }, function () { cb(null); });
-            }
-            var name = names[k++];
-            var path = (tv ? 'search/tv' : 'search/movie') + '?language=uk-UA&query=' + encodeURIComponent(name) + (y ? (tv ? '&first_air_date_year=' : '&primary_release_year=') + y : '');
-            getJSON(tmdbUrl(path), function (j) {
-                var r = pick(j, name);
-                if (r) return cb(r);
-                if (!y) return next();
-                // без року (рік у нейромережі міг бути неточним)
-                getJSON(tmdbUrl((tv ? 'search/tv' : 'search/movie') + '?language=uk-UA&query=' + encodeURIComponent(name)), function (j2) {
-                    var r2 = pick(j2, name);
-                    if (r2) return cb(r2);
-                    next();
-                }, next);
-            }, next);
-        };
-        next();
+        getJSON(tmdbUrl(path), function (j) {
+            var r = pick(j);
+            if (r) return cb(r);
+            getJSON(tmdbUrl('search/multi?language=uk-UA&query=' + encodeURIComponent(t)), function (j2) {
+                var r2 = pick({ results: ((j2 && j2.results) || []).filter(function (x) { return x.media_type === 'movie' || x.media_type === 'tv'; }) });
+                cb(r2);
+            }, function () { cb(null); });
+        }, function () { cb(null); });
     }
     // окремий маленький кеш: не більше 20 останніх запитів, щоб не забивати пам'ять телевізора
     function aiCacheSet(ck, res) {
@@ -4203,7 +4175,6 @@
     }
     function aiSearch(q, ok, fail, quiet) {
         var ck = q.toLowerCase();
-        ck = 'v2:' + ck;
         var c = cacheGet('sui_ai', ck, 7 * 864e5);
         if (c && c.length) return ok(c);
         if (!quiet) aiStatus(q, 'Питаю нейромережу Gemini…');
@@ -4369,82 +4340,9 @@
         if (S('ai_lens', true) === false) return;
         $('.simple-keyboard-mic').each(function () { var m = $(this); if (!m.find('.sui-mic').length) m.html(MIC_T); });
         // клавіша мікрофона на клавіатурі Lampa (зліва в першому ряду)
-        $('.simple-keyboard [data-skbtn="{mic}"], .simple-keyboard [data-skbtn*="mic"]').each(function () { var m = $(this); if (!m.find('.sui-mic').length) { m.addClass('sui-mic-key'); var sp = m.children('span'); (sp.length ? sp : m).html(MIC_T); } });
-    }
-    // мікрофон у шапці головної: натиснув — одразу «Говоріть…», сказане йде в розумний пошук
-    function aiHeadMic() {
-        var on = S('ai_headmic', true) !== false;
-        if (!on) { $('.head .sui-ai-headmic').remove(); return; }
-        if (document.querySelector('.head .sui-ai-headmic')) return;
-        var std = $('.head .open--search').first();
-        if (!std.length) return;
-        var mic = $('<div class="head__action selector sui-ai-headmic">' + MIC_T + '</div>');
-        mic.on('hover:enter click', function (e) { if (mic.data('sui-t') && Date.now() - mic.data('sui-t') < 700) return; mic.data('sui-t', Date.now()); aiMicSearch(); });
-        std.before(mic);
-    }
-    /* Мікрофон зверху: одразу відкривається пошук і йде запис голосу; сказане з'являється в рядку пошуку,
-     * і пошук запускається (першою — вкладка AI). Якщо браузер не вміє розпізнавати голос — мікрофон клавіатури Lampa. */
-    var micRec = null;
-    function aiMicSearch() {
-        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        var rec = null;
-        if (SR) {
-            try {
-                if (micRec) try { micRec.abort(); } catch (x) { }
-                rec = micRec = new SR();
-                rec.lang = ({ uk: 'uk-UA', ru: 'ru-RU', en: 'en-US', pl: 'pl-PL' })[Lampa.Storage.get('language', 'uk')] || 'uk-UA';
-                rec.continuous = false; rec.interimResults = true;
-                rec.start();   // одразу, поки триває натискання — інакше браузер може не дати мікрофон
-            } catch (x) { rec = null; }
-        }
-        try { Lampa.Search.open({ input: '' }); } catch (x) { }
-        if (!rec) {
-            // телевізор / браузер без розпізнавання: натискаємо мікрофон клавіатури Lampa
-            setTimeout(function () {
-                var m = $('.simple-keyboard-mic').first();
-                if (m.length) m.trigger('hover:enter');
-                else { var k = document.querySelector('.simple-keyboard [data-skbtn="{mic}"], .simple-keyboard [data-skbtn="{MIC}"]'); if (k) k.click(); else Lampa.Noty.show('Мікрофон недоступний на цьому пристрої'); }
-            }, 350);
-            return;
-        }
-        Lampa.Noty.show('🎤 Говоріть…');
-        var final = '';
-        var show = function (t) {
-            try {
-                var inp = $('.search .simple-keyboard-input, .simple-keyboard-input').first();
-                if (inp.length) inp.val(t); else $('.search__input').addClass('filled').text(t);
-            } catch (x) { }
-        };
-        // у рядок пошуку Lampa: поле вводу телефона — як ніби надрукували; інакше перевідкриваємо пошук із текстом
-        var put = function (t) {
-            var inp = $('.search .simple-keyboard-input, .simple-keyboard-input').first();
-            if (inp.length) {
-                inp.val(t);
-                ['input', 'keyup', 'change'].forEach(function (n) { try { inp[0].dispatchEvent(new Event(n, { bubbles: true })); } catch (x) { } inp.trigger(n); });
-                return;
-            }
-            try { Lampa.Search.close(); } catch (x) { }
-            setTimeout(function () { try { Lampa.Search.open({ input: t }); } catch (x) { } }, 400);
-        };
-        rec.onresult = function (ev) {
-            var t = '', fin = false;
-            try { for (var i = ev.resultIndex; i < ev.results.length; i++) { t += ev.results[i][0].transcript; if (ev.results[i].isFinal) fin = true; } } catch (x) { }
-            t = trim(t);
-            if (t) show(t + (fin ? '' : '…'));
-            if (fin && t) final = t;
-        };
-        rec.onerror = function (ev) {
-            var er = ev && ev.error;
-            if (er === 'not-allowed' || er === 'service-not-allowed') Lampa.Noty.show('Дозвольте мікрофон для цього сайту в налаштуваннях браузера');
-            else if (er === 'no-speech') Lampa.Noty.show('Нічого не почуто — натисніть мікрофон ще раз');
-        };
-        rec.onend = function () {
-            micRec = null;
-            if (final) put(final);
-        };
+        $('.simple-keyboard [data-skbtn="{mic}"]').each(function () { var m = $(this); if (!m.find('.sui-mic').length) { m.addClass('sui-mic-key'); var sp = m.children('span'); (sp.length ? sp : m).html(MIC_T); } });
     }
     function aiLens() {
-        aiHeadMic();
         var el = $('.head .open--search').first();
         if (!el.length) return;
         document.body.classList.toggle('sui-lens-on', S('ai_lens', true) !== false);
@@ -4502,12 +4400,7 @@
     }
     function aiInit() {
         try { Lampa.Component.add('sui_ai_results', aiComponent); } catch (e) { console.log('SUI ai', e); }
-        try {
-            if (Lampa.Search && !window.__sui_ai_src) {
-                window.__sui_ai_src = aiSource();
-                if (Lampa.Search.addSource) Lampa.Search.addSource(window.__sui_ai_src);
-            }
-        } catch (e) { console.log('SUI ai source', e); }
+        try { if (Lampa.Search && Lampa.Search.addSource && !window.__sui_ai_src) { window.__sui_ai_src = aiSource(); Lampa.Search.addSource(window.__sui_ai_src); } } catch (e) { console.log('SUI ai source', e); }
         aiBackToSearch();
         // окремі кнопки більше не потрібні — усе в одній лінзі
         $('.menu .sui-ai-menu, .head .sui-ai-head').remove();
@@ -4519,8 +4412,6 @@
         // без стилю — прозорі неонові іконки без рамки; зі стилем — плитка в кольорах стилю
         st.textContent = '.sui-ic .sui-ic-tile{fill:var(--sui-ic-bg);stroke:var(--sui-ic-bd)}.sui-ic .sui-ic-g{stroke:var(--sui-ic-c);fill:none}.sui-ic .sui-ic-glass{fill:var(--sui-ic-glass)}.sui-ic .sui-ic-mf{fill:var(--sui-ic-mf)}.sui-ic .sui-ic-t{fill:var(--sui-ic-t)}.sui-ic{filter:var(--sui-ic-glow)}:root{--sui-ic-bg:rgba(255,255,255,.08);--sui-ic-bd:rgba(255,255,255,.7);--sui-ic-c:#ffffff;--sui-ic-t:#ffffff;--sui-ic-glass:transparent;--sui-ic-mf:rgba(255,255,255,.15);--sui-ic-glow:none}html:not([class*="sui-style-"]) .head .open--search.focus,html:not([class*="sui-style-"]) .head .open--search:hover,html:not([class*="sui-style-"]) .simple-keyboard-mic.focus{--sui-ic-bg:#ffffff;--sui-ic-bd:#ffffff;--sui-ic-c:#000000;--sui-ic-t:#000000;--sui-ic-mf:rgba(0,0,0,.1)}html.sui-style-cardify{--sui-ic-bg:#16304f;--sui-ic-bd:rgba(108,196,255,.5);--sui-ic-c:#8fdcff;--sui-ic-t:#d2f3ff;--sui-ic-glass:rgba(11,22,38,.55);--sui-ic-mf:rgba(143,220,255,.25);--sui-ic-glow:drop-shadow(0 0 .35em rgba(80,190,255,.7))}html.sui-style-obsidian{--sui-ic-bg:#0c0c12;--sui-ic-bd:rgba(160,130,255,.45);--sui-ic-c:#b7a4ff;--sui-ic-t:#e2dbff;--sui-ic-glass:rgba(0,0,0,.4);--sui-ic-mf:rgba(183,164,255,.2);--sui-ic-glow:drop-shadow(0 0 .3em rgba(150,120,255,.6))}html.sui-style-appletv{--sui-ic-bg:rgba(235,235,245,.22);--sui-ic-bd:rgba(255,255,255,.28);--sui-ic-c:#f5f5f7;--sui-ic-t:#ffffff;--sui-ic-glass:rgba(255,255,255,.1);--sui-ic-mf:rgba(255,255,255,.25);--sui-ic-glow:none}html.sui-style-netflix{--sui-ic-bg:#141414;--sui-ic-bd:rgba(229,9,20,.6);--sui-ic-c:#e50914;--sui-ic-t:#ffffff;--sui-ic-glass:rgba(0,0,0,.4);--sui-ic-mf:rgba(229,9,20,.2);--sui-ic-glow:drop-shadow(0 0 .25em rgba(229,9,20,.55))}' +
             '.head .open--search .sui-lens{width:2.2em;height:2.2em;display:block}' +
-            '.head .sui-ai-headmic{background:none!important;padding:.15em!important}.head .sui-ai-headmic .sui-mic{width:2.2em;height:2.2em;display:block}' +
-            '.head .sui-ai-headmic.focus .sui-mic,.head .sui-ai-headmic:hover .sui-mic{transform:scale(1.12);filter:var(--sui-ic-glow) brightness(1.3)}' +
             '.head .open--search.sui-has-lens{background:none!important;padding:.15em!important}' +
             '.head .open--search.focus .sui-lens,.head .open--search:hover .sui-lens{transform:scale(1.12);filter:var(--sui-ic-glow) brightness(1.3)}' +
             'body.sui-lens-on .simple-keyboard-mic{background:none!important;box-shadow:none!important;padding:0!important;border-radius:22%!important;overflow:visible}' +
@@ -4705,8 +4596,7 @@
         ttl(AI, 'ai_head', 'Розумний пошук');
         trg(AI, 'ai_lens', 'Іконки лінзи й мікрофона (під стиль)', 'Розумний пошук — вкладка «✨ Розумний» у звичайному пошуку (лінза вгорі, там же мікрофон)', true);
         btn(AI, 'ai_go', '🔎 Шукати', 'Відкриває пошук — вкладка «✨ Розумний». Наприклад: «комедія про собаку»', function () { try { Lampa.Search.open(); } catch (e) { aiStart(); } });
-        trg(AI, 'ai_headmic', 'Мікрофон на головній', 'Натиснув — одразу говориш, що хочеш подивитися (розумний пошук)', true);
-        trg(AI, 'ai_first', 'Розумний пошук — першою вкладкою', 'Вкладка «Розумний» перед TMDB і відкривається одразу', true);
+        trg(AI, 'ai_first', 'AI-пошук — першими вкладками', 'AI-асистент і Розумний перед TMDB', true);
         trg(AI, 'back_search', 'Після перегляду — назад до пошуку', 'Вибрали фільм у пошуку → «Назад» з картки повертає до результатів', true);
         inp(AI, 'ai_key', 'Ключ Gemini API', aiKey() ? 'Ключ вказано (…' + aiKey().slice(-4) + ')' : 'Безкоштовний ключ з aistudio.google.com → Get API key');
         btn(AI, 'ai_test', 'Перевірити ключ', 'Тестовий запит до нейромережі', function () {
@@ -4750,7 +4640,7 @@
             if (n.indexOf(P) !== 0) return;
             lookCss();
             if (/^sui_(bot_|native_vote|uator)/.test(n)) refreshCards();
-            if (n === 'sui_ai_lens' || n === 'sui_ai_headmic') aiLens();
+            if (n === 'sui_ai_lens') aiLens();
         });
     }
 
