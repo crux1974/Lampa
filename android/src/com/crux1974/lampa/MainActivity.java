@@ -2,7 +2,11 @@ package com.crux1974.lampa;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.speech.RecognizerIntent;
+import org.json.JSONObject;
+import java.util.ArrayList;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -33,6 +37,18 @@ public class MainActivity extends Activity {
     static final String[] PRESETS = { DEFAULT_URL, HOME_URL, "https://92-5-178-165.sslip.io", "http://lampa.mx" };
     static final String[] PRESET_NAMES = { "Сервер (будь-де)", "Вдома через роутер (з TorrServer)", "Сервер https", "lampa.mx" };
     WebView web;
+    static final int VOICE_REQ = 4711;
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != VOICE_REQ || web == null) return;
+        String t = "";
+        if (res == RESULT_OK && data != null) {
+            ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (r != null && !r.isEmpty() && r.get(0) != null) t = r.get(0);
+        }
+        web.evaluateJavascript("window.__kgVoice&&window.__kgVoice(" + JSONObject.quote(t) + ")", null);
+    }
     FrameLayout root;
     View fullView;
     WebChromeClient.CustomViewCallback fullCb;
@@ -62,7 +78,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         // Lampa блокує торренти в «чужих» Android-оболонках (вікно «встановіть APK»).
         // Прибираємо слово Android з User-Agent — тоді Lampa грає торренти вбудованим плеєром, як у браузері.
-        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.4.5");
+        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.4.6");
         CookieManager.getInstance().setAcceptCookie(true);
         if (Build.VERSION.SDK_INT >= 21) CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
@@ -70,6 +86,25 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Object() {
             @JavascriptInterface public void exit() {
                 runOnUiThread(() -> { if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask(); else finish(); });
+            }
+            /* Голос: системне розпізнавання Android (Google). Результат — у window.__kgVoice(текст) */
+            @JavascriptInterface public boolean canVoice() {
+                try { return !getPackageManager().queryIntentActivities(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isEmpty(); }
+                catch (Exception e) { return false; }
+            }
+            @JavascriptInterface public void voice(final String lang) {
+                runOnUiThread(() -> {
+                    try {
+                        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                        if (lang != null && lang.length() > 0) { i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang); i.putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", new String[]{lang}); }
+                        i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Що хочете подивитися?");
+                        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                        startActivityForResult(i, VOICE_REQ);
+                    } catch (Exception e) {
+                        web.evaluateJavascript("window.__kgVoiceErr&&window.__kgVoiceErr('none')", null);
+                    }
+                });
             }
         }, "KgApp");
         web.setWebViewClient(new WebViewClient() {
