@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12022144';
+    var SUI_VERSION = '3.0.12022153';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4379,8 +4379,69 @@
         var std = $('.head .open--search').first();
         if (!std.length) return;
         var mic = $('<div class="head__action selector sui-ai-headmic">' + MIC_T + '</div>');
-        mic.on('hover:enter click', function (e) { if (e && e.type === 'click' && mic.data('sui-t') && Date.now() - mic.data('sui-t') < 600) return; mic.data('sui-t', Date.now()); if (!aiKey()) return aiStart(); aiVoice(); });
+        mic.on('hover:enter click', function (e) { if (mic.data('sui-t') && Date.now() - mic.data('sui-t') < 700) return; mic.data('sui-t', Date.now()); aiMicSearch(); });
         std.before(mic);
+    }
+    /* Мікрофон зверху: одразу відкривається пошук і йде запис голосу; сказане з'являється в рядку пошуку,
+     * і пошук запускається (першою — вкладка AI). Якщо браузер не вміє розпізнавати голос — мікрофон клавіатури Lampa. */
+    var micRec = null;
+    function aiMicSearch() {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        var rec = null;
+        if (SR) {
+            try {
+                if (micRec) try { micRec.abort(); } catch (x) { }
+                rec = micRec = new SR();
+                rec.lang = ({ uk: 'uk-UA', ru: 'ru-RU', en: 'en-US', pl: 'pl-PL' })[Lampa.Storage.get('language', 'uk')] || 'uk-UA';
+                rec.continuous = false; rec.interimResults = true;
+                rec.start();   // одразу, поки триває натискання — інакше браузер може не дати мікрофон
+            } catch (x) { rec = null; }
+        }
+        try { Lampa.Search.open({ input: '' }); } catch (x) { }
+        if (!rec) {
+            // телевізор / браузер без розпізнавання: натискаємо мікрофон клавіатури Lampa
+            setTimeout(function () {
+                var m = $('.simple-keyboard-mic').first();
+                if (m.length) m.trigger('hover:enter');
+                else { var k = document.querySelector('.simple-keyboard [data-skbtn="{mic}"], .simple-keyboard [data-skbtn="{MIC}"]'); if (k) k.click(); else Lampa.Noty.show('Мікрофон недоступний на цьому пристрої'); }
+            }, 350);
+            return;
+        }
+        Lampa.Noty.show('🎤 Говоріть…');
+        var final = '';
+        var show = function (t) {
+            try {
+                var inp = $('.search .simple-keyboard-input, .simple-keyboard-input').first();
+                if (inp.length) inp.val(t); else $('.search__input').addClass('filled').text(t);
+            } catch (x) { }
+        };
+        // у рядок пошуку Lampa: поле вводу телефона — як ніби надрукували; інакше перевідкриваємо пошук із текстом
+        var put = function (t) {
+            var inp = $('.search .simple-keyboard-input, .simple-keyboard-input').first();
+            if (inp.length) {
+                inp.val(t);
+                ['input', 'keyup', 'change'].forEach(function (n) { try { inp[0].dispatchEvent(new Event(n, { bubbles: true })); } catch (x) { } inp.trigger(n); });
+                return;
+            }
+            try { Lampa.Search.close(); } catch (x) { }
+            setTimeout(function () { try { Lampa.Search.open({ input: t }); } catch (x) { } }, 400);
+        };
+        rec.onresult = function (ev) {
+            var t = '', fin = false;
+            try { for (var i = ev.resultIndex; i < ev.results.length; i++) { t += ev.results[i][0].transcript; if (ev.results[i].isFinal) fin = true; } } catch (x) { }
+            t = trim(t);
+            if (t) show(t + (fin ? '' : '…'));
+            if (fin && t) final = t;
+        };
+        rec.onerror = function (ev) {
+            var er = ev && ev.error;
+            if (er === 'not-allowed' || er === 'service-not-allowed') Lampa.Noty.show('Дозвольте мікрофон для цього сайту в налаштуваннях браузера');
+            else if (er === 'no-speech') Lampa.Noty.show('Нічого не почуто — натисніть мікрофон ще раз');
+        };
+        rec.onend = function () {
+            micRec = null;
+            if (final) put(final);
+        };
     }
     function aiLens() {
         aiHeadMic();
