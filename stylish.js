@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12022200';
+    var SUI_VERSION = '3.0.12022205';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4336,11 +4336,74 @@
     var LENS = '<svg class="sui-ic sui-lens" viewBox="0 0 64 64"><rect class="sui-ic-tile" x="1" y="1" width="62" height="62" rx="15" stroke-width="1.5"/><rect class="sui-ic-g sui-ic-mf" x="14.5" y="16" width="11" height="22" rx="5.5" stroke-width="2.6"/><path class="sui-ic-g" d="M10.65 29.64v1a9.35 9.35 0 0 0 18.7 0v-1" fill="none" stroke-width="2.6" stroke-linecap="round"/><path class="sui-ic-g" d="M20 39.1v4.84m-6.050000000000001 0h12.100000000000001" stroke-width="2.6" stroke-linecap="round"/><circle class="sui-ic-g sui-ic-glass" cx="38" cy="27" r="12" stroke-width="3"/><path class="sui-ic-g" d="M46.64 35.64l9.0 9.0" stroke-width="3.9000000000000004" stroke-linecap="round"/><path class="sui-ic-g" d="M31.5 27q6.5 -5.46 13 0q-6.5 5.46 -13 0z" fill="none" stroke-width="1.6"/><text class="sui-ic-t" x="38" y="29.16" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="6">AI</text></svg>';
     var MIC_T = '<svg class="sui-ic sui-mic" viewBox="0 0 64 64"><rect class="sui-ic-tile" x="1" y="1" width="62" height="62" rx="15" stroke-width="1.5"/><rect class="sui-ic-g sui-ic-mf" x="24.0" y="12" width="16" height="26" rx="8.0" stroke-width="3.2"/><path class="sui-ic-g" d="M18.4 28.12v1a13.6 13.6 0 0 0 27.2 0v-1" fill="none" stroke-width="3.2" stroke-linecap="round"/><path class="sui-ic-g" d="M32 41.88v5.72m-8.8 0h17.6" stroke-width="3.2" stroke-linecap="round"/></svg>';
     var AI_T = '<svg class="sui-ic sui-ai-ic" viewBox="0 0 64 64"><rect class="sui-ic-tile" x="1" y="1" width="62" height="62" rx="15" stroke-width="1.5"/><circle class="sui-ic-g sui-ic-glass" cx="28" cy="28" r="15" stroke-width="3.4"/><path class="sui-ic-g" d="M38.8 38.8l11.25 11.25" stroke-width="4.42" stroke-linecap="round"/><path class="sui-ic-g" d="M19.5 28q8.5 -7.14 17 0q-8.5 7.14 -17 0z" fill="none" stroke-width="1.6"/><text class="sui-ic-t" x="28" y="30.7" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="7.5">AI</text></svg>';
+    var micRec = null;
+    function srLang() { return ({ uk: 'uk-UA', ru: 'ru-RU', en: 'en-US', pl: 'pl-PL' })[Lampa.Storage.get('language', 'uk')] || 'uk-UA'; }
+    function searchInput() { return $('.search .simple-keyboard-input, .simple-keyboard-input').first(); }
+    function putSearch(t) {
+        var inp = searchInput();
+        if (inp.length) {
+            inp.val(t);
+            ['input', 'keyup', 'change'].forEach(function (n) { try { inp[0].dispatchEvent(new Event(n, { bubbles: true })); } catch (x) { } inp.trigger(n); });
+            return;
+        }
+        try { Lampa.Search.close(); } catch (x) { }
+        setTimeout(function () { try { Lampa.Search.open({ input: t }); } catch (x) { } }, 400);
+    }
+    // голос → рядок пошуку; повертає false, якщо браузер не вміє розпізнавати
+    function aiDictate() {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) return false;
+        var rec;
+        try {
+            if (micRec) { try { micRec.abort(); } catch (x) { } micRec = null; }
+            rec = micRec = new SR();
+            rec.lang = srLang(); rec.continuous = false; rec.interimResults = true; rec.maxAlternatives = 1;
+            rec.start();
+        } catch (x) { return false; }
+        Lampa.Noty.show('🎤 Говоріть…');
+        var heard = '', sent = false;
+        var send = function () { if (sent || !heard) return; sent = true; putSearch(heard); };
+        rec.onresult = function (ev) {
+            var t = '', fin = false;
+            try { for (var i = 0; i < ev.results.length; i++) { t += ev.results[i][0].transcript; if (ev.results[i].isFinal) fin = true; } } catch (x) { }
+            t = trim(t);
+            if (!t) return;
+            heard = t;
+            var inp = searchInput(); if (inp.length) inp.val(t); else $('.search__input').addClass('filled').text(t);
+            if (fin) send();
+        };
+        rec.onerror = function (ev) {
+            var er = ev && ev.error;
+            if (er === 'not-allowed' || er === 'service-not-allowed') Lampa.Noty.show('Дозвольте мікрофон для цього сайту в налаштуваннях браузера');
+            else if (er === 'no-speech' && !heard) Lampa.Noty.show('Нічого не почуто — натисніть ще раз');
+        };
+        // деякі телефони не позначають фразу завершеною — тоді беремо те, що почули
+        rec.onend = function () { if (micRec === rec) micRec = null; send(); };
+        return true;
+    }
+    // натискання мікрофона в пошуку — наш надійний диктант (текст одразу в рядок, без «…», пошук запускається сам)
+    function aiMicHook() {
+        $('.simple-keyboard [data-skbtn="{mic}"], .simple-keyboard [data-skbtn="{MIC}"], .simple-keyboard-mic').each(function () {
+            if (this.__suiMic) return; this.__suiMic = true;
+            var el = this, last = 0;
+            var go = function (e) {
+                if (!window.SpeechRecognition && !window.webkitSpeechRecognition) return;   // ТВ без розпізнавання — стандартний мікрофон Lampa
+                e.stopImmediatePropagation(); e.preventDefault();
+                if (Date.now() - last < 800) return; last = Date.now();
+                aiDictate();
+            };
+            ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (n) { el.addEventListener(n, go, true); });
+            $(el).on('hover:enter', function (e) { if (window.SpeechRecognition || window.webkitSpeechRecognition) { e.stopImmediatePropagation(); if (Date.now() - last >= 800) { last = Date.now(); aiDictate(); } } });
+            var ev = $._data(el, 'events'); if (ev && ev['hover:enter'] && ev['hover:enter'].length > 1) ev['hover:enter'].unshift(ev['hover:enter'].pop());
+        });
+    }
     function aiMicSkin() {
         if (S('ai_lens', true) === false) return;
         $('.simple-keyboard-mic').each(function () { var m = $(this); if (!m.find('.sui-mic').length) m.html(MIC_T); });
+        aiMicHook();
         // клавіша мікрофона на клавіатурі Lampa (зліва в першому ряду)
-        $('.simple-keyboard [data-skbtn="{mic}"]').each(function () { var m = $(this); if (!m.find('.sui-mic').length) { m.addClass('sui-mic-key'); var sp = m.children('span'); (sp.length ? sp : m).html(MIC_T); } });
+        $('.simple-keyboard [data-skbtn="{mic}"], .simple-keyboard [data-skbtn="{MIC}"]').each(function () { var m = $(this); if (!m.find('.sui-mic').length) { m.addClass('sui-mic-key'); var sp = m.children('span'); (sp.length ? sp : m).html(MIC_T); } });
+        aiMicHook();
     }
     function aiLens() {
         var el = $('.head .open--search').first();
@@ -4368,7 +4431,7 @@
                     try { _create.apply(this, arguments); } catch (x) { }
                     this.build = _build;
                     var isAI = function (x) { return /AI|Розумн|асистент/i.test(String((x && x.title) || '').replace(/<[^>]*>/g, ' ')); };
-                    var rank = function (x) { var t = String((x && x.title) || ''); return /асистент/i.test(t) ? 0 : isAI(x) ? 1 : 2; };
+                    var rank = function (x) { var t = String((x && x.title) || ''); return /Розумн/i.test(t) ? 0 : isAI(x) ? 1 : 2; };
                     queue.map(function (x, i) { return { x: x, i: i }; }).sort(function (p, q) { return (rank(p.x) - rank(q.x)) || (p.i - q.i); })
                         .forEach(function (o) { try { _build.call(self, o.x); } catch (x) { } });
                     try { var first = $(self.tabs()).find('.search-source').first(); if (first.length) first.trigger('hover:enter'); } catch (x) { }
@@ -4407,7 +4470,7 @@
         aiLens();
         setTimeout(aiLens, 1500);
         try { if (Lampa.Search && Lampa.Search.listener) Lampa.Search.listener.follow('sources', function () { setTimeout(aiMicSkin, 50); }); } catch (e) { }
-        new MutationObserver(function () { var m = document.querySelector('.simple-keyboard-mic, .simple-keyboard [data-skbtn="{mic}"]'); if (m && !m.querySelector('.sui-mic')) aiMicSkin(); }).observe(document.body, { childList: true, subtree: true });
+        new MutationObserver(function () { var m = document.querySelector('.simple-keyboard-mic, .simple-keyboard [data-skbtn="{mic}"], .simple-keyboard [data-skbtn="{MIC}"]'); if (m && (!m.querySelector('.sui-mic') || !m.__suiMic)) { aiMicSkin(); aiMicHook(); } }).observe(document.body, { childList: true, subtree: true });
         var st = document.createElement('style');
         // без стилю — прозорі неонові іконки без рамки; зі стилем — плитка в кольорах стилю
         st.textContent = '.sui-ic .sui-ic-tile{fill:var(--sui-ic-bg);stroke:var(--sui-ic-bd)}.sui-ic .sui-ic-g{stroke:var(--sui-ic-c);fill:none}.sui-ic .sui-ic-glass{fill:var(--sui-ic-glass)}.sui-ic .sui-ic-mf{fill:var(--sui-ic-mf)}.sui-ic .sui-ic-t{fill:var(--sui-ic-t)}.sui-ic{filter:var(--sui-ic-glow)}:root{--sui-ic-bg:rgba(255,255,255,.08);--sui-ic-bd:rgba(255,255,255,.7);--sui-ic-c:#ffffff;--sui-ic-t:#ffffff;--sui-ic-glass:transparent;--sui-ic-mf:rgba(255,255,255,.15);--sui-ic-glow:none}html:not([class*="sui-style-"]) .head .open--search.focus,html:not([class*="sui-style-"]) .head .open--search:hover,html:not([class*="sui-style-"]) .simple-keyboard-mic.focus{--sui-ic-bg:#ffffff;--sui-ic-bd:#ffffff;--sui-ic-c:#000000;--sui-ic-t:#000000;--sui-ic-mf:rgba(0,0,0,.1)}html.sui-style-cardify{--sui-ic-bg:#16304f;--sui-ic-bd:rgba(108,196,255,.5);--sui-ic-c:#8fdcff;--sui-ic-t:#d2f3ff;--sui-ic-glass:rgba(11,22,38,.55);--sui-ic-mf:rgba(143,220,255,.25);--sui-ic-glow:drop-shadow(0 0 .35em rgba(80,190,255,.7))}html.sui-style-obsidian{--sui-ic-bg:#0c0c12;--sui-ic-bd:rgba(160,130,255,.45);--sui-ic-c:#b7a4ff;--sui-ic-t:#e2dbff;--sui-ic-glass:rgba(0,0,0,.4);--sui-ic-mf:rgba(183,164,255,.2);--sui-ic-glow:drop-shadow(0 0 .3em rgba(150,120,255,.6))}html.sui-style-appletv{--sui-ic-bg:rgba(235,235,245,.22);--sui-ic-bd:rgba(255,255,255,.28);--sui-ic-c:#f5f5f7;--sui-ic-t:#ffffff;--sui-ic-glass:rgba(255,255,255,.1);--sui-ic-mf:rgba(255,255,255,.25);--sui-ic-glow:none}html.sui-style-netflix{--sui-ic-bg:#141414;--sui-ic-bd:rgba(229,9,20,.6);--sui-ic-c:#e50914;--sui-ic-t:#ffffff;--sui-ic-glass:rgba(0,0,0,.4);--sui-ic-mf:rgba(229,9,20,.2);--sui-ic-glow:drop-shadow(0 0 .25em rgba(229,9,20,.55))}' +
