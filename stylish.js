@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12022136';
+    var SUI_VERSION = '3.0.12022144';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4369,9 +4369,21 @@
         if (S('ai_lens', true) === false) return;
         $('.simple-keyboard-mic').each(function () { var m = $(this); if (!m.find('.sui-mic').length) m.html(MIC_T); });
         // клавіша мікрофона на клавіатурі Lampa (зліва в першому ряду)
-        $('.simple-keyboard [data-skbtn="{mic}"]').each(function () { var m = $(this); if (!m.find('.sui-mic').length) { m.addClass('sui-mic-key'); var sp = m.children('span'); (sp.length ? sp : m).html(MIC_T); } });
+        $('.simple-keyboard [data-skbtn="{mic}"], .simple-keyboard [data-skbtn*="mic"]').each(function () { var m = $(this); if (!m.find('.sui-mic').length) { m.addClass('sui-mic-key'); var sp = m.children('span'); (sp.length ? sp : m).html(MIC_T); } });
+    }
+    // мікрофон у шапці головної: натиснув — одразу «Говоріть…», сказане йде в розумний пошук
+    function aiHeadMic() {
+        var on = S('ai_headmic', true) !== false;
+        if (!on) { $('.head .sui-ai-headmic').remove(); return; }
+        if (document.querySelector('.head .sui-ai-headmic')) return;
+        var std = $('.head .open--search').first();
+        if (!std.length) return;
+        var mic = $('<div class="head__action selector sui-ai-headmic">' + MIC_T + '</div>');
+        mic.on('hover:enter click', function (e) { if (e && e.type === 'click' && mic.data('sui-t') && Date.now() - mic.data('sui-t') < 600) return; mic.data('sui-t', Date.now()); if (!aiKey()) return aiStart(); aiVoice(); });
+        std.before(mic);
     }
     function aiLens() {
+        aiHeadMic();
         var el = $('.head .open--search').first();
         if (!el.length) return;
         document.body.classList.toggle('sui-lens-on', S('ai_lens', true) !== false);
@@ -4446,6 +4458,8 @@
         // без стилю — прозорі неонові іконки без рамки; зі стилем — плитка в кольорах стилю
         st.textContent = '.sui-ic .sui-ic-tile{fill:var(--sui-ic-bg);stroke:var(--sui-ic-bd)}.sui-ic .sui-ic-g{stroke:var(--sui-ic-c);fill:none}.sui-ic .sui-ic-glass{fill:var(--sui-ic-glass)}.sui-ic .sui-ic-mf{fill:var(--sui-ic-mf)}.sui-ic .sui-ic-t{fill:var(--sui-ic-t)}.sui-ic{filter:var(--sui-ic-glow)}:root{--sui-ic-bg:rgba(255,255,255,.08);--sui-ic-bd:rgba(255,255,255,.7);--sui-ic-c:#ffffff;--sui-ic-t:#ffffff;--sui-ic-glass:transparent;--sui-ic-mf:rgba(255,255,255,.15);--sui-ic-glow:none}html:not([class*="sui-style-"]) .head .open--search.focus,html:not([class*="sui-style-"]) .head .open--search:hover,html:not([class*="sui-style-"]) .simple-keyboard-mic.focus{--sui-ic-bg:#ffffff;--sui-ic-bd:#ffffff;--sui-ic-c:#000000;--sui-ic-t:#000000;--sui-ic-mf:rgba(0,0,0,.1)}html.sui-style-cardify{--sui-ic-bg:#16304f;--sui-ic-bd:rgba(108,196,255,.5);--sui-ic-c:#8fdcff;--sui-ic-t:#d2f3ff;--sui-ic-glass:rgba(11,22,38,.55);--sui-ic-mf:rgba(143,220,255,.25);--sui-ic-glow:drop-shadow(0 0 .35em rgba(80,190,255,.7))}html.sui-style-obsidian{--sui-ic-bg:#0c0c12;--sui-ic-bd:rgba(160,130,255,.45);--sui-ic-c:#b7a4ff;--sui-ic-t:#e2dbff;--sui-ic-glass:rgba(0,0,0,.4);--sui-ic-mf:rgba(183,164,255,.2);--sui-ic-glow:drop-shadow(0 0 .3em rgba(150,120,255,.6))}html.sui-style-appletv{--sui-ic-bg:rgba(235,235,245,.22);--sui-ic-bd:rgba(255,255,255,.28);--sui-ic-c:#f5f5f7;--sui-ic-t:#ffffff;--sui-ic-glass:rgba(255,255,255,.1);--sui-ic-mf:rgba(255,255,255,.25);--sui-ic-glow:none}html.sui-style-netflix{--sui-ic-bg:#141414;--sui-ic-bd:rgba(229,9,20,.6);--sui-ic-c:#e50914;--sui-ic-t:#ffffff;--sui-ic-glass:rgba(0,0,0,.4);--sui-ic-mf:rgba(229,9,20,.2);--sui-ic-glow:drop-shadow(0 0 .25em rgba(229,9,20,.55))}' +
             '.head .open--search .sui-lens{width:2.2em;height:2.2em;display:block}' +
+            '.head .sui-ai-headmic{background:none!important;padding:.15em!important}.head .sui-ai-headmic .sui-mic{width:2.2em;height:2.2em;display:block}' +
+            '.head .sui-ai-headmic.focus .sui-mic,.head .sui-ai-headmic:hover .sui-mic{transform:scale(1.12);filter:var(--sui-ic-glow) brightness(1.3)}' +
             '.head .open--search.sui-has-lens{background:none!important;padding:.15em!important}' +
             '.head .open--search.focus .sui-lens,.head .open--search:hover .sui-lens{transform:scale(1.12);filter:var(--sui-ic-glow) brightness(1.3)}' +
             'body.sui-lens-on .simple-keyboard-mic{background:none!important;box-shadow:none!important;padding:0!important;border-radius:22%!important;overflow:visible}' +
@@ -4630,6 +4644,7 @@
         ttl(AI, 'ai_head', 'Розумний пошук');
         trg(AI, 'ai_lens', 'Іконки лінзи й мікрофона (під стиль)', 'Розумний пошук — вкладка «✨ Розумний» у звичайному пошуку (лінза вгорі, там же мікрофон)', true);
         btn(AI, 'ai_go', '🔎 Шукати', 'Відкриває пошук — вкладка «✨ Розумний». Наприклад: «комедія про собаку»', function () { try { Lampa.Search.open(); } catch (e) { aiStart(); } });
+        trg(AI, 'ai_headmic', 'Мікрофон на головній', 'Натиснув — одразу говориш, що хочеш подивитися (розумний пошук)', true);
         trg(AI, 'ai_first', 'Розумний пошук — першою вкладкою', 'Вкладка «Розумний» перед TMDB і відкривається одразу', true);
         trg(AI, 'back_search', 'Після перегляду — назад до пошуку', 'Вибрали фільм у пошуку → «Назад» з картки повертає до результатів', true);
         inp(AI, 'ai_key', 'Ключ Gemini API', aiKey() ? 'Ключ вказано (…' + aiKey().slice(-4) + ')' : 'Безкоштовний ключ з aistudio.google.com → Get API key');
@@ -4674,7 +4689,7 @@
             if (n.indexOf(P) !== 0) return;
             lookCss();
             if (/^sui_(bot_|native_vote|uator)/.test(n)) refreshCards();
-            if (n === 'sui_ai_lens') aiLens();
+            if (n === 'sui_ai_lens' || n === 'sui_ai_headmic') aiLens();
         });
     }
 
