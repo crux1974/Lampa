@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12022153';
+    var SUI_VERSION = '3.0.12022159';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4367,13 +4367,23 @@
     var AI_T = '<svg class="sui-ic sui-ai-ic" viewBox="0 0 64 64"><rect class="sui-ic-tile" x="1" y="1" width="62" height="62" rx="15" stroke-width="1.5"/><circle class="sui-ic-g sui-ic-glass" cx="28" cy="28" r="15" stroke-width="3.4"/><path class="sui-ic-g" d="M38.8 38.8l11.25 11.25" stroke-width="4.42" stroke-linecap="round"/><path class="sui-ic-g" d="M19.5 28q8.5 -7.14 17 0q-8.5 7.14 -17 0z" fill="none" stroke-width="1.6"/><text class="sui-ic-t" x="28" y="30.7" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="7.5">AI</text></svg>';
     function aiMicSkin() {
         if (S('ai_lens', true) === false) return;
-        $('.simple-keyboard-mic').each(function () { var m = $(this); if (!m.find('.sui-mic').length) m.html(MIC_T); });
         // клавіша мікрофона на клавіатурі Lampa (зліва в першому ряду)
-        $('.simple-keyboard [data-skbtn="{mic}"], .simple-keyboard [data-skbtn*="mic"]').each(function () { var m = $(this); if (!m.find('.sui-mic').length) { m.addClass('sui-mic-key'); var sp = m.children('span'); (sp.length ? sp : m).html(MIC_T); } });
+        $('.simple-keyboard [data-skbtn="{mic}"], .simple-keyboard [data-skbtn="{MIC}"]').each(function () {
+            var m = $(this);
+            if (!m.find('.sui-lens, .sui-mic').length) { m.addClass('sui-mic-key'); var sp = m.children('span'); (sp.length ? sp : m).html(LENS); }
+            if (!this.__suiMic) {
+                this.__suiMic = true;
+                // перехоплюємо натискання раніше за Lampa: той самий голосовий пошук, що й лінза зверху
+                var go = function (e) { if (!window.SpeechRecognition && !window.webkitSpeechRecognition) return; e.stopImmediatePropagation(); e.preventDefault(); aiDictate(); };
+                this.addEventListener('pointerdown', go, true); this.addEventListener('mousedown', go, true); this.addEventListener('touchstart', go, true); this.addEventListener('click', function (e) { if (window.SpeechRecognition || window.webkitSpeechRecognition) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+            }
+        });
+        $('.simple-keyboard-mic').each(function () { var m = $(this); if (!m.find('.sui-lens').length) m.html(LENS); });
     }
     // мікрофон у шапці головної: натиснув — одразу «Говоріть…», сказане йде в розумний пошук
     function aiHeadMic() {
-        var on = S('ai_headmic', true) !== false;
+        var on = false; // голос тепер запускає сама лінза
+        $('.head .sui-ai-headmic').remove();
         if (!on) { $('.head .sui-ai-headmic').remove(); return; }
         if (document.querySelector('.head .sui-ai-headmic')) return;
         var std = $('.head .open--search').first();
@@ -4385,63 +4395,62 @@
     /* Мікрофон зверху: одразу відкривається пошук і йде запис голосу; сказане з'являється в рядку пошуку,
      * і пошук запускається (першою — вкладка AI). Якщо браузер не вміє розпізнавати голос — мікрофон клавіатури Lampa. */
     var micRec = null;
-    function aiMicSearch() {
-        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        var rec = null;
-        if (SR) {
-            try {
-                if (micRec) try { micRec.abort(); } catch (x) { }
-                rec = micRec = new SR();
-                rec.lang = ({ uk: 'uk-UA', ru: 'ru-RU', en: 'en-US', pl: 'pl-PL' })[Lampa.Storage.get('language', 'uk')] || 'uk-UA';
-                rec.continuous = false; rec.interimResults = true;
-                rec.start();   // одразу, поки триває натискання — інакше браузер може не дати мікрофон
-            } catch (x) { rec = null; }
-        }
-        try { Lampa.Search.open({ input: '' }); } catch (x) { }
-        if (!rec) {
-            // телевізор / браузер без розпізнавання: натискаємо мікрофон клавіатури Lampa
-            setTimeout(function () {
-                var m = $('.simple-keyboard-mic').first();
-                if (m.length) m.trigger('hover:enter');
-                else { var k = document.querySelector('.simple-keyboard [data-skbtn="{mic}"], .simple-keyboard [data-skbtn="{MIC}"]'); if (k) k.click(); else Lampa.Noty.show('Мікрофон недоступний на цьому пристрої'); }
-            }, 350);
+    function srLang() { return ({ uk: 'uk-UA', ru: 'ru-RU', en: 'en-US', pl: 'pl-PL' })[Lampa.Storage.get('language', 'uk')] || 'uk-UA'; }
+    function searchInput() { return $('.search .simple-keyboard-input, .simple-keyboard-input').first(); }
+    function putSearch(t) {
+        var inp = searchInput();
+        if (inp.length) {
+            inp.val(t);
+            ['input', 'keyup', 'change'].forEach(function (n) { try { inp[0].dispatchEvent(new Event(n, { bubbles: true })); } catch (x) { } inp.trigger(n); });
             return;
         }
+        try { Lampa.Search.close(); } catch (x) { }
+        setTimeout(function () { try { Lampa.Search.open({ input: t }); } catch (x) { } }, 400);
+    }
+    // голос → рядок пошуку; повертає false, якщо браузер не вміє розпізнавати
+    function aiDictate() {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) return false;
+        var rec;
+        try {
+            if (micRec) { try { micRec.abort(); } catch (x) { } micRec = null; }
+            rec = micRec = new SR();
+            rec.lang = srLang(); rec.continuous = false; rec.interimResults = true; rec.maxAlternatives = 1;
+            rec.start();
+        } catch (x) { return false; }
         Lampa.Noty.show('🎤 Говоріть…');
-        var final = '';
-        var show = function (t) {
-            try {
-                var inp = $('.search .simple-keyboard-input, .simple-keyboard-input').first();
-                if (inp.length) inp.val(t); else $('.search__input').addClass('filled').text(t);
-            } catch (x) { }
-        };
-        // у рядок пошуку Lampa: поле вводу телефона — як ніби надрукували; інакше перевідкриваємо пошук із текстом
-        var put = function (t) {
-            var inp = $('.search .simple-keyboard-input, .simple-keyboard-input').first();
-            if (inp.length) {
-                inp.val(t);
-                ['input', 'keyup', 'change'].forEach(function (n) { try { inp[0].dispatchEvent(new Event(n, { bubbles: true })); } catch (x) { } inp.trigger(n); });
-                return;
-            }
-            try { Lampa.Search.close(); } catch (x) { }
-            setTimeout(function () { try { Lampa.Search.open({ input: t }); } catch (x) { } }, 400);
-        };
+        var heard = '', sent = false;
+        var send = function () { if (sent || !heard) return; sent = true; putSearch(heard); };
         rec.onresult = function (ev) {
             var t = '', fin = false;
-            try { for (var i = ev.resultIndex; i < ev.results.length; i++) { t += ev.results[i][0].transcript; if (ev.results[i].isFinal) fin = true; } } catch (x) { }
+            try { for (var i = 0; i < ev.results.length; i++) { t += ev.results[i][0].transcript; if (ev.results[i].isFinal) fin = true; } } catch (x) { }
             t = trim(t);
-            if (t) show(t + (fin ? '' : '…'));
-            if (fin && t) final = t;
+            if (!t) return;
+            heard = t;
+            var inp = searchInput(); if (inp.length) inp.val(t); else $('.search__input').addClass('filled').text(t);
+            if (fin) send();
         };
         rec.onerror = function (ev) {
             var er = ev && ev.error;
             if (er === 'not-allowed' || er === 'service-not-allowed') Lampa.Noty.show('Дозвольте мікрофон для цього сайту в налаштуваннях браузера');
-            else if (er === 'no-speech') Lampa.Noty.show('Нічого не почуто — натисніть мікрофон ще раз');
+            else if (er === 'no-speech' && !heard) Lampa.Noty.show('Нічого не почуто — натисніть ще раз');
         };
-        rec.onend = function () {
-            micRec = null;
-            if (final) put(final);
-        };
+        // деякі телефони не позначають фразу завершеною — тоді беремо те, що почули
+        rec.onend = function () { if (micRec === rec) micRec = null; send(); };
+        return true;
+    }
+    function aiMicSearch() {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        var ok = false;
+        if (SR) ok = aiDictate();   // одразу, поки триває натискання — інакше браузер може не дати мікрофон
+        try { Lampa.Search.open({ input: '' }); } catch (x) { }
+        if (ok) return;
+        // телевізор / браузер без розпізнавання: натискаємо мікрофон клавіатури Lampa
+        setTimeout(function () {
+            var m = $('.simple-keyboard-mic').first();
+            if (m.length) m.trigger('hover:enter');
+            else { var k = document.querySelector('.simple-keyboard [data-skbtn="{mic}"], .simple-keyboard [data-skbtn="{MIC}"]'); if (k) k.click(); }
+        }, 350);
     }
     function aiLens() {
         aiHeadMic();
@@ -4450,6 +4459,21 @@
         document.body.classList.toggle('sui-lens-on', S('ai_lens', true) !== false);
         if (S('ai_lens', true) === false) { var o = el.data('sui-orig'); if (o != null) { el.html(o).removeClass('sui-has-lens'); el.removeData('sui-orig'); } return; }
         aiMicSkin();
+        if (!el[0].__suiVoice) {
+            el[0].__suiVoice = true;
+            var fire = function (e) {
+                if (S('ai_lens_voice', true) === false) return;
+                e.stopImmediatePropagation(); e.preventDefault();
+                if (el.data('sui-t') && Date.now() - el.data('sui-t') < 700) return;
+                el.data('sui-t', Date.now());
+                aiMicSearch();
+            };
+            // перехоплюємо раніше за стандартний обробник Lampa
+            el[0].addEventListener('click', fire, true);
+            var h = $._data(el[0], 'events') || {};
+            el.on('hover:enter', fire);
+            if (h['hover:enter'] && h['hover:enter'].length > 1) h['hover:enter'].unshift(h['hover:enter'].pop());
+        }
         if (el.find('.sui-lens').length) return;
         if (el.data('sui-orig') == null) el.data('sui-orig', el.html());
         el.html(LENS).addClass('sui-has-lens');
@@ -4705,7 +4729,7 @@
         ttl(AI, 'ai_head', 'Розумний пошук');
         trg(AI, 'ai_lens', 'Іконки лінзи й мікрофона (під стиль)', 'Розумний пошук — вкладка «✨ Розумний» у звичайному пошуку (лінза вгорі, там же мікрофон)', true);
         btn(AI, 'ai_go', '🔎 Шукати', 'Відкриває пошук — вкладка «✨ Розумний». Наприклад: «комедія про собаку»', function () { try { Lampa.Search.open(); } catch (e) { aiStart(); } });
-        trg(AI, 'ai_headmic', 'Мікрофон на головній', 'Натиснув — одразу говориш, що хочеш подивитися (розумний пошук)', true);
+        trg(AI, 'ai_lens_voice', 'Лінза зверху — одразу голосом', 'Натиснув лінзу — відкривається пошук і можна говорити; сказане пишеться в рядок пошуку', true);
         trg(AI, 'ai_first', 'Розумний пошук — першою вкладкою', 'Вкладка «Розумний» перед TMDB і відкривається одразу', true);
         trg(AI, 'back_search', 'Після перегляду — назад до пошуку', 'Вибрали фільм у пошуку → «Назад» з картки повертає до результатів', true);
         inp(AI, 'ai_key', 'Ключ Gemini API', aiKey() ? 'Ключ вказано (…' + aiKey().slice(-4) + ')' : 'Безкоштовний ключ з aistudio.google.com → Get API key');
