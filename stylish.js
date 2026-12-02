@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12022210';
+    var SUI_VERSION = '3.0.12022225';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4374,7 +4374,15 @@
         };
         rec.onerror = function (ev) {
             var er = ev && ev.error;
-            if (er === 'not-allowed' || er === 'service-not-allowed') Lampa.Noty.show('Дозвольте мікрофон для цього сайту в налаштуваннях браузера');
+            if (er === 'not-allowed' || er === 'service-not-allowed' || er === 'network' || er === 'audio-capture') {
+                // браузер/застосунок не дає розпізнавання — відкриваємо клавіатуру телефону: на ній є свій мікрофон
+                sent = true;
+                Lampa.Noty.show('Натисніть 🎤 на клавіатурі телефону і скажіть запит');
+                setTimeout(function () {
+                    var inp = searchInput();
+                    if (inp.length) { try { inp.removeAttr('disabled'); inp[0].focus(); inp.trigger('hover:enter'); } catch (x) { } }
+                }, 150);
+            }
             else if (er === 'no-speech' && !heard) Lampa.Noty.show('Нічого не почуто — натисніть ще раз');
         };
         // деякі телефони не позначають фразу завершеною — тоді беремо те, що почули
