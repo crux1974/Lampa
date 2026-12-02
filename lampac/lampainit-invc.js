@@ -21,6 +21,16 @@ var lampainit_invc = {};
   } catch (x) {}
 })();
 
+/* 0а) Стара копія «Стильного інтерфейсу» в «Розширеннях» не повинна перебивати свіжу з сервера */
+(function () {
+  try {
+    var raw = localStorage.getItem('plugins'); if (!raw) return;
+    var list = JSON.parse(raw); if (!Array.isArray(list)) return;
+    var keep = list.filter(function (p) { var u = (p && (p.url || p.link || p)) + ''; return !/crux1974\.github\.io\/Lampa\/stylish(2|_ui)?\.js/i.test(u); });
+    if (keep.length !== list.length) localStorage.setItem('plugins', JSON.stringify(keep));
+  } catch (e) {}
+})();
+
 /* 0б) «Стильний інтерфейс» — сервер підключає сам, на будь-якій адресі (старій і новій).
  * Якщо його ще й додано в «Розширення», повторне завантаження нічого не зробить (є захист у плагіні). */
 (function () {
@@ -29,7 +39,7 @@ var lampainit_invc = {};
     if (window.Lampa && Lampa.Listener && Lampa.Storage) {
       if (window.__sui_base) return;
       var s = document.createElement('script');
-      s.src = 'https://crux1974.github.io/Lampa/stylish.js?v=' + Math.floor(Date.now() / 36e5);
+      s.src = 'https://crux1974.github.io/Lampa/stylish.js?v=' + Math.floor(Date.now() / 6e4); // щохвилини нове посилання — телефон не тримає стару копію
       (document.head || document.documentElement).appendChild(s);
     } else if (n++ < 600) setTimeout(go, 100);
   })();
