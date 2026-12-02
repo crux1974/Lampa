@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12022225';
+    var SUI_VERSION = '3.0.12022230';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4357,20 +4357,34 @@
         try {
             if (micRec) { try { micRec.abort(); } catch (x) { } micRec = null; }
             rec = micRec = new SR();
-            rec.lang = srLang(); rec.continuous = false; rec.interimResults = true; rec.maxAlternatives = 1;
+            rec.lang = srLang(); rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
             rec.start();
         } catch (x) { return false; }
         Lampa.Noty.show('🎤 Говоріть…');
-        var heard = '', sent = false;
+        var heard = '', sent = false, quiet = 0;
         var send = function () { if (sent || !heard) return; sent = true; putSearch(heard); };
+        // довге речення: слухаємо, поки людина говорить; зупиняємось після 2 с тиші
+        var hush = function () { clearTimeout(quiet); quiet = setTimeout(function () { try { rec.stop(); } catch (x) { } }, 2000); };
+        hush(); clearTimeout(quiet); quiet = setTimeout(function () { try { rec.stop(); } catch (x) { } }, 8000);
         rec.onresult = function (ev) {
-            var t = '', fin = false;
-            try { for (var i = 0; i < ev.results.length; i++) { t += ev.results[i][0].transcript; if (ev.results[i].isFinal) fin = true; } } catch (x) { }
-            t = trim(t);
-            if (!t) return;
-            heard = t;
-            var inp = searchInput(); if (inp.length) inp.val(t); else $('.search__input').addClass('filled').text(t);
-            if (fin) send();
+            var parts = [];
+            try {
+                for (var i = 0; i < ev.results.length; i++) {
+                    var t = trim(ev.results[i][0].transcript || '');
+                    if (!t) continue;
+                    // Android інколи повторює вже сказане — лишаємо довший варіант
+                    var last = parts[parts.length - 1], sofar = parts.join(' ').toLowerCase();
+                    if (sofar && t.toLowerCase().indexOf(sofar) === 0) parts = [t];
+                    else if (last && t.toLowerCase().indexOf(last.toLowerCase()) === 0) parts[parts.length - 1] = t;
+                    else if (last && last.toLowerCase().indexOf(t.toLowerCase()) === 0) { }
+                    else parts.push(t);
+                }
+            } catch (x) { }
+            var all = trim(parts.join(' '));
+            if (!all) return;
+            heard = all;
+            var inp = searchInput(); if (inp.length) inp.val(all); else $('.search__input').addClass('filled').text(all);
+            hush();
         };
         rec.onerror = function (ev) {
             var er = ev && ev.error;
@@ -4386,7 +4400,7 @@
             else if (er === 'no-speech' && !heard) Lampa.Noty.show('Нічого не почуто — натисніть ще раз');
         };
         // деякі телефони не позначають фразу завершеною — тоді беремо те, що почули
-        rec.onend = function () { if (micRec === rec) micRec = null; send(); };
+        rec.onend = function () { clearTimeout(quiet); if (micRec === rec) micRec = null; send(); };
         return true;
     }
     // натискання мікрофона в пошуку — наш надійний диктант (текст одразу в рядок, без «…», пошук запускається сам)
