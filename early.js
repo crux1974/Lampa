@@ -31,7 +31,7 @@
 })();
 
 /* «Вийти» з Lampa у наших застосунках.
- * Android (KAGANETS/Alcopac UA): Lampa там «браузер» і на виході робить history.back() — нікуди. Закриваємо через KgApp.exit().
+ * Android (Каганець UA): Lampa там «браузер» і на виході робить history.back() — нікуди. Закриваємо через KgApp.exit().
  * LG webOS: Lampa робить window.close(); якщо телевізор його ігнорує — повертаємось у меню ТВ (platformBack). */
 (function () {
     try {
