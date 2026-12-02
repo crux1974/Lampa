@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12022230';
+    var SUI_VERSION = '3.0.12022234';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4534,8 +4534,8 @@
             'body.sui-lens-on .simple-keyboard-mic.record .sui-mic{--sui-ic-c:#ff4d6d;animation:suiMicPulse 1s ease-in-out infinite}' +
             '@keyframes suiMicPulse{0%,100%{filter:drop-shadow(0 0 .3em rgba(255,70,110,.6))}50%{filter:drop-shadow(0 0 1em rgba(255,70,110,1))}}' +
             'body.sui-lens-on .simple-keyboard .sui-mic-key{background:none!important;box-shadow:none!important;padding:0!important}' +
-            'body.sui-lens-on .simple-keyboard .sui-mic-key span{display:block;width:100%;height:100%}' +
-            'body.sui-lens-on .simple-keyboard .sui-mic-key .sui-mic{width:100%;height:100%;display:block}' +
+            'body.sui-lens-on .simple-keyboard .sui-mic-key span{display:flex;align-items:center;justify-content:center;width:100%;height:100%}' +
+            'body.sui-lens-on .simple-keyboard .sui-mic-key .sui-mic{width:1.9em;height:1.9em;max-width:100%;max-height:100%;display:block;flex:0 0 auto}' +
             'body.sui-lens-on .simple-keyboard .sui-mic-key.focus .sui-mic,body.sui-lens-on .simple-keyboard .sui-mic-key:hover .sui-mic{transform:scale(1.08);filter:var(--sui-ic-glow) brightness(1.3)}' +
             'html:not([class*="sui-style-"]) .simple-keyboard .sui-mic-key.focus{--sui-ic-bg:#ffffff;--sui-ic-bd:#ffffff;--sui-ic-c:#000000;--sui-ic-mf:rgba(0,0,0,.1)}' +
             '.sui-tab-ic{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.3em;margin-right:.4em}.sui-tab-ic svg{width:100%;height:100%;display:block}';
