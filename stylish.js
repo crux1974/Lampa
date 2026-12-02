@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12022234';
+    var SUI_VERSION = '3.0.12022247';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4350,9 +4350,10 @@
         setTimeout(function () { try { Lampa.Search.open({ input: t }); } catch (x) { } }, 400);
     }
     // голос → рядок пошуку; повертає false, якщо браузер не вміє розпізнавати
+    function inApp() { return /; wv\)|AlcopacUA|KaganetsUA/i.test(navigator.userAgent || ''); }
     function aiDictate() {
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SR) return false;
+        if (!SR || inApp()) return false;   // у застосунку (WebView) розпізнавання не працює — без помилок, одразу клавіатура телефону
         var rec;
         try {
             if (micRec) { try { micRec.abort(); } catch (x) { } micRec = null; }
@@ -4410,6 +4411,7 @@
             var el = this, last = 0;
             var go = function (e) {
                 if (!window.SpeechRecognition && !window.webkitSpeechRecognition) return;   // ТВ без розпізнавання — стандартний мікрофон Lampa
+                if (inApp()) { e.stopImmediatePropagation(); e.preventDefault(); var inp = searchInput(); if (inp.length) { try { inp[0].focus(); } catch (x) { } } return; }
                 e.stopImmediatePropagation(); e.preventDefault();
                 if (Date.now() - last < 800) return; last = Date.now();
                 aiDictate();
@@ -4433,6 +4435,11 @@
         if (SR) ok = aiDictate();   // одразу, поки триває натискання — інакше браузер може не дати мікрофон
         try { Lampa.Search.open({ input: '' }); } catch (x) { }
         if (ok) return;
+        if (inApp()) {
+            // застосунок на телефоні: тихо відкриваємо клавіатуру телефону — на ній свій мікрофон
+            setTimeout(function () { var inp = searchInput(); if (inp.length) { try { inp[0].focus(); inp.trigger('hover:enter'); } catch (x) { } } }, 350);
+            return;
+        }
         // телевізор / браузер без розпізнавання: натискаємо мікрофон клавіатури Lampa
         setTimeout(function () {
             var m = $('.simple-keyboard-mic').first();
