@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12022247';
+    var SUI_VERSION = '3.0.12022249';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4351,7 +4351,19 @@
     }
     // голос → рядок пошуку; повертає false, якщо браузер не вміє розпізнавати
     function inApp() { return /; wv\)|AlcopacUA|KaganetsUA/i.test(navigator.userAgent || ''); }
+    function appVoice() { try { return !!(window.KgApp && KgApp.voice && (!KgApp.canVoice || KgApp.canVoice())); } catch (x) { return false; } }
     function aiDictate() {
+        // застосунок «Каганець UA» 1.4.6+: системне розпізнавання Android
+        if (appVoice()) {
+            window.__kgVoice = function (t) {
+                t = trim(t || '');
+                if (!t) return;
+                var inp = searchInput(); if (inp.length) inp.val(t); else $('.search__input').addClass('filled').text(t);
+                putSearch(t);
+            };
+            window.__kgVoiceErr = function () { var inp = searchInput(); if (inp.length) try { inp[0].focus(); } catch (x) { } };
+            try { KgApp.voice(srLang()); return true; } catch (x) { }
+        }
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR || inApp()) return false;   // у застосунку (WebView) розпізнавання не працює — без помилок, одразу клавіатура телефону
         var rec;
@@ -4410,6 +4422,7 @@
             if (this.__suiMic) return; this.__suiMic = true;
             var el = this, last = 0;
             var go = function (e) {
+                if (appVoice()) { e.stopImmediatePropagation(); e.preventDefault(); if (Date.now() - last < 800) return; last = Date.now(); aiDictate(); return; }
                 if (!window.SpeechRecognition && !window.webkitSpeechRecognition) return;   // ТВ без розпізнавання — стандартний мікрофон Lampa
                 if (inApp()) { e.stopImmediatePropagation(); e.preventDefault(); var inp = searchInput(); if (inp.length) { try { inp[0].focus(); } catch (x) { } } return; }
                 e.stopImmediatePropagation(); e.preventDefault();
@@ -4432,7 +4445,7 @@
     function aiMicSearch() {
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         var ok = false;
-        if (SR) ok = aiDictate();   // одразу, поки триває натискання — інакше браузер може не дати мікрофон
+        if (SR || appVoice()) ok = aiDictate();   // одразу, поки триває натискання — інакше браузер може не дати мікрофон
         try { Lampa.Search.open({ input: '' }); } catch (x) { }
         if (ok) return;
         if (inApp()) {
