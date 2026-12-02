@@ -35,7 +35,7 @@ var lampainit_invc = {};
   })();
 })();
 
-/* 1) Застосунок Alcopac UA (LG webOS): підвантажуємо заміну webOSTV.js і меню адрес ◀ */
+/* 1) Застосунок Каганець UA (LG webOS): підвантажуємо заміну webOSTV.js і меню адрес ◀ */
 (function () {
   var named = null;
   try { named = JSON.parse(window.name || 'null'); } catch (e) {}

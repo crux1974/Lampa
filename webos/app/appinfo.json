@@ -1,10 +1,10 @@
 {
     "id": "com.crux1974.lampa",
-    "version": "1.0.10",
+    "version": "1.0.11",
     "vendor": "crux1974",
     "type": "web",
     "main": "index.html",
-    "title": "Alcopac UA",
+    "title": "Каганець UA",
     "icon": "icon.png",
     "largeIcon": "largeIcon.png",
     "bgColor": "#0a1430",
