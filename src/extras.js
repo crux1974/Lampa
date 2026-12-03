@@ -268,7 +268,7 @@
 
     /* ---------------- CSS ---------------- */
     var CSS = [
-        '.kg-actors .card__type{display:none!important}',
+        '.kg-actors .card__type,.kg-actors .ifx-pill,.kg-actors .card__vote{display:none!important}',
         '.sui-hol{position:relative;width:1.9em;height:1.9em;display:flex;align-items:center;justify-content:center;--hc:#ffd54a}',
         '.sui-hol__e{font-size:1.25em;line-height:1;position:relative;z-index:2}',
         '.sui-hol>i{display:none}',
@@ -447,49 +447,223 @@
     }
     function ukStart() { setInterval(ukScan, 1000); setTimeout(ukScan, 300); }
 
-    /* ---------------- Меню «Актори» + пошук актора ---------------- */
-    var ACT_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M2 21v-1a7 7 0 0 1 11.5-5.4"/><circle cx="17.5" cy="17.5" r="3"/><path d="M20 20l2 2"/></svg>';
-    function actorsOpen(q) {
-        var o = { url: 'person/popular', title: 'Актори', component: 'category_full', source: 'tmdb', page: 1, kg_actors: true };
-        if (q) { o.url = 'search/person'; o.query = encodeURIComponent(q); o.title = 'Актори: ' + q; }
-        Lampa.Activity.push(o);
+    /* ---------------- «Особи»: усі люди кіно за абеткою + пошук (текст, голос, AI) ---------------- */
+    var UA_ABC = 'АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЮЯ', LAT_ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    var PIDX_KEY = 'kg_persons_idx1', PIDX_PAGES = 150, pIdx = null, pIdxWait = [];
+    function tile(ico, txt, act) {
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" rx="16" fill="#2a2f3a"/>' +
+            '<text x="100" y="185" font-size="100" text-anchor="middle">' + ico + '</text></svg>';
+        return { id: -1, title: txt, gender: 0, kg_action: act, img: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) };
     }
-    function actorsSearch() {
-        Lampa.Input.edit({ title: 'Пошук актора', value: '', free: true, nosave: true }, function (v) {
-            v = (v || '').trim();
-            if (v) actorsOpen(v); else Lampa.Controller.toggle('content');
+    function tmdbUrl(path, extra) {
+        var u = path + (path.indexOf('?') < 0 ? '?' : '&') + 'api_key=' + Lampa.TMDB.key() + '&language=' + (Lampa.Storage.field('tmdb_lang') || 'uk') + (extra || '');
+        return Lampa.TMDB.api(u);
+    }
+    function tmdbGet(path, extra, ok, fail) {
+        var net = new Lampa.Reguest();
+        net.timeout(15000);
+        net.silent(tmdbUrl(path, extra), ok, fail || function () { ok({}); });
+    }
+    function pMini(p) { return { id: p.id, name: p.name, original_name: p.original_name, profile_path: p.profile_path || '', known_for_department: p.known_for_department || 'Acting', gender: p.gender || 0, popularity: p.popularity || 0, source: 'tmdb' }; }
+    function letterOf(n) {
+        var c = (n || '').trim().charAt(0).toUpperCase();
+        c = ({ 'Ё': 'Е', 'Э': 'Е', 'Ы': 'И', 'Ъ': 'Ь' })[c] || c;
+        try { c = c.normalize('NFD').charAt(0); } catch (e) { }
+        return UA_ABC.indexOf(c) >= 0 || LAT_ABC.indexOf(c) >= 0 ? c : '#';
+    }
+    function sortName(a, b) { return (a.name || '').localeCompare(b.name || '', 'uk'); }
+    // індекс: перші 3000 найпопулярніших людей (актори, режисери, сценаристи…), кеш на 3 дні
+    function personsIndex(cb) {
+        if (pIdx) return cb(pIdx);
+        try { var c = JSON.parse(localStorage.getItem(PIDX_KEY) || 'null'); if (c && c.t > Date.now() - 3 * 864e5 && c.l && c.l.length > 200) { pIdx = c.l; return cb(pIdx); } } catch (e) { }
+        pIdxWait.push(cb);
+        if (pIdxWait.length > 1) return;
+        var all = {}, page = 1, running = 0, done = 0;
+        var finish = function () {
+            pIdx = Object.keys(all).map(function (k) { return all[k]; });
+            try { localStorage.setItem(PIDX_KEY, JSON.stringify({ t: Date.now(), l: pIdx })); } catch (e) { }
+            var w = pIdxWait; pIdxWait = []; w.forEach(function (f) { f(pIdx); });
+        };
+        var pump = function () {
+            while (running < 8 && page <= PIDX_PAGES) (function (pg) {
+                running++;
+                tmdbGet('person/popular', '&page=' + pg, function (j) {
+                    (j.results || []).forEach(function (p) { if (p.name && !p.adult) all[p.id] = pMini(p); });
+                    running--; done++;
+                    if (done >= PIDX_PAGES) finish(); else pump();
+                });
+            })(page++);
+        };
+        pump();
+    }
+    // пошук людини: TMDB + варіанти написання (і→и…) + Gemini, якщо є ключ
+    function translit(q) {
+        var m = { 'а': 'a', 'б': 'b', 'в': 'v', 'г': 'h', 'ґ': 'g', 'д': 'd', 'е': 'e', 'є': 'ye', 'ж': 'zh', 'з': 'z', 'и': 'y', 'і': 'i', 'ї': 'i', 'й': 'y', 'к': 'k', 'л': 'l', 'м': 'm', 'н': 'n', 'о': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u', 'ф': 'f', 'х': 'kh', 'ц': 'ts', 'ч': 'ch', 'ш': 'sh', 'щ': 'shch', 'ь': '', 'ю': 'yu', 'я': 'ya', "'": '', 'ʼ': '', 'ы': 'y', 'э': 'e', 'ё': 'e', 'ъ': '' };
+        return q.toLowerCase().split('').map(function (ch) { return m[ch] !== undefined ? m[ch] : ch; }).join('');
+    }
+    function variants(q) {
+        var v = [q];
+        var ru = q.replace(/і/g, 'и').replace(/І/g, 'И').replace(/ї/g, 'и').replace(/є/g, 'е').replace(/[ʼ']/g, '');
+        if (ru !== q) v.push(ru);
+        if (/[а-яіїєґ]/i.test(q)) v.push(translit(q));
+        return v;
+    }
+    function aiNames(q, cb) {
+        var key = (Lampa.Storage.get('sui_ai_key', '') + '').trim();
+        if (!key) return cb([]);
+        var model = (Lampa.Storage.get('sui_ai_model_auto', '') + '').trim() || 'gemini-flash-lite-latest';
+        var x = new XMLHttpRequest(), fin = false;
+        var end = function (r) { if (fin) return; fin = true; cb(r); };
+        setTimeout(function () { end([]); }, 12000);
+        try {
+            x.open('POST', 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), true);
+            x.setRequestHeader('Content-Type', 'application/json');
+            x.onload = function () {
+                var t = ''; try { JSON.parse(x.responseText).candidates[0].content.parts.forEach(function (p) { if (p.text && !p.thought) t += p.text; }); } catch (e) { }
+                var r = []; try { var o = JSON.parse((t.match(/\{[\s\S]*\}/) || [t])[0]); r = o.names || []; } catch (e) { }
+                end(r.filter(function (n) { return typeof n === 'string' && n.trim(); }).slice(0, 5));
+            };
+            x.onerror = function () { end([]); };
+            x.send(JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'A user of a movie app searches for a person of the film industry (actor, director, writer, composer…). Query (may be misspelled, in Ukrainian/Russian/English, or a description like "director of Titanic"): «' + q + '». Return ONLY JSON {"names":["Full Name in English as on TMDB"]} with 1 to 5 real people, best match first.' }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 300, responseMimeType: 'application/json' } }));
+        } catch (e) { end([]); }
+    }
+    function personFind(q, cb) {
+        var found = {}, order = [], left = 0;
+        var add = function (j) { (j.results || []).forEach(function (p) { if (!found[p.id] && !p.adult) { found[p.id] = pMini(p); order.push(p.id); } }); };
+        var fin = function () {
+            if (--left > 0) return;
+            var list = order.map(function (id) { return found[id]; });
+            list.sort(function (a, b) { return b.popularity - a.popularity; });
+            cb(list);
+        };
+        var qs = variants(q);
+        left = qs.length + 1;
+        qs.forEach(function (v) { tmdbGet('search/person', '&query=' + encodeURIComponent(v), function (j) { add(j); fin(); }); });
+        aiNames(q, function (names) {
+            left += names.length;
+            names.forEach(function (n) { tmdbGet('search/person', '&query=' + encodeURIComponent(n), function (j) { add(j); fin(); }); });
+            fin();
         });
+    }
+    // голос: застосунок «Каганець UA» → системне розпізнавання; браузер → SpeechRecognition; ТВ → клавіатура з мікрофоном
+    function personVoice(cb) {
+        var lang = ({ uk: 'uk-UA', ru: 'ru-RU', en: 'en-US' })[Lampa.Storage.get('language', 'uk')] || 'uk-UA';
+        try {
+            if (window.KgApp && KgApp.voice && (!KgApp.canVoice || KgApp.canVoice())) {
+                window.__kgVoice = function (t) { t = (t || '').trim(); if (t) cb(t); };
+                window.__kgVoicePart = function (t) { if (t) Lampa.Noty.show('🎤 ' + t); };
+                window.__kgVoiceReady = function () { Lampa.Noty.show('🎤 Скажіть ім’я…'); };
+                window.__kgVoiceErr = function (e) { Lampa.Noty.show(e === 'perm' ? 'Дозвольте застосунку мікрофон' : 'Нічого не почуто — спробуйте ще раз'); };
+                KgApp.voice(lang); return;
+            }
+        } catch (e) { }
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        var tv = /Web0S|webOS|Tizen|SMART-TV|SmartTV|NetCast/i.test(navigator.userAgent || '');
+        if (!SR || tv || /; wv\)/.test(navigator.userAgent || '')) return personType(cb, 'Скажіть ім’я (мікрофон на пульті) або наберіть');
+        try {
+            var rec = new SR(), heard = '', sent = false;
+            rec.lang = lang; rec.interimResults = true; rec.continuous = false;
+            rec.onresult = function (ev) { heard = ''; for (var i = 0; i < ev.results.length; i++) heard += ev.results[i][0].transcript; if (heard) Lampa.Noty.show('🎤 ' + heard); };
+            rec.onerror = function (ev) { if (ev && /not-allowed|service|network|audio/.test(ev.error)) { sent = true; personType(cb, 'Пошук особи'); } };
+            rec.onend = function () { if (!sent && heard.trim()) { sent = true; cb(heard.trim()); } else if (!sent) Lampa.Noty.show('Нічого не почуто — спробуйте ще раз'); };
+            rec.start();
+            Lampa.Noty.show('🎤 Скажіть ім’я…');
+        } catch (e) { personType(cb, 'Пошук особи'); }
+    }
+    function personType(cb, title) {
+        Lampa.Input.edit({ title: title || 'Пошук особи', value: '', free: true, nosave: true }, function (v) {
+            v = (v || '').trim();
+            if (v) cb(v); else Lampa.Controller.toggle('content');
+        });
+    }
+    function personsSearchOpen(q) {
+        Lampa.Activity.push({ url: 'find', query: q, title: 'Особи: ' + q, component: 'category_full', source: 'kgp', page: 1, kg_actors: true });
+    }
+    // джерело для екранів «Особи»
+    var KGP = {
+        category: function (params, oncomplete, onerror) {
+            var rows = [{ title: 'Пошук', results: [tile('🔍', 'Знайти', 'type'), tile('🎤', 'Голосом / AI', 'voice')] }];
+            var restRows = null, waiting = null;
+            var fill = function (idx) {
+                restRows = [];
+                var pop = idx.slice().sort(function (a, b) { return b.popularity - a.popularity; });
+                var dir = pop.filter(function (p) { return p.known_for_department !== 'Acting'; });
+                if (dir.length) restRows.push({ title: 'Режисери, сценаристи та інші', results: dir.slice(0, 20), total_pages: Math.ceil(dir.length / 20), url: 'crew', source: 'kgp' });
+                var groups = {};
+                idx.forEach(function (p) { var l = letterOf(p.name); (groups[l] = groups[l] || []).push(p); });
+                (UA_ABC + LAT_ABC).split('').forEach(function (l) {
+                    if (!groups[l]) return;
+                    var g = groups[l].sort(sortName);
+                    restRows.push({ title: l + ' · ' + g.length, results: g.slice(0, 20), total_pages: Math.ceil(g.length / 20), url: 'letter/' + l, source: 'kgp' });
+                });
+                if (waiting) { var w = waiting; waiting = null; w(); }
+            };
+            var popular = function () {
+                tmdbGet('person/popular', '&page=1', function (j) {
+                    var r = (j.results || []).filter(function (p) { return !p.adult; }).map(pMini);
+                    if (r.length) rows.push({ title: 'Популярні зараз', results: r, total_pages: Math.min(500, j.total_pages || 500), url: 'person/popular', source: 'tmdb' });
+                    oncomplete(rows);
+                    personsIndex(fill);
+                });
+            };
+            try {
+                Lampa.Account.Api.persons(function (data) {
+                    var my = (data || []).map(function (x) { return x.person; }).filter(Boolean);
+                    if (my.length) rows.push({ title: 'Мої підписки', results: my });
+                    popular();
+                }, popular);
+            } catch (e) { popular(); }
+            return function (resolve, reject) {
+                var give = function () { if (restRows.length) resolve(restRows.splice(0, 4)); else reject(); };
+                if (restRows) give(); else waiting = give;
+            };
+        },
+        list: function (params, oncomplete, onerror) {
+            var page = params.page || 1, per = 20;
+            var give = function (arr) {
+                oncomplete({ results: arr.slice((page - 1) * per, page * per), page: page, total_pages: Math.max(1, Math.ceil(arr.length / per)), total_results: arr.length });
+            };
+            if (params.url === 'find') return personFind(decodeURIComponent(params.query || ''), function (l) { if (l.length || page > 1) give(l); else { Lampa.Noty.show('Нікого не знайдено'); give([]); } });
+            personsIndex(function (idx) {
+                if (params.url === 'crew') return give(idx.filter(function (p) { return p.known_for_department !== 'Acting'; }).sort(function (a, b) { return b.popularity - a.popularity; }));
+                var l = (params.url || '').split('/')[1];
+                give(idx.filter(function (p) { return letterOf(p.name) === l; }).sort(sortName));
+            });
+        },
+        full: function (p, a, b) { Lampa.Api.sources.tmdb.full(p, a, b); },
+        person: function (p, a, b) { Lampa.Api.sources.tmdb.person(p, a, b); }
+    };
+    function personsOpen() {
+        Lampa.Activity.push({ url: '', title: 'Особи', component: 'category', source: 'kgp', page: 1, kg_actors: true });
     }
     function actorsStart() {
         if (!on('actors_menu', true)) return;
-        // пункт меню одразу після «Особи»
-        if (!$('.menu .menu__item[data-action="kg_actors"]').length) {
-            var item = Lampa.Menu.addButton(ACT_ICO, 'Актори', function () { actorsOpen(); }).attr('data-action', 'kg_actors');
-            var after = $('.menu .menu__item[data-action="myperson"]');
-            if (after.length) after.after(item);
-        }
-        // кнопка пошуку в шапці — лише на екрані «Актори»
-        var btn = $('<div class="head__action selector kg-actor-search hide">' + ACT_ICO + '</div>');
-        Lampa.Head.addElement ? Lampa.Head.addElement(btn, actorsSearch) : ($('.head__actions').prepend(btn), btn.on('hover:enter', actorsSearch));
-        Lampa.Listener.follow('activity', function (e) {
-            if (e.type !== 'start') return;
-            var a = !!(e.object && e.object.kg_actors);
-            btn.toggleClass('hide', !a);
-            if (a) { try { e.object.activity.render().addClass('kg-actors'); } catch (er) { } }
+        try { Lampa.Api.sources.kgp = KGP; } catch (e) { }
+        // «Особи» в меню відкривають наш екран (з підписками всередині)
+        Lampa.Listener.follow('menu', function (e) {
+            if (e.type === 'action' && e.action === 'myperson') { e.abort(); personsOpen(); }
         });
-        // картка особи в категорії → сторінка актора (а не «фільм»)
+        Lampa.Listener.follow('activity', function (e) {
+            if (e.type === 'start' && e.object && e.object.kg_actors) { try { e.object.activity.render().addClass('kg-actors'); } catch (er) { } }
+        });
+        // картки людей → сторінка особи; плитки пошуку → пошук
         var A = Lampa.Activity;
         if (!A.__kgActors) {
             A.__kgActors = true;
             var push = A.push;
             A.push = function (o) {
-                var c = o && o.component === 'full' && o.card;
-                if (c && !c.poster_path && !c.media_type && (c.known_for_department || c.known_for || c.profile_path !== undefined)) {
+                var c = o && (o.card || (o.component === 'full' ? o : null));
+                if (c && c.kg_action) {
+                    if (c.kg_action === 'voice') personVoice(personsSearchOpen); else personType(personsSearchOpen);
+                    return;
+                }
+                if (o && o.component === 'full' && c && !c.poster_path && !c.media_type && (c.known_for_department || c.known_for || c.profile_path !== undefined)) {
                     return push.call(A, { url: '', title: Lampa.Lang.translate('title_person'), component: 'actor', id: c.id, source: 'tmdb', job: (c.known_for_department || 'acting').toLowerCase() });
                 }
                 return push.apply(A, arguments);
             };
         }
+        setTimeout(function () { personsIndex(function () { }); }, 20000);   // індекс заздалегідь, у фоні
     }
 
     /* ---------------- Налаштування ---------------- */
@@ -509,7 +683,7 @@
         add({ component: SX, param: { name: P + 'h3', type: 'title' }, field: { name: 'Назви' } });
         add({ component: SX, param: { name: P + 'uk_titles', type: 'trigger', 'default': true }, field: { name: 'Українські назви замість російських', description: 'В історії, закладках, стрічках — назва з TMDB українською (якщо є). Англійські назви не змінюються' } });
         add({ component: SX, param: { name: P + 'uk_posters', type: 'trigger', 'default': true }, field: { name: 'Українські постери замість російських', description: 'Для таких карток постер з TMDB: український → англійський → без тексту' } });
-        add({ component: SX, param: { name: P + 'actors_menu', type: 'trigger', 'default': true }, field: { name: 'Пункт «Актори» в меню', description: 'Усі популярні актори з TMDB (до 10 000, гортаються сторінками) + кнопка пошуку актора вгорі. Діє після перезапуску' } });
+        add({ component: SX, param: { name: P + 'actors_menu', type: 'trigger', 'default': true }, field: { name: 'Розширені «Особи»', description: 'Особи в меню: пошук (текст, голос, AI), популярні, режисери, усі за абеткою, мої підписки. Діє після перезапуску' } });
         add({ component: SX, param: { name: P + 'h2', type: 'title' }, field: { name: 'Бейджі в торентах' } });
         add({ component: SX, param: { name: P + 'bdg_on', type: 'trigger', 'default': true }, field: { name: 'Показувати бейджі', description: 'Значки 4K, HDR, Dolby Vision, Atmos, кодек, джерело — під назвою роздачі' }, onChange: rescan });
         var sv = {};
