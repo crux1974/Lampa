@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12031118';
+    var SUI_VERSION = '3.0.12031133';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4350,6 +4350,11 @@
         setTimeout(function () { try { Lampa.Search.open({ input: t }); } catch (x) { } }, 400);
     }
     // голос → рядок пошуку; повертає false, якщо браузер не вміє розпізнавати
+    // телевізор (LG webOS, Samsung Tizen): голос — стандартний мікрофон Lampa / пульта, без розпізнавання браузера
+    function onTV() {
+        try { if (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen') || Lampa.Platform.is('orsay')) return true; } catch (x) { }
+        return /Web0S|webOS|Tizen|SMART-TV|SmartTV|NetCast/i.test(navigator.userAgent || '');
+    }
     function inApp() { return /; wv\)|AlcopacUA|KaganetsUA/i.test(navigator.userAgent || ''); }
     function appVoice() { try { return !!(window.KgApp && KgApp.voice && (!KgApp.canVoice || KgApp.canVoice())); } catch (x) { return false; } }
     function aiDictate() {
@@ -4372,7 +4377,7 @@
             try { KgApp.voice(srLang()); return true; } catch (x) { }
         }
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SR || inApp()) return false;   // у застосунку (WebView) розпізнавання не працює — без помилок, одразу клавіатура телефону
+        if (!SR || inApp() || onTV()) return false;   // у застосунку (WebView) розпізнавання не працює — без помилок, одразу клавіатура телефону
         var rec;
         try {
             if (micRec) { try { micRec.abort(); } catch (x) { } micRec = null; }
@@ -4411,7 +4416,7 @@
             if (er === 'not-allowed' || er === 'service-not-allowed' || er === 'network' || er === 'audio-capture') {
                 // браузер/застосунок не дає розпізнавання — відкриваємо клавіатуру телефону: на ній є свій мікрофон
                 sent = true;
-                Lampa.Noty.show('Натисніть 🎤 на клавіатурі телефону і скажіть запит');
+                Lampa.Noty.show(onTV() ? 'Скажіть запит кнопкою мікрофона на пульті' : 'Натисніть 🎤 на клавіатурі телефону і скажіть запит');
                 setTimeout(function () {
                     var inp = searchInput();
                     if (inp.length) { try { inp.removeAttr('disabled'); inp[0].focus(); inp.trigger('hover:enter'); } catch (x) { } }
@@ -4429,6 +4434,7 @@
             if (this.__suiMic) return; this.__suiMic = true;
             var el = this, last = 0;
             var go = function (e) {
+                if (onTV()) return;   // на ТВ — стандартний мікрофон Lampa
                 if (appVoice()) { e.stopImmediatePropagation(); e.preventDefault(); if (Date.now() - last < 800) return; last = Date.now(); aiDictate(); return; }
                 if (!window.SpeechRecognition && !window.webkitSpeechRecognition) return;   // ТВ без розпізнавання — стандартний мікрофон Lampa
                 if (inApp()) { e.stopImmediatePropagation(); e.preventDefault(); var inp = searchInput(); if (inp.length) { try { inp[0].focus(); } catch (x) { } } return; }
@@ -4437,7 +4443,7 @@
                 aiDictate();
             };
             ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (n) { el.addEventListener(n, go, true); });
-            $(el).on('hover:enter', function (e) { if (window.SpeechRecognition || window.webkitSpeechRecognition) { e.stopImmediatePropagation(); if (Date.now() - last >= 800) { last = Date.now(); aiDictate(); } } });
+            $(el).on('hover:enter', function (e) { if (onTV()) return; if (appVoice() || window.SpeechRecognition || window.webkitSpeechRecognition) { e.stopImmediatePropagation(); if (Date.now() - last >= 800) { last = Date.now(); aiDictate(); } } });
             var ev = $._data(el, 'events'); if (ev && ev['hover:enter'] && ev['hover:enter'].length > 1) ev['hover:enter'].unshift(ev['hover:enter'].pop());
         });
     }
@@ -4455,6 +4461,16 @@
         if (SR || appVoice()) ok = aiDictate();   // одразу, поки триває натискання — інакше браузер може не дати мікрофон
         try { Lampa.Search.open({ input: '' }); } catch (x) { }
         if (ok) return;
+        if (onTV()) {
+            // ТВ: відкрили пошук; вмикаємо мікрофон клавіатури Lampa, а якщо його немає — підказка про пульт
+            setTimeout(function () {
+                var m = $('.simple-keyboard-mic').first(), k = document.querySelector('.simple-keyboard [data-skbtn="{mic}"], .simple-keyboard [data-skbtn="{MIC}"]');
+                if (m.length) m.trigger('hover:enter');
+                else if (k) $(k).trigger('hover:enter');
+                else Lampa.Noty.show('Скажіть запит кнопкою мікрофона на пульті або наберіть його');
+            }, 400);
+            return;
+        }
         if (inApp()) {
             // застосунок на телефоні: тихо відкриваємо клавіатуру телефону — на ній свій мікрофон
             setTimeout(function () { var inp = searchInput(); if (inp.length) { try { inp[0].focus(); inp.trigger('hover:enter'); } catch (x) { } } }, 350);
