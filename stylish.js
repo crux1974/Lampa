@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12031757';
+    var SUI_VERSION = '3.0.12031820';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8080,7 +8080,7 @@
 
     /* ---------------- CSS ---------------- */
     var CSS = [
-        '.kg-actors .items-line:first-child .card{width:6.5em!important}.kg-actors .items-line:first-child .card__view{padding-bottom:100%!important;border-radius:1em}.kg-actors .items-line:first-child .card__title{text-align:center;white-space:nowrap;font-size:1.1em}',
+        '.kg-actors .items-line:first-child .items-line__head{display:none}.kg-actors .card.kg-chip{width:9em!important;margin-right:.6em!important;padding:0!important}.kg-actors .kg-chip .card__view{padding-bottom:26.7%!important;border-radius:2em;margin-bottom:0}.kg-actors .kg-chip .card__img{border-radius:2em}.kg-actors .kg-chip .card__title,.kg-actors .kg-chip .card__age,.kg-actors .kg-chip .card__promo{display:none}.kg-actors .kg-chip.focus .card__view::after,.kg-actors .kg-chip.hover .card__view::after{border-radius:2.3em}.kg-chip-br{flex-basis:100%;width:100%;height:.5em;grid-column:1/-1}',
         '.kg-actors .card__type,.kg-actors .ifx-pill,.kg-actors .card__vote{display:none!important}',
         '.sui-hol{position:relative;width:1.9em;height:1.9em;display:flex;align-items:center;justify-content:center;--hc:#ffd54a}',
         '.sui-hol__e{font-size:1.25em;line-height:1;position:relative;z-index:2}',
@@ -8262,7 +8262,7 @@
 
     /* ---------------- «Особи»: усі люди кіно за абеткою + пошук (текст, голос, AI) ---------------- */
     var UA_ABC = 'АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЮЯ', LAT_ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    var PIDX_KEY = 'kg_persons_idx2', PIDX_PAGES = 150, pIdx = null, pIdxWait = [];
+    var PIDX_KEY = 'kg_persons_idx2', PIDX_PAGES = 150, pIdx = null, pIdxLang = '', pIdxWait = [];
     var ICO_SEARCH = '<circle cx="92" cy="132" r="38" fill="none" stroke="#fff" stroke-width="12"/><path d="M120 160l32 32" stroke="#fff" stroke-width="14" stroke-linecap="round"/>';
     var ICO_MIC = '<rect x="78" y="88" width="44" height="78" rx="22" fill="#fff"/><path d="M60 140a40 40 0 0 0 80 0M100 180v26M78 206h44" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/>' +
         '<path d="M150 82l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" fill="#fff"/>';
@@ -8275,8 +8275,37 @@
         return { id: -1, title: txt, gender: 0, kg_action: act, img: svgCard(ico, true) };
     }
     var NOPHOTO = null;
+    // плашки зверху: невеликі «таблетки» з іконкою і підписом
+    var CH_LENS = '<circle cx="40" cy="39" r="13" fill="none" stroke="C" stroke-width="5"/><path d="M50 49l11 11" stroke="C" stroke-width="6" stroke-linecap="round"/>';
+    var CH_MIC = '<rect x="33" y="20" width="15" height="27" rx="7.5" fill="C"/><path d="M26 39a14.5 14.5 0 0 0 29 0M40.5 54v9M33 63h15" fill="none" stroke="C" stroke-width="4.5" stroke-linecap="round"/><path d="M60 18l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="C"/>';
+    function chipTxt(t) { return '<text x="X" y="54" font-size="30" font-family="Arial,sans-serif" font-weight="bold" fill="C">' + t + '</text>'; }
+    function chip(ico, txt, act, active) {
+        var fg = active ? '#16181d' : '#fff', bg = active ? '#e9edf2' : '#2f3542';
+        var body = ico ? ico + chipTxt(txt).replace('X', 78) : chipTxt(txt).replace('X', 28);
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 80"><rect width="300" height="80" rx="40" fill="' + bg + '"/>' + body.replace(/="C"/g, '="' + fg + '"') + '</svg>';
+        return { id: -1, title: '', gender: 0, kg_action: act, img: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) };
+    }
+    function chips() {
+        var en = pLang() === 'en';
+        var l = [chip(CH_LENS, 'Пошук', 'type'), chip(CH_MIC, 'Голос AI', 'voice'), chip('', 'Імена EN', 'lang_en', en), chip('', 'Імена UA', 'lang_uk', !en)];
+        l.forEach(function (c, i) { c.id = -1 - i; });
+        return l;
+    }
+    // позначаємо плашки класом (і в рядах, і в сітці «Ще»), щоб показати їх маленькими
+    function markChips(root) {
+        var mark = function () {
+            var last = null;
+            root.find('.card').each(function () {
+                if (this.card_data && this.card_data.kg_action) { if (!$(this).hasClass('kg-chip')) $(this).addClass('kg-chip'); last = this; }
+            });
+            if (last && ($(last).parent().hasClass('category-full') || $(last).parent().hasClass('mapping--grid')) && !$(last).next().hasClass('kg-chip-br')) $(last).after('<div class="kg-chip-br"></div>');
+        };
+        mark();
+        try { var mo = new MutationObserver(mark); mo.observe(root[0], { childList: true, subtree: true }); setTimeout(function () { mo.disconnect(); }, 20000); } catch (e) { }
+    }
+    function pLang() { try { return localStorage.getItem('kg_persons_lang') === 'en' ? 'en' : 'uk'; } catch (e) { return 'uk'; } }
     function tmdbUrl(path, extra) {
-        var u = path + (path.indexOf('?') < 0 ? '?' : '&') + 'api_key=' + Lampa.TMDB.key() + '&language=' + (Lampa.Storage.field('tmdb_lang') || 'uk') + (extra || '');
+        var u = path + (path.indexOf('?') < 0 ? '?' : '&') + 'api_key=' + Lampa.TMDB.key() + '&language=' + (pLang() === 'en' ? 'en-US' : (Lampa.Storage.field('tmdb_lang') || 'uk')) + (extra || '');
         return Lampa.TMDB.api(u);
     }
     function tmdbGet(path, extra, ok, fail) {
@@ -8295,14 +8324,16 @@
     function sortName(a, b) { return (a.name || '').localeCompare(b.name || '', 'uk'); }
     // індекс: перші 3000 найпопулярніших людей (актори, режисери, сценаристи…), кеш на 3 дні
     function personsIndex(cb) {
+        if (pIdxLang !== pLang()) { pIdx = null; pIdxLang = pLang(); }
         if (pIdx) return cb(pIdx);
-        try { var c = JSON.parse(localStorage.getItem(PIDX_KEY) || 'null'); if (c && c.t > Date.now() - 3 * 864e5 && c.l && c.l.length > 200) { pIdx = c.l; return cb(pIdx); } } catch (e) { }
+        var IKEY = PIDX_KEY + (pLang() === 'en' ? '_en' : '');
+        try { var c = JSON.parse(localStorage.getItem(IKEY) || 'null'); if (c && c.t > Date.now() - 3 * 864e5 && c.l && c.l.length > 200) { pIdx = c.l; return cb(pIdx); } } catch (e) { }
         pIdxWait.push(cb);
         if (pIdxWait.length > 1) return;
         var all = {}, page = 1, running = 0, done = 0;
         var finish = function () {
             pIdx = Object.keys(all).map(function (k) { return all[k]; });
-            try { localStorage.setItem(PIDX_KEY, JSON.stringify({ t: Date.now(), l: pIdx })); } catch (e) { }
+            try { localStorage.setItem(IKEY, JSON.stringify({ t: Date.now(), l: pIdx })); } catch (e) { }
             var w = pIdxWait; pIdxWait = []; w.forEach(function (f) { f(pIdx); });
         };
         var pump = function () {
@@ -8403,7 +8434,7 @@
     // джерело для екранів «Особи»
     var KGP = {
         category: function (params, oncomplete, onerror) {
-            var rows = [{ title: 'Пошук', results: [tile(ICO_SEARCH, 'Знайти', 'type'), tile(ICO_MIC, 'Голос / AI', 'voice')] }];
+            var rows = [{ title: '', results: chips() }];
             var restRows = null, waiting = null;
             var fill = function (idx) {
                 restRows = [];
@@ -8422,7 +8453,7 @@
             var popular = function () {
                 tmdbGet('person/popular', '&page=1', function (j) {
                     var r = (j.results || []).filter(function (p) { return !p.adult; }).map(pMini);
-                    if (r.length) rows.push({ title: 'Популярні зараз', results: r, total_pages: Math.min(500, j.total_pages || 500), url: 'person/popular', source: 'tmdb' });
+                    if (r.length) rows.push({ title: 'Популярні зараз', results: r, total_pages: Math.min(500, j.total_pages || 500), url: 'popular', source: 'kgp' });
                     oncomplete(rows);
                     personsIndex(fill);
                 });
@@ -8442,8 +8473,13 @@
         list: function (params, oncomplete, onerror) {
             var page = params.page || 1, per = 20;
             var give = function (arr) {
-                oncomplete({ results: arr.slice((page - 1) * per, page * per), page: page, total_pages: Math.max(1, Math.ceil(arr.length / per)), total_results: arr.length });
+                var r = arr.slice((page - 1) * per, page * per);
+                oncomplete({ results: page === 1 ? chips().concat(r) : r, page: page, total_pages: Math.max(1, Math.ceil(arr.length / per)), total_results: arr.length });
             };
+            if (params.url === 'popular') return tmdbGet('person/popular', '&page=' + page, function (j) {
+                var r = (j.results || []).filter(function (p) { return !p.adult && p.profile_path; }).map(pMini);
+                oncomplete({ results: page === 1 ? chips().concat(r) : r, page: page, total_pages: Math.min(500, j.total_pages || 1), total_results: j.total_results || 0 });
+            });
             if (params.url === 'find') return personFind(decodeURIComponent(params.query || ''), function (l) { if (l.length || page > 1) give(l); else { Lampa.Noty.show('Нікого не знайдено'); give([]); } });
             personsIndex(function (idx) {
                 if (params.url === 'crew') return give(idx.filter(function (p) { return p.known_for_department !== 'Acting' && p.profile_path; }).sort(function (a, b) { return b.popularity - a.popularity; }));
@@ -8465,7 +8501,7 @@
             if (e.type === 'action' && e.action === 'myperson') { e.abort(); personsOpen(); }
         });
         Lampa.Listener.follow('activity', function (e) {
-            if (e.type === 'start' && e.object && e.object.kg_actors) { try { e.object.activity.render().addClass('kg-actors'); } catch (er) { } }
+            if (e.type === 'start' && e.object && (e.object.kg_actors || e.object.source === 'kgp')) { try { var r = e.object.activity.render(); r.addClass('kg-actors'); markChips(r); } catch (er) { } }
         });
         // картки людей → сторінка особи; плитки пошуку → пошук
         var A = Lampa.Activity;
@@ -8475,6 +8511,11 @@
             A.push = function (o) {
                 var c = o && (o.card || (o.component === 'full' ? o : null));
                 if (c && c.kg_action) {
+                    if (c.kg_action === 'lang_en' || c.kg_action === 'lang_uk') {
+                        var l = c.kg_action === 'lang_en' ? 'en' : 'uk';
+                        if (l !== pLang()) { try { localStorage.setItem('kg_persons_lang', l); } catch (e) { } var cur = Lampa.Activity.active() || {}; if (/^letter\//.test(cur.url || '')) cur = {}; Lampa.Activity.replace({ url: cur.url || '', query: cur.query, title: cur.title || 'Особи', component: cur.component || 'category', source: 'kgp', page: 1, kg_actors: true }); }
+                        return;
+                    }
                     if (c.kg_action === 'voice') personVoice(personsSearchOpen); else personType(personsSearchOpen);
                     return;
                 }
