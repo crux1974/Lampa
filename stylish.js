@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12031852';
+    var SUI_VERSION = '3.0.12031855';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8677,6 +8677,7 @@
         ukStart();
         try { actorsStart(); } catch (e) { }
         try { nbStart(); } catch (e) { }
+        try { Lampa.Lang.add({ settings_param_player_inner: { uk: 'Каганець', ru: 'Каганець', en: 'Kaganets', be: 'Каганець' } }); } catch (e) { }   // назва вбудованого плеєра
         setTimeout(function () { try { aiKeySync(); } catch (e) { } }, 4000);
         setTimeout(holRender, 1500);
         setInterval(holRender, 30 * 60 * 1000);

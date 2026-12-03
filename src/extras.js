@@ -865,6 +865,7 @@
         ukStart();
         try { actorsStart(); } catch (e) { }
         try { nbStart(); } catch (e) { }
+        try { Lampa.Lang.add({ settings_param_player_inner: { uk: 'Каганець', ru: 'Каганець', en: 'Kaganets', be: 'Каганець' } }); } catch (e) { }   // назва вбудованого плеєра
         setTimeout(function () { try { aiKeySync(); } catch (e) { } }, 4000);
         setTimeout(holRender, 1500);
         setInterval(holRender, 30 * 60 * 1000);
