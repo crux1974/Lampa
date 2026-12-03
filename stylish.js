@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12031829';
+    var SUI_VERSION = '3.0.12031852';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8561,9 +8561,13 @@
 
     /* ---------------- Відео на весь екран без чорних смуг (без спотворення) ---------------- */
     var NB = { v: null, src: '', bars: null, timers: [] };
+    // за замовчуванням увімкнено на телевізорах і на Android (телефон, приставка, застосунок «Каганець UA»)
+    function nbDefault() {
+        var ua = navigator.userAgent || '';
+        return Lampa.Platform.is('webos') || Lampa.Platform.is('tizen') || Lampa.Platform.is('android') || /Android|AlcopacUA|Kaganets/i.test(ua) ? 'full' : 'off';
+    }
     function nbMode() {
-        var tv = Lampa.Platform.is('webos') || Lampa.Platform.is('tizen') || Lampa.Platform.is('android') && !/Mobile/.test(navigator.userAgent);
-        return Lampa.Storage.get(P + 'nobars', tv ? 'full' : 'off') + '';
+        return Lampa.Storage.get(P + 'nobars', nbDefault()) + '';
     }
     // шукаємо чорні смуги, «вшиті» в саме відео (часто в рипах 16:9 з кіно 2.39)
     function nbDetect(v) {
@@ -8653,7 +8657,7 @@
         add({ component: SX, param: { name: P + 'h3', type: 'title' }, field: { name: 'Назви' } });
         add({ component: SX, param: { name: P + 'uk_titles', type: 'trigger', 'default': true }, field: { name: 'Українські назви замість російських', description: 'В історії, закладках, стрічках — назва з TMDB українською (якщо є). Англійські назви не змінюються' } });
         add({ component: SX, param: { name: P + 'uk_posters', type: 'trigger', 'default': true }, field: { name: 'Українські постери замість російських', description: 'Для таких карток постер з TMDB: український → англійський → без тексту' } });
-        add({ component: SX, param: { name: P + 'nobars', type: 'select', values: { off: 'Вимкнено (як у Лампі)', full: 'Весь екран без смуг', soft: 'М’яко: менше смуг, менше обрізання' }, 'default': (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen')) ? 'full' : 'off' }, field: { name: 'Відео без чорних смуг', description: 'Заповнює екран, зберігаючи пропорції (без розтягування). Прибирає й смуги, вшиті у відео. Працює, коли в плеєрі розмір «Звичайний»' }, onChange: function () { NB.applied = ''; nbApply(); } });
+        add({ component: SX, param: { name: P + 'nobars', type: 'select', values: { off: 'Вимкнено (як у Лампі)', full: 'Весь екран без смуг', soft: 'М’яко: менше смуг, менше обрізання' }, 'default': nbDefault() }, field: { name: 'Відео без чорних смуг', description: 'Заповнює екран, зберігаючи пропорції (без розтягування). Прибирає й смуги, вшиті у відео. Працює, коли в плеєрі розмір «Звичайний»' }, onChange: function () { NB.applied = ''; nbApply(); } });
         add({ component: SX, param: { name: P + 'actors_menu', type: 'trigger', 'default': true }, field: { name: 'Розширені «Особи»', description: 'Особи в меню: пошук (текст, голос, AI), популярні, режисери, усі за абеткою, мої підписки. Діє після перезапуску' } });
         add({ component: SX, param: { name: P + 'h2', type: 'title' }, field: { name: 'Бейджі в торентах' } });
         add({ component: SX, param: { name: P + 'bdg_on', type: 'trigger', 'default': true }, field: { name: 'Показувати бейджі', description: 'Значки 4K, HDR, Dolby Vision, Atmos, кодек, джерело — під назвою роздачі' }, onChange: rescan });
