@@ -755,7 +755,8 @@
         return Lampa.Platform.is('webos') || Lampa.Platform.is('tizen') || Lampa.Platform.is('android') || /Android|AlcopacUA|Kaganets/i.test(ua) ? 'full' : 'off';
     }
     function nbMode() {
-        return Lampa.Storage.get(P + 'nobars', nbDefault()) + '';
+        if (NB.player === 'inner') return Lampa.Storage.get('kg_nobars_inner', 'off') + '';
+        return Lampa.Storage.get('kg_nobars_kaganets', Lampa.Storage.get(P + 'nobars', 'full')) + '';
     }
     // шукаємо чорні смуги, «вшиті» в саме відео (часто в рипах 16:9 з кіно 2.39)
     function nbDetect(v) {
@@ -828,6 +829,90 @@
         } catch (e) { }
     }
 
+    /* ---------------- Вибір плеєра: Каганець / Вбудований / системний / встановлені (Android) ---------------- */
+    var NEEDS = [['', 'Плеєр для фільмів'], ['torrent', 'Плеєр для торрентів'], ['iptv', 'Плеєр для IPTV']];
+    function kgApp() { return window.KgApp && typeof KgApp.play === 'function' ? KgApp : null; }
+    function playerValues() {
+        var v = { kaganets: 'Каганець', inner: 'Вбудований (Lampa)' };
+        if (Lampa.Platform.is('webos')) v.webos = 'Системний LG';
+        if (Lampa.Platform.is('tizen')) v.tizen = 'Системний Samsung';
+        var app = kgApp();
+        if (app) {
+            v.ask = 'Вибирати щоразу';
+            try { JSON.parse(app.players() || '[]').forEach(function (p) { v['pkg:' + p.pkg] = p.name; }); } catch (e) { }
+        }
+        return v;
+    }
+    function playerChoice(need) {
+        var c = Lampa.Storage.get('kg_player' + (need ? '_' + need : ''), 'kaganets') + '';
+        var vals = playerValues();
+        return vals[c] ? c : 'kaganets';
+    }
+    function absUrl(u) { try { return new URL(u, location.href).href; } catch (e) { return u; } }
+    function playersHook() {
+        var PL = Lampa.Player;
+        if (!PL || PL.__kgp) return;
+        PL.__kgp = true;
+        var orig = PL.play;
+        PL.play = function (data) {
+            try {
+                var need = data && data.torrent_hash ? 'torrent' : data && (data.iptv || data.tv) ? 'iptv' : '';
+                var c = playerChoice(need);
+                NB.player = c === 'inner' ? 'inner' : 'kaganets';
+                if (c === 'kaganets' || c === 'inner') data.launch_player = 'inner';
+                else if (c === 'webos' || c === 'tizen') {
+                    data.launch_player = c;
+                    if (!Lampa.Storage.get('kg_sys_resume', true)) data.timeline = null;
+                } else if (kgApp() && (c === 'ask' || c.indexOf('pkg:') === 0)) {
+                    var url = absUrl(Lampa.Torserver ? Lampa.Torserver.toPlayUrl(data.url) : data.url);
+                    var pos = Lampa.Storage.get('kg_ext_resume', true) && data.timeline && data.timeline.time ? Math.round(data.timeline.time * 1000) : 0;
+                    kgApp().play(c === 'ask' ? '' : c.slice(4), url, (data.title || '').replace(/<[^>]+>/g, '').trim(), pos);
+                    return;
+                }
+            } catch (e) { }
+            return orig.apply(this, arguments);
+        };
+    }
+    function playersStart() {
+        playersHook();
+        try { if (Lampa.Storage.get(P + 'nobars', '') && !localStorage.getItem('kg_nobars_kaganets')) Lampa.Storage.set('kg_nobars_kaganets', Lampa.Storage.get(P + 'nobars')); } catch (e) { }
+        var add = Lampa.SettingsApi.addParam, vals = playerValues();
+        var NBV = { full: 'Весь екран без смуг', soft: 'М’яко: менше смуг', off: 'Вимкнено' };
+        add({ component: 'player', param: { name: 'kg_players_title', type: 'title' }, field: { name: 'Вибір плеєра' } });
+        NEEDS.forEach(function (n) {
+            add({ component: 'player', param: { name: 'kg_player' + (n[0] ? '_' + n[0] : ''), type: 'select', values: vals, 'default': 'kaganets' }, field: { name: n[1] } });
+        });
+        add({ component: 'player', param: { name: 'kg_t_kag', type: 'title' }, field: { name: 'Каганець' } });
+        add({ component: 'player', param: { name: 'kg_nobars_kaganets', type: 'select', values: NBV, 'default': 'full' }, field: { name: 'Відео без чорних смуг', description: 'Заповнює екран без розтягування, прибирає й смуги, вшиті у відео' }, onChange: function () { NB.applied = ''; nbApply(); } });
+        add({ component: 'player', param: { name: 'kg_t_inner', type: 'title' }, field: { name: 'Вбудований (Lampa)' } });
+        add({ component: 'player', param: { name: 'kg_nobars_inner', type: 'select', values: NBV, 'default': 'off' }, field: { name: 'Відео без чорних смуг' }, onChange: function () { NB.applied = ''; nbApply(); } });
+        if (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen')) {
+            add({ component: 'player', param: { name: 'kg_t_sys', type: 'title' }, field: { name: Lampa.Platform.is('webos') ? 'Системний LG' : 'Системний Samsung' } });
+            add({ component: 'player', param: { name: 'kg_sys_resume', type: 'trigger', 'default': true }, field: { name: 'Продовжувати з місця перегляду' } });
+        }
+        if (kgApp()) {
+            add({ component: 'player', param: { name: 'kg_t_ext', type: 'title' }, field: { name: 'Встановлені плеєри' } });
+            add({ component: 'player', param: { name: 'kg_ext_resume', type: 'trigger', 'default': true }, field: { name: 'Продовжувати з місця перегляду', description: 'Передає позицію (VLC, MX Player, Vimu, Just Player…)' } });
+        }
+        // наш блок — нагору розділу «Плеєр», а старі пункти «Тип плеєра» Лампи ховаємо (їх замінює «Вибір плеєра»)
+        Lampa.Settings.listener.follow('open', function (e) {
+            if (e.name !== 'player') return;
+            var body = e.body || $(e.body);
+            var first = body.find('.settings-param, .settings-param-title').first();
+            var ours = body.find('[data-name^="kg_"]').add(body.find('.settings-param-title').filter(function () { return /^(Вибір плеєра|Каганець|Вбудований \(Lampa\)|Системний (LG|Samsung)|Встановлені плеєри)$/.test($(this).text().trim()); }));
+            var titles = ['Вибір плеєра', 'Каганець', 'Вбудований (Lampa)', 'Системний LG', 'Системний Samsung', 'Встановлені плеєри'];
+            var order = [];
+            titles.forEach(function (t) {
+                var ti = ours.filter('.settings-param-title').filter(function () { return $(this).text().trim() === t; });
+                if (!ti.length) return;
+                order.push(ti[0]);
+                ti.nextUntil('.settings-param-title').filter('[data-name^="kg_"]').each(function () { order.push(this); });
+            });
+            if (order.length && first.length && order[0] !== first[0]) $(order).insertBefore(first);
+            body.find('[data-name="player"],[data-name="player_torrent"],[data-name="player_iptv"]').hide();
+        });
+    }
+
     /* ---------------- Налаштування ---------------- */
     function settings() {
         Lampa.Template.add('settings_' + SX, '<div></div>');
@@ -845,7 +930,6 @@
         add({ component: SX, param: { name: P + 'h3', type: 'title' }, field: { name: 'Назви' } });
         add({ component: SX, param: { name: P + 'uk_titles', type: 'trigger', 'default': true }, field: { name: 'Українські назви замість російських', description: 'В історії, закладках, стрічках — назва з TMDB українською (якщо є). Англійські назви не змінюються' } });
         add({ component: SX, param: { name: P + 'uk_posters', type: 'trigger', 'default': true }, field: { name: 'Українські постери замість російських', description: 'Для таких карток постер з TMDB: український → англійський → без тексту' } });
-        add({ component: SX, param: { name: P + 'nobars', type: 'select', values: { off: 'Вимкнено (як у Лампі)', full: 'Весь екран без смуг', soft: 'М’яко: менше смуг, менше обрізання' }, 'default': nbDefault() }, field: { name: 'Відео без чорних смуг', description: 'Заповнює екран, зберігаючи пропорції (без розтягування). Прибирає й смуги, вшиті у відео. Працює, коли в плеєрі розмір «Звичайний»' }, onChange: function () { NB.applied = ''; nbApply(); } });
         add({ component: SX, param: { name: P + 'actors_menu', type: 'trigger', 'default': true }, field: { name: 'Розширені «Особи»', description: 'Особи в меню: пошук (текст, голос, AI), популярні, режисери, усі за абеткою, мої підписки. Діє після перезапуску' } });
         add({ component: SX, param: { name: P + 'h2', type: 'title' }, field: { name: 'Бейджі в торентах' } });
         add({ component: SX, param: { name: P + 'bdg_on', type: 'trigger', 'default': true }, field: { name: 'Показувати бейджі', description: 'Значки 4K, HDR, Dolby Vision, Atmos, кодек, джерело — під назвою роздачі' }, onChange: rescan });
@@ -865,7 +949,7 @@
         ukStart();
         try { actorsStart(); } catch (e) { }
         try { nbStart(); } catch (e) { }
-        try { Lampa.Lang.add({ settings_param_player_inner: { uk: 'Каганець', ru: 'Каганець', en: 'Kaganets', be: 'Каганець' } }); } catch (e) { }   // назва вбудованого плеєра
+        try { playersStart(); } catch (e) { }
         setTimeout(function () { try { aiKeySync(); } catch (e) { } }, 4000);
         setTimeout(holRender, 1500);
         setInterval(holRender, 30 * 60 * 1000);

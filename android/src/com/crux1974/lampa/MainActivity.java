@@ -132,7 +132,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         // Lampa блокує торренти в «чужих» Android-оболонках (вікно «встановіть APK»).
         // Прибираємо слово Android з User-Agent — тоді Lampa грає торренти вбудованим плеєром, як у браузері.
-        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.4.7");
+        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.4.9 KaganetsUA");
         CookieManager.getInstance().setAcceptCookie(true);
         if (Build.VERSION.SDK_INT >= 21) CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
@@ -148,6 +148,40 @@ public class MainActivity extends Activity {
             }
             @JavascriptInterface public void voice(final String lang) {
                 runOnUiThread(() -> startListening(lang));
+            }
+            /* Встановлені відеоплеєри (VLC, MX, Vimu, Just Player…): список і запуск */
+            @JavascriptInterface public String players() {
+                org.json.JSONArray a = new org.json.JSONArray();
+                try {
+                    PackageManager pm = getPackageManager();
+                    Intent i = new Intent(Intent.ACTION_VIEW);
+                    i.setDataAndType(android.net.Uri.parse("http://localhost/video.mp4"), "video/*");
+                    java.util.List<android.content.pm.ResolveInfo> l = pm.queryIntentActivities(i, 0);
+                    java.util.HashSet<String> seen = new java.util.HashSet<>();
+                    for (android.content.pm.ResolveInfo ri : l) {
+                        String pkg = ri.activityInfo.packageName;
+                        if (pkg.equals(getPackageName()) || !seen.add(pkg)) continue;
+                        JSONObject o = new JSONObject();
+                        o.put("pkg", pkg);
+                        o.put("name", String.valueOf(ri.loadLabel(pm)));
+                        a.put(o);
+                    }
+                } catch (Exception e) { }
+                return a.toString();
+            }
+            @JavascriptInterface public void play(final String pkg, final String url, final String title, final long pos) {
+                runOnUiThread(() -> {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW);
+                        i.setDataAndType(android.net.Uri.parse(url), "video/*");
+                        if (title != null && title.length() > 0) { i.putExtra("title", title); i.putExtra(Intent.EXTRA_TITLE, title); }
+                        if (pos > 0) { i.putExtra("position", (int) pos); i.putExtra("from_start", false); }
+                        if (pkg != null && pkg.length() > 0) { i.setPackage(pkg); startActivity(i); }
+                        else startActivity(Intent.createChooser(i, "Відкрити в плеєрі"));
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "Плеєр не запустився", Toast.LENGTH_LONG).show();
+                    }
+                });
             }
             @JavascriptInterface public void voiceStop() {
                 runOnUiThread(() -> { try { if (rec != null) rec.stopListening(); } catch (Exception e) { } });
