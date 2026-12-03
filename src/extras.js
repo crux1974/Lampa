@@ -928,6 +928,10 @@
             component: 'kg_nobars', name: 'Відео без чорних смуг',
             icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9V7h3M18 9V7h-3M6 15v2h3M18 15v2h-3"/></svg>'
         });
+        // вхід у розділ — з налаштувань «Плеєр»; у головному списку налаштувань його не показуємо
+        add({ component: 'player', param: { name: 'kg_nobars_open', type: 'button' }, field: { name: 'Відео без чорних смуг', description: 'Окремо для кожного плеєра: Каганець, Лампа' }, onChange: function () {
+            Lampa.Settings.create('kg_nobars', { onBack: function () { Lampa.Settings.create('player'); } });
+        } });
         var NBV = { full: 'Весь екран без смуг', soft: 'М’яко: менше смуг', off: 'Вимкнено' };
         var re = function () { NB.applied = ''; nbApply(); };
         add({ component: 'kg_nobars', param: { name: 'kg_nb_t1', type: 'title' }, field: { name: 'Каганець' } });
@@ -936,11 +940,12 @@
         add({ component: 'kg_nobars', param: { name: 'kg_nobars_inner', type: 'select', values: NBV, 'default': 'off' }, field: { name: 'Режим' }, onChange: re });
         // «Вибір плеєра» — нагору розділу «Плеєр»; старі «Тип плеєра» Лампи ховаємо
         Lampa.Settings.listener.follow('open', function (e) {
+            if (e.name === 'main') { $(e.body).find('[data-component="kg_nobars"]').remove(); return; }
             if (e.name !== 'player') return;
             var body = $(e.body);
             var first = body.find('.settings-param, .settings-param-title').first();
             var ti = body.find('.settings-param-title').filter(function () { return $(this).text().trim() === 'Вибір плеєра'; });
-            var order = ti.toArray().concat(body.find('[data-name^="kg_player"],[data-name="kg_dts_skip"]').toArray());
+            var order = ti.toArray().concat(body.find('[data-name^="kg_player"],[data-name="kg_dts_skip"],[data-name="kg_nobars_open"]').toArray());
             if (order.length && first.length && order[0] !== first[0]) $(order).insertBefore(first);
             body.find('[data-name="player"],[data-name="player_torrent"],[data-name="player_iptv"]').hide();
         });
