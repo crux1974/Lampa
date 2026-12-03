@@ -92,7 +92,6 @@ public class MainActivity extends Activity {
         pendingLang = null;
     }
 
-    @Override protected void onDestroy() { try { if (rec != null) rec.destroy(); } catch (Exception e) { } super.onDestroy(); }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
@@ -264,5 +263,5 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
     @Override protected void onPause() { super.onPause(); web.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); immersive(); }
-    @Override protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { try { if (rec != null) rec.destroy(); } catch (Exception e) { } if (web != null) web.destroy(); super.onDestroy(); }
 }
