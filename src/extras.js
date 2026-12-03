@@ -268,6 +268,7 @@
 
     /* ---------------- CSS ---------------- */
     var CSS = [
+        '.kg-actors .items-line:first-child .card{width:6.5em!important}.kg-actors .items-line:first-child .card__view{padding-bottom:100%!important;border-radius:1em}.kg-actors .items-line:first-child .card__title{text-align:center;white-space:nowrap;font-size:1.1em}',
         '.kg-actors .card__type,.kg-actors .ifx-pill,.kg-actors .card__vote{display:none!important}',
         '.sui-hol{position:relative;width:1.9em;height:1.9em;display:flex;align-items:center;justify-content:center;--hc:#ffd54a}',
         '.sui-hol__e{font-size:1.25em;line-height:1;position:relative;z-index:2}',
@@ -454,12 +455,12 @@
     var ICO_MIC = '<rect x="78" y="88" width="44" height="78" rx="22" fill="#fff"/><path d="M60 140a40 40 0 0 0 80 0M100 180v26M78 206h44" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/>' +
         '<path d="M150 82l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" fill="#fff"/>';
     var ICO_PERSON = '<circle cx="100" cy="118" r="34" fill="#5b6270"/><path d="M38 236c4-46 30-70 62-70s58 24 62 70z" fill="#5b6270"/>';
-    function svgCard(inner) {
-        var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#2a2f3a"/>' + inner + '</svg>';
+    function svgCard(inner, sq) {
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (sq ? '0 50 200 200' : '0 0 200 300') + '"><rect y="0" width="200" height="300" fill="#2a2f3a"/>' + inner + '</svg>';
         return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     }
     function tile(ico, txt, act) {
-        return { id: -1, title: txt, gender: 0, kg_action: act, img: svgCard(ico) };
+        return { id: -1, title: txt, gender: 0, kg_action: act, img: svgCard(ico, true) };
     }
     var NOPHOTO = null;
     function tmdbUrl(path, extra) {
@@ -590,7 +591,7 @@
     // джерело для екранів «Особи»
     var KGP = {
         category: function (params, oncomplete, onerror) {
-            var rows = [{ title: 'Пошук', results: [tile(ICO_SEARCH, 'Знайти', 'type'), tile(ICO_MIC, 'Голосом / AI', 'voice')] }];
+            var rows = [{ title: 'Пошук', results: [tile(ICO_SEARCH, 'Знайти', 'type'), tile(ICO_MIC, 'Голос / AI', 'voice')] }];
             var restRows = null, waiting = null;
             var fill = function (idx) {
                 restRows = [];
