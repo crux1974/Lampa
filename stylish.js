@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12022249';
+    var SUI_VERSION = '3.0.12031118';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4361,7 +4361,14 @@
                 var inp = searchInput(); if (inp.length) inp.val(t); else $('.search__input').addClass('filled').text(t);
                 putSearch(t);
             };
-            window.__kgVoiceErr = function () { var inp = searchInput(); if (inp.length) try { inp[0].focus(); } catch (x) { } };
+            window.__kgVoicePart = function (t) { t = trim(t || ''); if (!t) return; var inp = searchInput(); if (inp.length) inp.val(t); else $('.search__input').addClass('filled').text(t); };
+            window.__kgVoiceReady = function () { Lampa.Noty.show('🎤 Говоріть…'); };
+            window.__kgVoiceErr = function (e) {
+                e = String(e || '');
+                if (e === 'perm') Lampa.Noty.show('Дозвольте застосунку мікрофон (Налаштування телефону → Застосунки → Каганець UA → Дозволи)');
+                else if (e === '7' || e === '6') Lampa.Noty.show('Нічого не почуто — натисніть ще раз');
+                else { var inp = searchInput(); if (inp.length) try { inp[0].focus(); } catch (x) { } }
+            };
             try { KgApp.voice(srLang()); return true; } catch (x) { }
         }
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -8160,12 +8167,14 @@
     }
     function ukPoster(card) {
         var p = card.__ukPoster, img = card.querySelector('.card__img');
-        if (!p || !img) return;
+        if (!p || !img || card.__ukPosterBad) return;
         var src = img.getAttribute('src') || '';
-        if (!src || src.indexOf(p) >= 0 || src.indexOf('image.tmdb.org') < 0 && src.indexOf('/t/p/') < 0) return;
-        var m = src.match(/\/t\/p\/([a-z0-9]+)\//), size = m ? m[1] : 'w300';
-        var u = 'https://image.tmdb.org/t/p/' + size + p;
-        try { if (Lampa.TMDB && Lampa.TMDB.image) u = Lampa.TMDB.image('t/p/' + size + p); } catch (e) { }
+        if (!src || src.indexOf(p) >= 0) return;
+        // міняємо лише назву файлу в тому ж посиланні, яке побудувала Lampa (з її проксі/дзеркалом картинок)
+        var m = src.match(/^(.*\/t\/p\/[a-z0-9_]+)\/+[^\/?#]+(.*)$/i);
+        if (!m) return;
+        var u = m[1] + '/' + p.replace(/^\/+/, '') + m[2];
+        img.onerror = function () { card.__ukPosterBad = true; img.onerror = null; img.setAttribute('src', src); };
         img.setAttribute('src', u);
     }
     var UK_LINES = {
