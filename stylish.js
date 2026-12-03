@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12031810';
+    var SUI_VERSION = '3.0.12031820';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8080,7 +8080,7 @@
 
     /* ---------------- CSS ---------------- */
     var CSS = [
-        '.kg-actors .items-line:first-child .items-line__head{display:none}.kg-actors .items-line:first-child .card{width:9em!important;margin-right:.6em}.kg-actors .items-line:first-child .card__view{padding-bottom:26.7%!important;border-radius:2em;margin-bottom:0}.kg-actors .items-line:first-child .card__img{border-radius:2em}.kg-actors .items-line:first-child .card__title,.kg-actors .items-line:first-child .card__age{display:none}.kg-actors .items-line:first-child .card.focus .card__view::after,.kg-actors .items-line:first-child .card.hover .card__view::after{border-radius:2.3em}',
+        '.kg-actors .items-line:first-child .items-line__head{display:none}.kg-actors .card.kg-chip{width:9em!important;margin-right:.6em!important;padding:0!important}.kg-actors .kg-chip .card__view{padding-bottom:26.7%!important;border-radius:2em;margin-bottom:0}.kg-actors .kg-chip .card__img{border-radius:2em}.kg-actors .kg-chip .card__title,.kg-actors .kg-chip .card__age,.kg-actors .kg-chip .card__promo{display:none}.kg-actors .kg-chip.focus .card__view::after,.kg-actors .kg-chip.hover .card__view::after{border-radius:2.3em}.kg-chip-br{flex-basis:100%;width:100%;height:.5em;grid-column:1/-1}',
         '.kg-actors .card__type,.kg-actors .ifx-pill,.kg-actors .card__vote{display:none!important}',
         '.sui-hol{position:relative;width:1.9em;height:1.9em;display:flex;align-items:center;justify-content:center;--hc:#ffd54a}',
         '.sui-hol__e{font-size:1.25em;line-height:1;position:relative;z-index:2}',
@@ -8285,6 +8285,24 @@
         var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 80"><rect width="300" height="80" rx="40" fill="' + bg + '"/>' + body.replace(/="C"/g, '="' + fg + '"') + '</svg>';
         return { id: -1, title: '', gender: 0, kg_action: act, img: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) };
     }
+    function chips() {
+        var en = pLang() === 'en';
+        var l = [chip(CH_LENS, 'Пошук', 'type'), chip(CH_MIC, 'Голос AI', 'voice'), chip('', 'Імена EN', 'lang_en', en), chip('', 'Імена UA', 'lang_uk', !en)];
+        l.forEach(function (c, i) { c.id = -1 - i; });
+        return l;
+    }
+    // позначаємо плашки класом (і в рядах, і в сітці «Ще»), щоб показати їх маленькими
+    function markChips(root) {
+        var mark = function () {
+            var last = null;
+            root.find('.card').each(function () {
+                if (this.card_data && this.card_data.kg_action) { if (!$(this).hasClass('kg-chip')) $(this).addClass('kg-chip'); last = this; }
+            });
+            if (last && ($(last).parent().hasClass('category-full') || $(last).parent().hasClass('mapping--grid')) && !$(last).next().hasClass('kg-chip-br')) $(last).after('<div class="kg-chip-br"></div>');
+        };
+        mark();
+        try { var mo = new MutationObserver(mark); mo.observe(root[0], { childList: true, subtree: true }); setTimeout(function () { mo.disconnect(); }, 20000); } catch (e) { }
+    }
     function pLang() { try { return localStorage.getItem('kg_persons_lang') === 'en' ? 'en' : 'uk'; } catch (e) { return 'uk'; } }
     function tmdbUrl(path, extra) {
         var u = path + (path.indexOf('?') < 0 ? '?' : '&') + 'api_key=' + Lampa.TMDB.key() + '&language=' + (pLang() === 'en' ? 'en-US' : (Lampa.Storage.field('tmdb_lang') || 'uk')) + (extra || '');
@@ -8416,8 +8434,7 @@
     // джерело для екранів «Особи»
     var KGP = {
         category: function (params, oncomplete, onerror) {
-            var en = pLang() === 'en';
-            var rows = [{ title: '', results: [chip(CH_LENS, 'Пошук', 'type'), chip(CH_MIC, 'Голос AI', 'voice'), chip('', 'Імена EN', 'lang_en', en), chip('', 'Імена UA', 'lang_uk', !en)] }];
+            var rows = [{ title: '', results: chips() }];
             var restRows = null, waiting = null;
             var fill = function (idx) {
                 restRows = [];
@@ -8436,7 +8453,7 @@
             var popular = function () {
                 tmdbGet('person/popular', '&page=1', function (j) {
                     var r = (j.results || []).filter(function (p) { return !p.adult; }).map(pMini);
-                    if (r.length) rows.push({ title: 'Популярні зараз', results: r, total_pages: Math.min(500, j.total_pages || 500), url: 'person/popular', source: 'tmdb' });
+                    if (r.length) rows.push({ title: 'Популярні зараз', results: r, total_pages: Math.min(500, j.total_pages || 500), url: 'popular', source: 'kgp' });
                     oncomplete(rows);
                     personsIndex(fill);
                 });
@@ -8456,8 +8473,13 @@
         list: function (params, oncomplete, onerror) {
             var page = params.page || 1, per = 20;
             var give = function (arr) {
-                oncomplete({ results: arr.slice((page - 1) * per, page * per), page: page, total_pages: Math.max(1, Math.ceil(arr.length / per)), total_results: arr.length });
+                var r = arr.slice((page - 1) * per, page * per);
+                oncomplete({ results: page === 1 ? chips().concat(r) : r, page: page, total_pages: Math.max(1, Math.ceil(arr.length / per)), total_results: arr.length });
             };
+            if (params.url === 'popular') return tmdbGet('person/popular', '&page=' + page, function (j) {
+                var r = (j.results || []).filter(function (p) { return !p.adult && p.profile_path; }).map(pMini);
+                oncomplete({ results: page === 1 ? chips().concat(r) : r, page: page, total_pages: Math.min(500, j.total_pages || 1), total_results: j.total_results || 0 });
+            });
             if (params.url === 'find') return personFind(decodeURIComponent(params.query || ''), function (l) { if (l.length || page > 1) give(l); else { Lampa.Noty.show('Нікого не знайдено'); give([]); } });
             personsIndex(function (idx) {
                 if (params.url === 'crew') return give(idx.filter(function (p) { return p.known_for_department !== 'Acting' && p.profile_path; }).sort(function (a, b) { return b.popularity - a.popularity; }));
@@ -8479,7 +8501,7 @@
             if (e.type === 'action' && e.action === 'myperson') { e.abort(); personsOpen(); }
         });
         Lampa.Listener.follow('activity', function (e) {
-            if (e.type === 'start' && e.object && e.object.kg_actors) { try { e.object.activity.render().addClass('kg-actors'); } catch (er) { } }
+            if (e.type === 'start' && e.object && (e.object.kg_actors || e.object.source === 'kgp')) { try { var r = e.object.activity.render(); r.addClass('kg-actors'); markChips(r); } catch (er) { } }
         });
         // картки людей → сторінка особи; плитки пошуку → пошук
         var A = Lampa.Activity;
@@ -8491,7 +8513,7 @@
                 if (c && c.kg_action) {
                     if (c.kg_action === 'lang_en' || c.kg_action === 'lang_uk') {
                         var l = c.kg_action === 'lang_en' ? 'en' : 'uk';
-                        if (l !== pLang()) { try { localStorage.setItem('kg_persons_lang', l); } catch (e) { } Lampa.Activity.replace({ url: '', title: 'Особи', component: 'category', source: 'kgp', page: 1, kg_actors: true }); }
+                        if (l !== pLang()) { try { localStorage.setItem('kg_persons_lang', l); } catch (e) { } var cur = Lampa.Activity.active() || {}; if (/^letter\//.test(cur.url || '')) cur = {}; Lampa.Activity.replace({ url: cur.url || '', query: cur.query, title: cur.title || 'Особи', component: cur.component || 'category', source: 'kgp', page: 1, kg_actors: true }); }
                         return;
                     }
                     if (c.kg_action === 'voice') personVoice(personsSearchOpen); else personType(personsSearchOpen);
