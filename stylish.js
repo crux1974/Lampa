@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12031236';
+    var SUI_VERSION = '3.0.12031743';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8261,12 +8261,19 @@
 
     /* ---------------- «Особи»: усі люди кіно за абеткою + пошук (текст, голос, AI) ---------------- */
     var UA_ABC = 'АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЮЯ', LAT_ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    var PIDX_KEY = 'kg_persons_idx1', PIDX_PAGES = 150, pIdx = null, pIdxWait = [];
-    function tile(ico, txt, act) {
-        var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" rx="16" fill="#2a2f3a"/>' +
-            '<text x="100" y="185" font-size="100" text-anchor="middle">' + ico + '</text></svg>';
-        return { id: -1, title: txt, gender: 0, kg_action: act, img: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) };
+    var PIDX_KEY = 'kg_persons_idx2', PIDX_PAGES = 150, pIdx = null, pIdxWait = [];
+    var ICO_SEARCH = '<circle cx="92" cy="132" r="38" fill="none" stroke="#fff" stroke-width="12"/><path d="M120 160l32 32" stroke="#fff" stroke-width="14" stroke-linecap="round"/>';
+    var ICO_MIC = '<rect x="78" y="88" width="44" height="78" rx="22" fill="#fff"/><path d="M60 140a40 40 0 0 0 80 0M100 180v26M78 206h44" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/>' +
+        '<path d="M150 82l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" fill="#fff"/>';
+    var ICO_PERSON = '<circle cx="100" cy="118" r="34" fill="#5b6270"/><path d="M38 236c4-46 30-70 62-70s58 24 62 70z" fill="#5b6270"/>';
+    function svgCard(inner) {
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#2a2f3a"/>' + inner + '</svg>';
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     }
+    function tile(ico, txt, act) {
+        return { id: -1, title: txt, gender: 0, kg_action: act, img: svgCard(ico) };
+    }
+    var NOPHOTO = null;
     function tmdbUrl(path, extra) {
         var u = path + (path.indexOf('?') < 0 ? '?' : '&') + 'api_key=' + Lampa.TMDB.key() + '&language=' + (Lampa.Storage.field('tmdb_lang') || 'uk') + (extra || '');
         return Lampa.TMDB.api(u);
@@ -8276,7 +8283,8 @@
         net.timeout(15000);
         net.silent(tmdbUrl(path, extra), ok, fail || function () { ok({}); });
     }
-    function pMini(p) { return { id: p.id, name: p.name, original_name: p.original_name, profile_path: p.profile_path || '', known_for_department: p.known_for_department || 'Acting', gender: p.gender || 0, popularity: p.popularity || 0, source: 'tmdb' }; }
+    function pMini(p) { var o = { id: p.id, name: p.name, original_name: p.original_name, profile_path: p.profile_path || '', known_for_department: p.known_for_department || 'Acting', gender: p.gender || 0, popularity: p.popularity || 0, source: 'tmdb' };
+        return o; }
     function letterOf(n) {
         var c = (n || '').trim().charAt(0).toUpperCase();
         c = ({ 'Ё': 'Е', 'Э': 'Е', 'Ы': 'И', 'Ъ': 'Ь' })[c] || c;
@@ -8344,7 +8352,7 @@
         var add = function (j) { (j.results || []).forEach(function (p) { if (!found[p.id] && !p.adult) { found[p.id] = pMini(p); order.push(p.id); } }); };
         var fin = function () {
             if (--left > 0) return;
-            var list = order.map(function (id) { return found[id]; });
+            var list = order.map(function (id) { var o = found[id]; if (!o.profile_path) o.img = NOPHOTO || (NOPHOTO = svgCard(ICO_PERSON)); return o; });
             list.sort(function (a, b) { return b.popularity - a.popularity; });
             cb(list);
         };
@@ -8394,15 +8402,15 @@
     // джерело для екранів «Особи»
     var KGP = {
         category: function (params, oncomplete, onerror) {
-            var rows = [{ title: 'Пошук', results: [tile('🔍', 'Знайти', 'type'), tile('🎤', 'Голосом / AI', 'voice')] }];
+            var rows = [{ title: 'Пошук', results: [tile(ICO_SEARCH, 'Знайти', 'type'), tile(ICO_MIC, 'Голосом / AI', 'voice')] }];
             var restRows = null, waiting = null;
             var fill = function (idx) {
                 restRows = [];
                 var pop = idx.slice().sort(function (a, b) { return b.popularity - a.popularity; });
-                var dir = pop.filter(function (p) { return p.known_for_department !== 'Acting'; });
+                var dir = pop.filter(function (p) { return p.known_for_department !== 'Acting' && p.profile_path; });
                 if (dir.length) restRows.push({ title: 'Режисери, сценаристи та інші', results: dir.slice(0, 20), total_pages: Math.ceil(dir.length / 20), url: 'crew', source: 'kgp' });
                 var groups = {};
-                idx.forEach(function (p) { var l = letterOf(p.name); (groups[l] = groups[l] || []).push(p); });
+                idx.forEach(function (p) { if (!p.profile_path) return; var l = letterOf(p.name); (groups[l] = groups[l] || []).push(p); });
                 (UA_ABC + LAT_ABC).split('').forEach(function (l) {
                     if (!groups[l]) return;
                     var g = groups[l].sort(sortName);
@@ -8437,9 +8445,9 @@
             };
             if (params.url === 'find') return personFind(decodeURIComponent(params.query || ''), function (l) { if (l.length || page > 1) give(l); else { Lampa.Noty.show('Нікого не знайдено'); give([]); } });
             personsIndex(function (idx) {
-                if (params.url === 'crew') return give(idx.filter(function (p) { return p.known_for_department !== 'Acting'; }).sort(function (a, b) { return b.popularity - a.popularity; }));
+                if (params.url === 'crew') return give(idx.filter(function (p) { return p.known_for_department !== 'Acting' && p.profile_path; }).sort(function (a, b) { return b.popularity - a.popularity; }));
                 var l = (params.url || '').split('/')[1];
-                give(idx.filter(function (p) { return letterOf(p.name) === l; }).sort(sortName));
+                give(idx.filter(function (p) { return p.profile_path && letterOf(p.name) === l; }).sort(sortName));
             });
         },
         full: function (p, a, b) { Lampa.Api.sources.tmdb.full(p, a, b); },
@@ -8478,6 +8486,37 @@
         setTimeout(function () { personsIndex(function () { }); }, 20000);   // індекс заздалегідь, у фоні
     }
 
+    /* ---------------- Ключ Gemini зберігається на своєму сервері (не злітає після перевстановлення) ---------------- */
+    function aiKeySync() {
+        var id = '', pulling = false;
+        try { id = localStorage.getItem('srv_device_id') || ''; } catch (e) { }
+        if (!id || !/^https?:$/.test(location.protocol)) return;
+        var cur = function () { return (Lampa.Storage.get('sui_ai_key', '') + '').trim(); };
+        var push = function (k) {
+            try {
+                var x = new XMLHttpRequest();
+                x.open('POST', '/jm/aikey', true);
+                x.setRequestHeader('Content-Type', 'application/json');
+                x.send(JSON.stringify({ box_mac: id, key: k }));
+            } catch (e) { }
+        };
+        try {
+            var x = new XMLHttpRequest();
+            x.open('GET', '/jm/aikey?box_mac=' + encodeURIComponent(id), true);
+            x.timeout = 10000;
+            x.onload = function () {
+                var d = {}; try { d = JSON.parse(x.responseText); } catch (e) { return; }
+                if (!d.ok) return;
+                if (d.key && !cur()) { pulling = true; Lampa.Storage.set('sui_ai_key', d.key); pulling = false; }
+                else if (!d.key && cur()) push(cur());
+            };
+            x.send();
+        } catch (e) { }
+        Lampa.Storage.listener.follow('change', function (e) {
+            if (e.name === 'sui_ai_key' && !pulling) push(cur());
+        });
+    }
+
     /* ---------------- Налаштування ---------------- */
     function settings() {
         Lampa.Template.add('settings_' + SX, '<div></div>');
@@ -8513,6 +8552,7 @@
         watchTorrents();
         ukStart();
         try { actorsStart(); } catch (e) { }
+        setTimeout(function () { try { aiKeySync(); } catch (e) { } }, 4000);
         setTimeout(holRender, 1500);
         setInterval(holRender, 30 * 60 * 1000);
     }
