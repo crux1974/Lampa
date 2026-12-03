@@ -268,6 +268,7 @@
 
     /* ---------------- CSS ---------------- */
     var CSS = [
+        '.kg-actors .card__type{display:none!important}',
         '.sui-hol{position:relative;width:1.9em;height:1.9em;display:flex;align-items:center;justify-content:center;--hc:#ffd54a}',
         '.sui-hol__e{font-size:1.25em;line-height:1;position:relative;z-index:2}',
         '.sui-hol>i{display:none}',
@@ -420,6 +421,7 @@
             card.classList.add('kg-uk');
             var d = card.card_data;
             if (!d) return;
+            if (d.known_for_department || d.known_for || (d.profile_path !== undefined && !d.poster_path) || d.gender !== undefined) return; // особа, не фільм
             var id, type, shown;
             if (d.card_id && !isNaN(+d.card_id)) { // Shots: кліп, а фільм — у card_id / card_type
                 id = d.card_id; type = d.card_type === 'tv' ? 'tv' : 'movie'; shown = d.card_title;
@@ -445,6 +447,51 @@
     }
     function ukStart() { setInterval(ukScan, 1000); setTimeout(ukScan, 300); }
 
+    /* ---------------- Меню «Актори» + пошук актора ---------------- */
+    var ACT_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M2 21v-1a7 7 0 0 1 11.5-5.4"/><circle cx="17.5" cy="17.5" r="3"/><path d="M20 20l2 2"/></svg>';
+    function actorsOpen(q) {
+        var o = { url: 'person/popular', title: 'Актори', component: 'category_full', source: 'tmdb', page: 1, kg_actors: true };
+        if (q) { o.url = 'search/person'; o.query = encodeURIComponent(q); o.title = 'Актори: ' + q; }
+        Lampa.Activity.push(o);
+    }
+    function actorsSearch() {
+        Lampa.Input.edit({ title: 'Пошук актора', value: '', free: true, nosave: true }, function (v) {
+            v = (v || '').trim();
+            if (v) actorsOpen(v); else Lampa.Controller.toggle('content');
+        });
+    }
+    function actorsStart() {
+        if (!on('actors_menu', true)) return;
+        // пункт меню одразу після «Особи»
+        if (!$('.menu .menu__item[data-action="kg_actors"]').length) {
+            var item = Lampa.Menu.addButton(ACT_ICO, 'Актори', function () { actorsOpen(); }).attr('data-action', 'kg_actors');
+            var after = $('.menu .menu__item[data-action="myperson"]');
+            if (after.length) after.after(item);
+        }
+        // кнопка пошуку в шапці — лише на екрані «Актори»
+        var btn = $('<div class="head__action selector kg-actor-search hide">' + ACT_ICO + '</div>');
+        Lampa.Head.addElement ? Lampa.Head.addElement(btn, actorsSearch) : ($('.head__actions').prepend(btn), btn.on('hover:enter', actorsSearch));
+        Lampa.Listener.follow('activity', function (e) {
+            if (e.type !== 'start') return;
+            var a = !!(e.object && e.object.kg_actors);
+            btn.toggleClass('hide', !a);
+            if (a) { try { e.object.activity.render().addClass('kg-actors'); } catch (er) { } }
+        });
+        // картка особи в категорії → сторінка актора (а не «фільм»)
+        var A = Lampa.Activity;
+        if (!A.__kgActors) {
+            A.__kgActors = true;
+            var push = A.push;
+            A.push = function (o) {
+                var c = o && o.component === 'full' && o.card;
+                if (c && !c.poster_path && !c.media_type && (c.known_for_department || c.known_for || c.profile_path !== undefined)) {
+                    return push.call(A, { url: '', title: Lampa.Lang.translate('title_person'), component: 'actor', id: c.id, source: 'tmdb', job: (c.known_for_department || 'acting').toLowerCase() });
+                }
+                return push.apply(A, arguments);
+            };
+        }
+    }
+
     /* ---------------- Налаштування ---------------- */
     function settings() {
         Lampa.Template.add('settings_' + SX, '<div></div>');
@@ -462,6 +509,7 @@
         add({ component: SX, param: { name: P + 'h3', type: 'title' }, field: { name: 'Назви' } });
         add({ component: SX, param: { name: P + 'uk_titles', type: 'trigger', 'default': true }, field: { name: 'Українські назви замість російських', description: 'В історії, закладках, стрічках — назва з TMDB українською (якщо є). Англійські назви не змінюються' } });
         add({ component: SX, param: { name: P + 'uk_posters', type: 'trigger', 'default': true }, field: { name: 'Українські постери замість російських', description: 'Для таких карток постер з TMDB: український → англійський → без тексту' } });
+        add({ component: SX, param: { name: P + 'actors_menu', type: 'trigger', 'default': true }, field: { name: 'Пункт «Актори» в меню', description: 'Усі популярні актори з TMDB (до 10 000, гортаються сторінками) + кнопка пошуку актора вгорі. Діє після перезапуску' } });
         add({ component: SX, param: { name: P + 'h2', type: 'title' }, field: { name: 'Бейджі в торентах' } });
         add({ component: SX, param: { name: P + 'bdg_on', type: 'trigger', 'default': true }, field: { name: 'Показувати бейджі', description: 'Значки 4K, HDR, Dolby Vision, Atmos, кодек, джерело — під назвою роздачі' }, onChange: rescan });
         var sv = {};
@@ -478,6 +526,7 @@
         try { if (window.__suiMemClear) window.__suiMemClear(); } catch (e) { }
         watchTorrents();
         ukStart();
+        try { actorsStart(); } catch (e) { }
         setTimeout(holRender, 1500);
         setInterval(holRender, 30 * 60 * 1000);
     }
