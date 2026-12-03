@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12031923';
+    var SUI_VERSION = '3.0.12031930';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8698,6 +8698,7 @@
     // немає звуку (AC3/E-AC3/DTS, яких пристрій не декодує) — пропонуємо іншу доріжку або інший плеєр
     function audioCheck() {
         var v = NB.v;
+        if (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen')) return;   // у ТВ звук декодує сам телевізор — лічильник браузера тут неточний
         if (!v || v.paused || v.muted || v.currentTime < 2 || typeof v.webkitAudioDecodedByteCount !== 'number') return;
         if (v.webkitAudioDecodedByteCount > 0 || NB.audioWarned === NB.src) return;
         NB.audioWarned = NB.src;
@@ -8751,9 +8752,39 @@
             var body = $(e.body);
             var first = body.find('.settings-param, .settings-param-title').first();
             var ti = body.find('.settings-param-title').filter(function () { return $(this).text().trim() === 'Вибір плеєра'; });
-            var order = ti.toArray().concat(body.find('[data-name^="kg_player"]').toArray());
+            var order = ti.toArray().concat(body.find('[data-name^="kg_player"],[data-name="kg_dts_skip"]').toArray());
             if (order.length && first.length && order[0] !== first[0]) $(order).insertBefore(first);
             body.find('[data-name="player"],[data-name="player_torrent"],[data-name="player_iptv"]').hide();
+        });
+    }
+
+    /* ---------------- LG без DTS: одразу вмикаємо доріжку, яку телевізор відтворює ---------------- */
+    function dtsOff() {
+        var m = Lampa.Storage.get('kg_dts_skip', 'auto') + '';
+        if (m === 'yes') return true;
+        if (m === 'no') return false;
+        var v = window.webOS && webOS.sdk_version ? parseFloat(webOS.sdk_version) : 0;
+        return !v || (v >= 5 && v < 8) || v >= 10;          // webOS 5–7 (2020–2022) і 10+ (2025+) — без DTS
+    }
+    function isDts(t) { return /dts|dca/i.test(String(t && (t.codec || (t.extra && t.extra.fourCC)) || '')); }
+    function dtsStart() {
+        if (!Lampa.Platform.is('webos')) return;
+        Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_dts_skip', type: 'select', values: { auto: 'Автоматично (за моделлю ТВ)', yes: 'Завжди перемикати', no: 'Не перемикати' }, 'default': 'auto' }, field: { name: 'Доріжки DTS', description: 'Якщо телевізор не відтворює DTS, одразу вмикається інша доріжка зі звуком' } });
+        Lampa.PlayerVideo.listener.follow('webos_tracks', function (e) {
+            var tracks = e && e.tracks;
+            if (!tracks || !tracks.length || !dtsOff()) return;
+            setTimeout(function () {
+                var cur = null;
+                for (var i = 0; i < tracks.length; i++) if (tracks[i].selected) cur = tracks[i];
+                if (!cur) cur = tracks[0];
+                if (!isDts(cur)) return;
+                var ok = tracks.filter(function (t) { return !isDts(t); });
+                if (!ok.length) return Lampa.Noty.show('У цьому файлі лише звук DTS — телевізор його не відтворює');
+                var lang = /^(uk|ukr)$/i, alt = ok.filter(function (t) { return lang.test(t.language || '') || /укр|ukr/i.test(t.label || t.title || ''); })[0] || ok[0];
+                tracks.forEach(function (t) { t.selected = false; });
+                alt.enabled = true; alt.selected = true;
+                Lampa.Noty.show('DTS телевізор не відтворює — увімкнено іншу доріжку' + (alt.label || alt.language ? ': ' + (alt.label || alt.language) : ''));
+            }, 1500);
         });
     }
 
@@ -8794,6 +8825,7 @@
         try { actorsStart(); } catch (e) { }
         try { nbStart(); } catch (e) { }
         try { playersStart(); } catch (e) { }
+        try { dtsStart(); } catch (e) { }
         setTimeout(function () { try { aiKeySync(); } catch (e) { } }, 4000);
         setTimeout(holRender, 1500);
         setInterval(holRender, 30 * 60 * 1000);
