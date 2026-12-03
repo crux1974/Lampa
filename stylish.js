@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12031820';
+    var SUI_VERSION = '3.0.12031829';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8559,6 +8559,83 @@
         });
     }
 
+    /* ---------------- Відео на весь екран без чорних смуг (без спотворення) ---------------- */
+    var NB = { v: null, src: '', bars: null, timers: [] };
+    function nbMode() {
+        var tv = Lampa.Platform.is('webos') || Lampa.Platform.is('tizen') || Lampa.Platform.is('android') && !/Mobile/.test(navigator.userAgent);
+        return Lampa.Storage.get(P + 'nobars', tv ? 'full' : 'off') + '';
+    }
+    // шукаємо чорні смуги, «вшиті» в саме відео (часто в рипах 16:9 з кіно 2.39)
+    function nbDetect(v) {
+        try {
+            var W = 160, H = 180, c = document.createElement('canvas'); c.width = W; c.height = H;
+            var x = c.getContext('2d'); x.drawImage(v, 0, 0, W, H);
+            var d = x.getImageData(0, 0, W, H).data, row = [], col = [], all = 0, i, j;
+            for (j = 0; j < H; j++) row[j] = 0;
+            for (i = 0; i < W; i++) col[i] = 0;
+            for (j = 0; j < H; j++) for (i = 0; i < W; i++) {
+                var k = (j * W + i) * 4, l = 0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2];
+                if (l > row[j]) row[j] = l; if (l > col[i]) col[i] = l; if (l > all) all = l;
+            }
+            if (all < 40) return null;                       // темна сцена або телевізор не дає кадр — не вгадуємо
+            var dark = function (a) { return a < 30; }, t = 0, b = 0, le = 0, r = 0;
+            while (t < H / 2 && dark(row[t])) t++;
+            while (b < H / 2 && dark(row[H - 1 - b])) b++;
+            while (le < W / 2 && dark(col[le])) le++;
+            while (r < W / 2 && dark(col[W - 1 - r])) r++;
+            var o = { t: t / H, b: b / H, l: le / W, r: r / W };
+            ['t', 'b', 'l', 'r'].forEach(function (q) { if (o[q] < 0.025 || o[q] > 0.3) o[q] = 0; });
+            return o;
+        } catch (e) { return null; }                        // кадр недоступний (CORS) — працюємо лише за форматом відео
+    }
+    function nbApply() {
+        var v = NB.v;
+        if (!v || !v.videoWidth || !document.body.contains(v)) return;
+        var m = nbMode();
+        if (m === 'off' || Lampa.Storage.get('player_size', 'default') !== 'default') {
+            if (v.__kgnb) { v.__kgnb = false; $(v).css({ marginLeft: '', marginTop: '', width: window.innerWidth + 'px', height: window.innerHeight + 'px', objectFit: 'contain', maxWidth: '', maxHeight: '' }); }
+            return;
+        }
+        v.__kgnb = true;
+        var W = window.innerWidth, H = window.innerHeight, vw = v.videoWidth, vh = v.videoHeight;
+        var b = NB.bars || { t: 0, b: 0, l: 0, r: 0 };
+        var cw = vw * (1 - b.l - b.r), ch = vh * (1 - b.t - b.b);
+        var kfit = Math.min(W / cw, H / ch), kfill = Math.max(W / cw, H / ch);
+        var k = m === 'soft' ? Math.min(kfill, kfit * 1.15) : kfill * (NB.bars && (b.t || b.b || b.l || b.r) ? 1.01 : 1);
+        var nw = vw * k, nh = vh * k;
+        $(v).css({
+            width: Math.round(nw) + 'px', height: Math.round(nh) + 'px',
+            marginLeft: Math.round((W - nw) / 2 - (b.l - b.r) / 2 * nw) + 'px',
+            marginTop: Math.round((H - nh) / 2 - (b.t - b.b) / 2 * nh) + 'px',
+            transform: 'none', objectFit: 'fill', maxWidth: 'none', maxHeight: 'none'
+        });
+        $(v).parent().css('overflow', 'hidden');
+    }
+    function nbSample() {
+        var o = NB.v && nbDetect(NB.v);
+        if (!o) return;
+        // смуга має бути в усіх пробах (так темні сцени не обманюють)
+        NB.bars = NB.bars ? { t: Math.min(NB.bars.t, o.t), b: Math.min(NB.bars.b, o.b), l: Math.min(NB.bars.l, o.l), r: Math.min(NB.bars.r, o.r) } : o;
+        nbApply();
+    }
+    function nbStart() {
+        try {
+            Lampa.PlayerVideo.listener.follow('videosize', function () {
+                var v = document.querySelector('.player-video__video');
+                if (!v) return;
+                var src = v.currentSrc || v.src || '';
+                if (v !== NB.v || src !== NB.src) {
+                    NB.v = v; NB.src = src; NB.bars = null; NB.applied = '';
+                    NB.timers.forEach(clearTimeout);
+                    NB.timers = [3000, 8000, 15000, 30000].map(function (t) { return setTimeout(nbSample, t); });
+                }
+                var key = v.videoWidth + 'x' + v.videoHeight + JSON.stringify(NB.bars) + window.innerWidth;
+                if (NB.applied !== key) { NB.applied = key; nbApply(); }
+            });
+            Lampa.Listener.follow('resize_end', function () { setTimeout(nbApply, 50); });
+        } catch (e) { }
+    }
+
     /* ---------------- Налаштування ---------------- */
     function settings() {
         Lampa.Template.add('settings_' + SX, '<div></div>');
@@ -8576,6 +8653,7 @@
         add({ component: SX, param: { name: P + 'h3', type: 'title' }, field: { name: 'Назви' } });
         add({ component: SX, param: { name: P + 'uk_titles', type: 'trigger', 'default': true }, field: { name: 'Українські назви замість російських', description: 'В історії, закладках, стрічках — назва з TMDB українською (якщо є). Англійські назви не змінюються' } });
         add({ component: SX, param: { name: P + 'uk_posters', type: 'trigger', 'default': true }, field: { name: 'Українські постери замість російських', description: 'Для таких карток постер з TMDB: український → англійський → без тексту' } });
+        add({ component: SX, param: { name: P + 'nobars', type: 'select', values: { off: 'Вимкнено (як у Лампі)', full: 'Весь екран без смуг', soft: 'М’яко: менше смуг, менше обрізання' }, 'default': (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen')) ? 'full' : 'off' }, field: { name: 'Відео без чорних смуг', description: 'Заповнює екран, зберігаючи пропорції (без розтягування). Прибирає й смуги, вшиті у відео. Працює, коли в плеєрі розмір «Звичайний»' }, onChange: function () { NB.applied = ''; nbApply(); } });
         add({ component: SX, param: { name: P + 'actors_menu', type: 'trigger', 'default': true }, field: { name: 'Розширені «Особи»', description: 'Особи в меню: пошук (текст, голос, AI), популярні, режисери, усі за абеткою, мої підписки. Діє після перезапуску' } });
         add({ component: SX, param: { name: P + 'h2', type: 'title' }, field: { name: 'Бейджі в торентах' } });
         add({ component: SX, param: { name: P + 'bdg_on', type: 'trigger', 'default': true }, field: { name: 'Показувати бейджі', description: 'Значки 4K, HDR, Dolby Vision, Atmos, кодек, джерело — під назвою роздачі' }, onChange: rescan });
@@ -8594,6 +8672,7 @@
         watchTorrents();
         ukStart();
         try { actorsStart(); } catch (e) { }
+        try { nbStart(); } catch (e) { }
         setTimeout(function () { try { aiKeySync(); } catch (e) { } }, 4000);
         setTimeout(holRender, 1500);
         setInterval(holRender, 30 * 60 * 1000);
