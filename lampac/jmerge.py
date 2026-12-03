@@ -75,6 +75,25 @@ def save_friends(ids):
 
 
 NAMES = os.environ.get("NAMES", "/var/lib/jmerge/names.json")
+AIKEY = os.environ.get("AIKEY", "/var/lib/jmerge/aikey")
+
+
+def aikey_get():
+    try:
+        with open(AIKEY, encoding="utf-8") as f:
+            return f.read().strip()
+    except Exception:
+        return ""
+
+
+def aikey_set(v):
+    v = (v or "").strip()
+    if len(v) > 200 or any(c.isspace() for c in v):
+        return False
+    fd = os.open(AIKEY, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(v + "\n")
+    return True
 NAME_RE = re.compile(r"[^0-9A-Za-zА-Яа-яІіЇїЄєҐґЁёЫыЭэЪъ .,'’()_+-]")
 
 
@@ -480,6 +499,29 @@ class Handler(BaseHTTPRequestHandler):
         out = {"id": me, "locked": is_locked(), "allowed": allowed or not is_locked(), "owner": me in own}
         self.reply(200, json.dumps(out).encode("utf-8"), "application/json; charset=utf-8")
 
+    def aikey_api(self, params):
+        # ключ Gemini зберігається на сервері: читати можуть свої й друзі, змінювати — лише свої
+        me = (params.get("box_mac") or [""])[0].strip().lower()
+        own = owners_list()
+        if not me or not (me in own or me in friends_list() or not own):
+            return self.reply(403, b'{"ok":false}', "application/json")
+        self.reply(200, json.dumps({"ok": True, "key": aikey_get()}).encode("utf-8"), "application/json; charset=utf-8")
+
+    def do_POST(self):
+        if not self.path.startswith("/jm/aikey"):
+            return self.reply(404, b"not found", "text/plain")
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            data = json.loads(self.rfile.read(min(n, 4096)).decode("utf-8") or "{}")
+        except Exception:
+            return self.reply(400, b'{"ok":false}', "application/json")
+        me = str(data.get("box_mac") or "").strip().lower()
+        own = owners_list()
+        if not me or (own and me not in own):
+            return self.reply(403, b'{"ok":false}', "application/json")
+        ok = aikey_set(str(data.get("key") or ""))
+        self.reply(200 if ok else 400, json.dumps({"ok": ok}).encode("utf-8"), "application/json; charset=utf-8")
+
     def do_GET(self):
         qs = self.path.split("?", 1)[1] if "?" in self.path else ""
         params = urllib.parse.parse_qs(qs, keep_blank_values=True)
@@ -491,6 +533,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.lock_api(params)
         if self.path.startswith("/jm/whoami"):
             return self.whoami(params)
+        if self.path.startswith("/jm/aikey"):
+            return self.aikey_api(params)
         if self.path.startswith("/fxproxy/"):
             return self.fxproxy()
         if self.path.startswith("/jm/filmix/"):
