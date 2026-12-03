@@ -371,12 +371,14 @@
     }
     function ukPoster(card) {
         var p = card.__ukPoster, img = card.querySelector('.card__img');
-        if (!p || !img) return;
+        if (!p || !img || card.__ukPosterBad) return;
         var src = img.getAttribute('src') || '';
-        if (!src || src.indexOf(p) >= 0 || src.indexOf('image.tmdb.org') < 0 && src.indexOf('/t/p/') < 0) return;
-        var m = src.match(/\/t\/p\/([a-z0-9]+)\//), size = m ? m[1] : 'w300';
-        var u = 'https://image.tmdb.org/t/p/' + size + p;
-        try { if (Lampa.TMDB && Lampa.TMDB.image) u = Lampa.TMDB.image('t/p/' + size + p); } catch (e) { }
+        if (!src || src.indexOf(p) >= 0) return;
+        // міняємо лише назву файлу в тому ж посиланні, яке побудувала Lampa (з її проксі/дзеркалом картинок)
+        var m = src.match(/^(.*\/t\/p\/[a-z0-9_]+)\/+[^\/?#]+(.*)$/i);
+        if (!m) return;
+        var u = m[1] + '/' + p.replace(/^\/+/, '') + m[2];
+        img.onerror = function () { card.__ukPosterBad = true; img.onerror = null; img.setAttribute('src', src); };
         img.setAttribute('src', u);
     }
     var UK_LINES = {

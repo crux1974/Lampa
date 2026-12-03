@@ -5,6 +5,9 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.speech.RecognizerIntent;
+import android.speech.RecognitionListener;
+import android.speech.SpeechRecognizer;
+import android.content.pm.PackageManager;
 import org.json.JSONObject;
 import java.util.ArrayList;
 import android.graphics.Color;
@@ -37,7 +40,59 @@ public class MainActivity extends Activity {
     static final String[] PRESETS = { DEFAULT_URL, HOME_URL, "https://92-5-178-165.sslip.io", "http://lampa.mx" };
     static final String[] PRESET_NAMES = { "Сервер (будь-де)", "Вдома через роутер (з TorrServer)", "Сервер https", "lampa.mx" };
     WebView web;
-    static final int VOICE_REQ = 4711;
+    static final int VOICE_REQ = 4711, MIC_REQ = 4712;
+    SpeechRecognizer rec;
+    String pendingLang = null;
+
+    void js(String code) { if (web != null) web.evaluateJavascript(code, null); }
+
+    /* Голос без вікна Google: слухаємо самі, проміжний текст одразу показуємо в рядку пошуку */
+    void startListening(String lang) {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingLang = lang == null ? "" : lang;
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, MIC_REQ);
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { js("window.__kgVoiceErr&&window.__kgVoiceErr('none')"); return; }
+        try { if (rec != null) { rec.destroy(); rec = null; } } catch (Exception e) { }
+        rec = SpeechRecognizer.createSpeechRecognizer(this);
+        rec.setRecognitionListener(new RecognitionListener() {
+            public void onReadyForSpeech(Bundle b) { js("window.__kgVoiceReady&&window.__kgVoiceReady()"); }
+            public void onBeginningOfSpeech() { }
+            public void onRmsChanged(float v) { }
+            public void onBufferReceived(byte[] b) { }
+            public void onEndOfSpeech() { }
+            public void onEvent(int t, Bundle b) { }
+            public void onError(int e) { js("window.__kgVoiceErr&&window.__kgVoiceErr('" + e + "')"); }
+            public void onPartialResults(Bundle b) {
+                ArrayList<String> r = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (r != null && !r.isEmpty() && r.get(0) != null) js("window.__kgVoicePart&&window.__kgVoicePart(" + JSONObject.quote(r.get(0)) + ")");
+            }
+            public void onResults(Bundle b) {
+                ArrayList<String> r = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                String t = (r != null && !r.isEmpty() && r.get(0) != null) ? r.get(0) : "";
+                js("window.__kgVoice&&window.__kgVoice(" + JSONObject.quote(t) + ")");
+            }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        i.putExtra("android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 2000L);
+        i.putExtra("android.speech.extras.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 2000L);
+        if (lang != null && lang.length() > 0) i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+        try { rec.startListening(i); } catch (Exception e) { js("window.__kgVoiceErr&&window.__kgVoiceErr('start')"); }
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req != MIC_REQ) return;
+        if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED && pendingLang != null) startListening(pendingLang);
+        else js("window.__kgVoiceErr&&window.__kgVoiceErr('perm')");
+        pendingLang = null;
+    }
+
+    @Override protected void onDestroy() { try { if (rec != null) rec.destroy(); } catch (Exception e) { } super.onDestroy(); }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
@@ -78,7 +133,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         // Lampa блокує торренти в «чужих» Android-оболонках (вікно «встановіть APK»).
         // Прибираємо слово Android з User-Agent — тоді Lampa грає торренти вбудованим плеєром, як у браузері.
-        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.4.6");
+        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.4.7");
         CookieManager.getInstance().setAcceptCookie(true);
         if (Build.VERSION.SDK_INT >= 21) CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
@@ -89,22 +144,14 @@ public class MainActivity extends Activity {
             }
             /* Голос: системне розпізнавання Android (Google). Результат — у window.__kgVoice(текст) */
             @JavascriptInterface public boolean canVoice() {
-                try { return !getPackageManager().queryIntentActivities(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isEmpty(); }
+                try { return SpeechRecognizer.isRecognitionAvailable(MainActivity.this); }
                 catch (Exception e) { return false; }
             }
             @JavascriptInterface public void voice(final String lang) {
-                runOnUiThread(() -> {
-                    try {
-                        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                        if (lang != null && lang.length() > 0) { i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang); i.putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", new String[]{lang}); }
-                        i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Що хочете подивитися?");
-                        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-                        startActivityForResult(i, VOICE_REQ);
-                    } catch (Exception e) {
-                        web.evaluateJavascript("window.__kgVoiceErr&&window.__kgVoiceErr('none')", null);
-                    }
-                });
+                runOnUiThread(() -> startListening(lang));
+            }
+            @JavascriptInterface public void voiceStop() {
+                runOnUiThread(() -> { try { if (rec != null) rec.stopListening(); } catch (Exception e) { } });
             }
         }, "KgApp");
         web.setWebViewClient(new WebViewClient() {
