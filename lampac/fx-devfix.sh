@@ -20,4 +20,9 @@ echo "   $(echo "$Q" | sed -E 's/(user_dev_id=.{4})[^&]*/\1…/')"
 echo "2) Оновлюю сервіс активації"
 curl -fsSL -H 'Accept: application/vnd.github.raw' https://api.github.com/repos/crux1974/Lampa/contents/lampac/jmerge.py -o /opt/jmerge.py
 systemctl restart jmerge
-echo "Готово. На телевізорі: Налаштування → Filmix → «Вийти», потім «Активувати акаунт кодом»."
+echo "3) Оновлюю плагін Filmix і перезапускаю Lampac"
+LDIR=/opt/lampac-ng
+cp -a $LDIR/plugins/override/lampainit-invc.js /root/lampainit-invc.js.before-devfix 2>/dev/null || true
+curl -fsSL "https://raw.githubusercontent.com/crux1974/Lampa/main/lampac/lampainit-invc.js?v=$(date +%s)" -o $LDIR/plugins/override/lampainit-invc.js
+systemctl restart lampac
+echo "Готово. На телевізорі: перезапусти Каганець → Налаштування → Filmix → «Вийти», потім «Активувати акаунт кодом» → ще раз перезапусти Каганець."
