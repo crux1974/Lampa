@@ -756,6 +756,8 @@
     }
     function nbMode() {
         if (NB.player === 'inner') return Lampa.Storage.get('kg_nobars_inner', 'off') + '';
+        var tv = Lampa.Platform.is('webos') || Lampa.Platform.is('tizen');
+        if (tv) return (localStorage.getItem('kg_nobars_tv_on') === '1' ? Lampa.Storage.get('kg_nobars_kaganets', 'full') : 'off') + '';
         return Lampa.Storage.get('kg_nobars_kaganets', Lampa.Storage.get(P + 'nobars', 'full')) + '';
     }
     // шукаємо чорні смуги, «вшиті» в саме відео (часто в рипах 16:9 з кіно 2.39)
@@ -786,7 +788,7 @@
         if (!v || !v.videoWidth || !document.body.contains(v)) return;
         var m = nbMode();
         if (m === 'off' || Lampa.Storage.get('player_size', 'default') !== 'default') {
-            if (v.__kgnb) { v.__kgnb = false; $(v).css({ marginLeft: '', marginTop: '', width: window.innerWidth + 'px', height: window.innerHeight + 'px', objectFit: 'contain', maxWidth: '', maxHeight: '' }); }
+            if (v.__kgnb) { v.__kgnb = false; $(v).css({ marginLeft: '', marginTop: '', left: '', top: '', width: window.innerWidth + 'px', height: window.innerHeight + 'px', objectFit: 'contain', maxWidth: '', maxHeight: '', transform: '' }); }
             return;
         }
         v.__kgnb = true;
@@ -942,7 +944,8 @@
         var NBV = { full: 'Весь екран без смуг', soft: 'М’яко: менше смуг', off: 'Вимкнено' };
         var re = function () { NB.applied = ''; nbApply(); };
         add({ component: 'kg_nobars', param: { name: 'kg_nb_t1', type: 'title' }, field: { name: 'Каганець' } });
-        add({ component: 'kg_nobars', param: { name: 'kg_nobars_kaganets', type: 'select', values: NBV, 'default': 'full' }, field: { name: 'Режим', description: 'Заповнює екран без розтягування, прибирає й смуги, вшиті у відео' }, onChange: re });
+        var tvp = Lampa.Platform.is('webos') || Lampa.Platform.is('tizen');
+        add({ component: 'kg_nobars', param: { name: 'kg_nobars_kaganets', type: 'select', values: NBV, 'default': tvp ? 'off' : 'full' }, field: { name: 'Режим', description: tvp ? 'На телевізорі поки експериментально — якщо картинка зсувається, вимкніть' : 'Заповнює екран без розтягування, прибирає й смуги, вшиті у відео' }, onChange: function (v) { try { if (tvp) localStorage.setItem('kg_nobars_tv_on', v === 'off' ? '0' : '1'); } catch (e) { } re(); } });
         add({ component: 'kg_nobars', param: { name: 'kg_nb_t2', type: 'title' }, field: { name: 'Лампа' } });
         add({ component: 'kg_nobars', param: { name: 'kg_nobars_inner', type: 'select', values: NBV, 'default': 'off' }, field: { name: 'Режим' }, onChange: re });
         // «Вибір плеєра» — нагору розділу «Плеєр»; старі «Тип плеєра» Лампи ховаємо
