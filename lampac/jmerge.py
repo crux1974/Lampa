@@ -211,7 +211,26 @@ import time
 
 KIT = os.environ.get("KIT", "/var/lib/jmerge/kit")
 FX_HOSTS = ["http://filmixapp.cyou", "http://filmixapp.vip", "http://fxapp.biz"]
-FX_DEV = "user_dev_apk=2.2.13&user_dev_name=Xiaomi&user_dev_os=12&user_dev_vendor=Xiaomi"
+FX_DEV_DEFAULT = "user_dev_apk=2.2.13&user_dev_name=Xiaomi&user_dev_os=12&user_dev_vendor=Xiaomi"
+FXDEV_FILE = os.environ.get("FXDEV_FILE", "/var/lib/jmerge/fxdev")
+
+
+def fx_dev():
+    """Як Lampac представляється Filmix (пристрій). Вхід робимо від імені ТОГО САМОГО пристрою,
+    інакше Filmix бачить ключ на «чужому» пристрої і віддає рекламу замість фільмів."""
+    try:
+        q = urllib.parse.parse_qs(open(FXDEV_FILE, encoding="utf-8").read().strip())
+        parts = ["%s=%s" % (k, urllib.parse.quote(q[k][0])) for k in ("user_dev_apk", "user_dev_name", "user_dev_os", "user_dev_vendor") if q.get(k)]
+        if parts:
+            return "&".join(parts), (q.get("user_dev_id") or [""])[0]
+    except Exception:
+        pass
+    return FX_DEV_DEFAULT, ""
+
+
+def fx_newid():
+    d = fx_dev()[1]
+    return d or "".join(random.choice(string.ascii_lowercase + string.digits) for _ in range(16))
 _fx_pending = {}  # пристрій -> {code, user_code, dev_id, t}
 
 
@@ -334,7 +353,7 @@ def fx_api(path, params):
             fxdevs_set(key, True)
         # раз на 6 годин оновлюємо дані підписки з Filmix
         if fx.get("token") and time.time() - int(fx.get("checked") or 0) > 6 * 3600:
-            r = fx_get("/api/v2/user_profile?%s&user_dev_id=%s&user_dev_token=%s" % (FX_DEV, fx.get("dev_id") or "lampa" + dev[:10], fx["token"]))
+            r = fx_get("/api/v2/user_profile?%s&user_dev_id=%s&user_dev_token=%s" % (fx_dev()[0], fx.get("dev_id") or "lampa" + dev[:10], fx["token"]))
             u = (r or {}).get("user_data") or {}
             if u.get("login"):
                 fx.update(fx_info(u))
@@ -347,8 +366,8 @@ def fx_api(path, params):
         tok = ((params.get("value") or [""])[0]).strip()
         if not re.match(r"^[A-Za-z0-9]{16,64}$", tok):
             return 200, {"ok": False, "msg": "Неправильний токен (лише латинські літери й цифри, 16–64 символи)"}
-        dev_id = "".join(random.choice(string.ascii_lowercase + string.digits) for _ in range(16))
-        r = fx_get("/api/v2/user_profile?%s&user_dev_id=%s&user_dev_token=%s" % (FX_DEV, dev_id, tok))
+        dev_id = fx_newid()
+        r = fx_get("/api/v2/user_profile?%s&user_dev_id=%s&user_dev_token=%s" % (fx_dev()[0], dev_id, tok))
         u = (r or {}).get("user_data") or {}
         if r is not None and not u.get("login"):
             return 200, {"ok": False, "msg": "Filmix не прийняв цей токен"}
@@ -362,8 +381,8 @@ def fx_api(path, params):
         return 200, dict({"ok": True}, **info)
 
     if path.endswith("/start"):
-        dev_id = "".join(random.choice(string.ascii_lowercase + string.digits) for _ in range(16))
-        r = fx_get("/api/v2/token_request?%s&user_dev_id=%s&user_dev_token=" % (FX_DEV, dev_id))
+        dev_id = fx_newid()
+        r = fx_get("/api/v2/token_request?%s&user_dev_id=%s&user_dev_token=" % (fx_dev()[0], dev_id))
         if not r or not r.get("code") or not r.get("user_code"):
             return 502, {"ok": False, "msg": "Filmix не відповів, спробуй пізніше"}
         _fx_pending[dev] = {"code": r["code"], "user_code": r["user_code"], "dev_id": dev_id, "t": time.time()}
@@ -373,7 +392,7 @@ def fx_api(path, params):
         p = _fx_pending.get(dev)
         if not p or time.time() - p["t"] > 900:
             return 200, {"ok": False, "msg": "Код застарів — натисни «Увійти» ще раз"}
-        r = fx_get("/api/v2/user_profile?%s&user_dev_id=%s&user_dev_token=%s" % (FX_DEV, p["dev_id"], p["code"]))
+        r = fx_get("/api/v2/user_profile?%s&user_dev_id=%s&user_dev_token=%s" % (fx_dev()[0], p["dev_id"], p["code"]))
         u = (r or {}).get("user_data") or {}
         if not u.get("login"):
             return 200, {"ok": False, "wait": True, "msg": "Ще не підтверджено на сайті Filmix"}
