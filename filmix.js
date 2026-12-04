@@ -77,8 +77,11 @@
             if (/\.(js|css|png|jpe?g|svg|webp|gif|woff2?|ico|json)(\?|$)/i.test(url) && url.indexOf('/lite/') < 0) return url;
             // ключ цього пристрою — завжди наш: навіть якщо в запиті вже є порожній чи чужий token
             var k = encodeURIComponent(devKey());
-            if (/[?&]token=/.test(url)) url = url.replace(/([?&]token=)[^&#]*/g, '$1' + k);
-            else url += (url.indexOf('?') < 0 ? '?' : '&') + 'token=' + k;
+            ['token', 'box_mac'].forEach(function (p) {   // Lampac упізнає пристрій за box_mac, потім за token
+                var re = new RegExp('([?&]' + p + '=)[^&#]*', 'g');
+                if (re.test(url)) url = url.replace(re, '$1' + k);
+                else url += (url.indexOf('?') < 0 ? '?' : '&') + p + '=' + k;
+            });
         } catch (x) { }
         return url;
     }
