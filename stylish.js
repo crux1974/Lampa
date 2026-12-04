@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12041834';
+    var SUI_VERSION = '3.0.12041950';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8531,7 +8531,7 @@
     /* ---------------- Ключ Gemini зберігається на своєму сервері (не злітає після перевстановлення) ---------------- */
     function aiKeySync() {
         var id = '', pulling = false;
-        try { id = localStorage.getItem('srv_device_id') || ''; } catch (e) { }
+        try { id = localStorage.getItem('srv_device_id') || 'all'; } catch (e) { id = 'all'; }
         if (!id || !/^https?:$/.test(location.protocol)) return;
         var cur = function () { return (Lampa.Storage.get('sui_ai_key', '') + '').trim(); };
         var push = function (k) {
