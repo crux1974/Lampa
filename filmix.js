@@ -85,10 +85,61 @@
         } catch (x) { }
         return url;
     }
+    /* Озвучки, які Filmix заблокував у країні сервера (файл …/abuse_*.mp4 = реклама замість фільму) — ховаємо */
+    function cleanJson(o) {
+        if (!o || typeof o !== 'object') return o;
+        var q = o.quality, bad = 0, good = 0;
+        if (q && typeof q === 'object') {
+            Object.keys(q).forEach(function (k) {
+                var u = q[k] && typeof q[k] === 'object' ? q[k].url : q[k];
+                if (isAbuse(u)) { delete q[k]; bad++; } else good++;
+            });
+        }
+        if (isAbuse(o.url)) {
+            if (!good) return null;
+            var best = Object.keys(q).sort(function (a, b) { return (parseInt(b, 10) || 0) - (parseInt(a, 10) || 0); })[0];
+            o.url = q[best] && typeof q[best] === 'object' ? q[best].url : q[best];
+        }
+        return o;
+    }
+    function filterFilmix(text) {
+        try {
+            if (!text || text.indexOf('abuse') < 0) return text;
+            var t = text.trim();
+            if (t.charAt(0) === '{' || t.charAt(0) === '[') {
+                var j = JSON.parse(t);
+                if (j && j.data && j.data.length) j.data = j.data.map(cleanJson).filter(Boolean);
+                return JSON.stringify(j);
+            }
+            var doc = new DOMParser().parseFromString('<div id="kgfx">' + text + '</div>', 'text/html'), root = doc.getElementById('kgfx');
+            Array.prototype.slice.call(root.querySelectorAll('[data-json]')).forEach(function (el) {
+                var j = null;
+                try { j = JSON.parse(el.getAttribute('data-json')); } catch (e) { return; }
+                if (!j || !(j.url || j.quality)) return;
+                var c = cleanJson(j);
+                if (!c) el.parentNode.removeChild(el); else el.setAttribute('data-json', JSON.stringify(c));
+            });
+            return root.innerHTML;
+        } catch (e) { return text; }
+    }
+    function isAbuse(u) { return typeof u === 'string' && /\/abuse[_.-]/i.test(u); }
+    var RT = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'responseText');
     var xo = XMLHttpRequest.prototype.open;
     XMLHttpRequest.prototype.open = function (m, url) {
         var a = Array.prototype.slice.call(arguments);
         a[1] = addKey(url);
+        if (RT && RT.get && typeof url === 'string' && url.indexOf('/lite/filmix') >= 0) {
+            var xhr = this, cache = null;
+            try {
+                Object.defineProperty(xhr, 'responseText', { configurable: true, get: function () {
+                    var raw = RT.get.call(xhr);
+                    if (xhr.readyState !== 4) return raw;
+                    if (cache === null) cache = filterFilmix(raw);
+                    return cache;
+                } });
+                Object.defineProperty(xhr, 'response', { configurable: true, get: function () { return xhr.responseText; } });
+            } catch (e) { }
+        }
         return xo.apply(this, a);
     };
     if (window.fetch) {
@@ -179,8 +230,7 @@
         });
     }
 
-    /* Filmix інколи підставляє замість якості рекламний ролик (…/abuse_480.mp4) — прибираємо його й беремо найкращу справжню */
-    function isAbuse(u) { return typeof u === 'string' && /\/abuse[_.-]/i.test(u); }
+    /* і на всяк випадок — у самому плеєрі */
     function cleanItem(d) {
         if (!d || typeof d !== 'object') return;
         var q = d.quality;
