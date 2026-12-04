@@ -28,6 +28,11 @@ KIT = "/var/lib/jmerge/kit"
 ids = [l.strip().lower() for l in open("/var/lib/jmerge/owners", encoding="utf-8") if l.strip()]
 if not ids:
     raise SystemExit(0)
+# друзі бачать те саме, що адмін (лише без права щось змінювати) — у Lampac вони разом з адмінами
+try:
+    ids += [l.strip().lower() for l in open("/var/lib/jmerge/friends", encoding="utf-8") if l.strip() and l.strip().lower() not in ids]
+except Exception:
+    pass
 raw = open(CONF, encoding="utf-8-sig").read()
 try:
     c = json.loads(raw)
@@ -199,7 +204,7 @@ echo "   чужий пристрій → $(curl -s -o /dev/null -w '%{http_code}
 echo "6) Filmix для своїх і чужих:"
 OWN=$(head -1 /var/lib/jmerge/owners)
 Q="id=693134&title=Dune&original_title=Dune%3A%20Part%20Two&year=2024&source=tmdb&serial=0&original_language=en"
-for who in $(sed 's/^/token=/' /var/lib/jmerge/owners) "token=nobody123"; do
+for who in $(cat /var/lib/jmerge/owners /var/lib/jmerge/friends 2>/dev/null | sed 's/^/token=/') "token=nobody123"; do
   r=$(curl -s -m 40 "http://127.0.0.1:9118/lite/events?$Q&$who")
   echo "   ${who%%=*} ${who#*=}: filmix $(echo "$r" | grep -o -i 'lite/filmix' | head -1 | grep -q . && echo ТАК || echo ні)"
 done
