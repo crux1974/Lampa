@@ -101,7 +101,7 @@
     platform: { tv: true },
     service: { request: request },
     fetchAppId: function () {
-      try { return window.PalmSystem.identifier.split(' ')[0]; } catch (e) { return 'com.crux1974.lampa'; }
+      try { return window.PalmSystem.identifier.split(' ')[0]; } catch (e) { return 'com.crux1974.kaganets'; }
     },
     fetchAppRootPath: function () { return (window.ALCO_START || '').replace(/[^\/]*$/, ''); },
     platformBack: function () { try { window.PalmSystem.platformBack(); } catch (e) {} },
