@@ -106,7 +106,7 @@ try {
   } catch (e) {}
 })();
 
-/* 4) Наші плагіни для всіх пристроїв, що відкривають цей сервер: редактор кнопок LampaUA */
+/* 4) Наші плагіни для всіх пристроїв, що відкривають цей сервер: «Filmix» (активація свого акаунта) і редактор кнопок LampaUA */
 lampainit_invc.appload = function () {
   function has(n) { var a = document.scripts; for (var i = 0; i < a.length; i++) if ((a[i].src || '').indexOf(n) >= 0) return true; return false; }
   function add(u) {
@@ -114,6 +114,7 @@ lampainit_invc.appload = function () {
     var s = document.createElement('script'); s.src = u; s.async = true;
     (document.head || document.documentElement).appendChild(s);
   }
+  add('https://crux1974.github.io/Lampa/filmix.js');
   // редактор кнопок від LampaUA (оригінал автора; на https іде через міст /ext/lampaua).
   // Трохи пізніше — щоб не завантажити вдруге, якщо він уже є серед плагінів CUB.
   setTimeout(function () { add('http://lampaua.mooo.com/buttons.js'); }, 6000);
