@@ -179,8 +179,34 @@
         });
     }
 
+    /* Filmix інколи підставляє замість якості рекламний ролик (…/abuse_480.mp4) — прибираємо його й беремо найкращу справжню */
+    function isAbuse(u) { return typeof u === 'string' && /\/abuse[_.-]/i.test(u); }
+    function cleanItem(d) {
+        if (!d || typeof d !== 'object') return;
+        var q = d.quality;
+        if (q && typeof q === 'object') {
+            Object.keys(q).forEach(function (k) {
+                var u = q[k] && typeof q[k] === 'object' ? q[k].url : q[k];
+                if (isAbuse(u)) delete q[k];
+            });
+        }
+        if (isAbuse(d.url) && q) {
+            var best = Object.keys(q).map(function (k) { return { k: k, n: parseInt(k, 10) || 0 }; }).sort(function (a, b) { return b.n - a.n; })[0];
+            if (best) d.url = q[best.k] && typeof q[best.k] === 'object' ? q[best.k].url : q[best.k];
+        }
+    }
+    function abuseHook() {
+        var PL = Lampa.Player;
+        if (!PL || PL.__kgAbuse) return;
+        PL.__kgAbuse = true;
+        var op = PL.play, ol = PL.playlist;
+        PL.play = function (d) { try { cleanItem(d); (d && d.playlist || []).forEach(cleanItem); } catch (e) { } return op.apply(this, arguments); };
+        if (ol) PL.playlist = function (l) { try { (l || []).forEach(cleanItem); } catch (e) { } return ol.apply(this, arguments); };
+    }
+
     function start() {
         settle();
+        try { abuseHook(); } catch (e) { }
         var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>';
         Lampa.SettingsApi.addComponent({ component: 'kg_filmix', name: 'Filmix', icon: ICON });
         Lampa.SettingsApi.addParam({
