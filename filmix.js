@@ -57,7 +57,9 @@
             var cur = devKey(), olds = [];
             try { var legacy = localStorage.getItem('srv_device_id'); if (legacy) olds.push(legacy); } catch (e) { }
             if (hw && hw !== cur) { olds.unshift(cur); save(hw); }
-            var me = devKey();
+            var me = devKey(), doneKey = 'kg_fx_adopted_' + me;
+            // старий вхід переносимо лише один раз (щоб після «Вийти» він не повертався сам)
+            try { if (localStorage.getItem(doneKey)) return; localStorage.setItem(doneKey, '1'); } catch (e) { }
             olds.forEach(function (o) { if (o && o !== me) fx('adopt&from=' + encodeURIComponent(o), function () { }); });
         });
     }
@@ -73,7 +75,10 @@
         try {
             if (typeof url !== 'string' || !ours(url)) return url;
             if (/\.(js|css|png|jpe?g|svg|webp|gif|woff2?|ico|json)(\?|$)/i.test(url) && url.indexOf('/lite/') < 0) return url;
-            if (!/[?&]token=/.test(url)) url += (url.indexOf('?') < 0 ? '?' : '&') + 'token=' + encodeURIComponent(devKey());
+            // ключ цього пристрою — завжди наш: навіть якщо в запиті вже є порожній чи чужий token
+            var k = encodeURIComponent(devKey());
+            if (/[?&]token=/.test(url)) url = url.replace(/([?&]token=)[^&#]*/g, '$1' + k);
+            else url += (url.indexOf('?') < 0 ? '?' : '&') + 'token=' + k;
         } catch (x) { }
         return url;
     }
