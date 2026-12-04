@@ -754,12 +754,7 @@
         var ua = navigator.userAgent || '';
         return Lampa.Platform.is('webos') || Lampa.Platform.is('tizen') || Lampa.Platform.is('android') || /Android|AlcopacUA|Kaganets/i.test(ua) ? 'full' : 'off';
     }
-    function nbMode() {
-        if (NB.player === 'inner') return Lampa.Storage.get('kg_nobars_inner', 'off') + '';
-        var tv = Lampa.Platform.is('webos') || Lampa.Platform.is('tizen');
-        if (tv) return (localStorage.getItem('kg_nobars_tv_on') === '1' ? Lampa.Storage.get('kg_nobars_kaganets', 'full') : 'off') + '';
-        return Lampa.Storage.get('kg_nobars_kaganets', Lampa.Storage.get(P + 'nobars', 'full')) + '';
-    }
+    function nbMode() { return NB.player === 'system' ? 'off' : 'full'; }   // Каганець — завжди без смуг
     // шукаємо чорні смуги, «вшиті» в саме відео (часто в рипах 16:9 з кіно 2.39)
     function nbDetect(v) {
         try {
@@ -787,18 +782,17 @@
         var v = NB.v;
         if (!v || !v.videoWidth || !document.body.contains(v)) return;
         var m = nbMode();
-        if (m === 'off' || Lampa.Storage.get('player_size', 'default') !== 'default') {
+        if (m === 'off') {
             if (v.__kgnb) { v.__kgnb = false; $(v).css({ marginLeft: '', marginTop: '', left: '', top: '', width: window.innerWidth + 'px', height: window.innerHeight + 'px', objectFit: 'contain', maxWidth: '', maxHeight: '', transform: '' }); }
             return;
         }
         v.__kgnb = true;
         var W = window.innerWidth, H = window.innerHeight, vw = v.videoWidth, vh = v.videoHeight;
         var b = NB.bars || { t: 0, b: 0, l: 0, r: 0 };
-        // Телевізори (LG/Samsung): відео малює апаратний шар — розмір більший за екран і відступи він ставить криво.
-        // Тому там лише object-fit: «cover» = на весь екран без смуг і без розтягування, «М'яко» = як є.
+        // Телевізори: відео малює апаратний шар — CSS його кривить. Лишаємо відео як у Лампі (на весь екран),
+        // а на LG просимо сам телевізор обрізати кадр під екран (luna setDisplayWindow): без смуг і без розтягування.
         if (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen')) {
-            $(v).css({ width: W + 'px', height: H + 'px', marginLeft: '0px', marginTop: '0px', left: '0px', top: '0px', transform: 'none', maxWidth: 'none', maxHeight: 'none', objectFit: m === 'soft' ? 'contain' : 'cover' });
-            $(v).parent().css('overflow', 'hidden');
+            if (Lampa.Platform.is('webos')) nbLuna(v, 0);
             return;
         }
         var cw = vw * (1 - b.l - b.r), ch = vh * (1 - b.t - b.b);
@@ -812,6 +806,24 @@
             transform: 'none', objectFit: 'fill', maxWidth: 'none', maxHeight: 'none'
         });
         $(v).parent().css('overflow', 'hidden');
+    }
+    function nbLuna(v, tries) {
+        try {
+            var id = v.mediaId;
+            if (!id) { if (tries < 20) setTimeout(function () { if (NB.v === v) nbLuna(v, tries + 1); }, 500); return; }
+            var vw = v.videoWidth, vh = v.videoHeight, sc = 16 / 9, a = vw / vh, src;
+            if (!vw || !vh || Math.abs(a - sc) < 0.03) return;
+            if (a > sc) { var w = Math.round(vh * sc); src = { x: Math.round((vw - w) / 2), y: 0, width: w, height: vh }; }
+            else { var h = Math.round(vw / sc); src = { x: 0, y: Math.round((vh - h) / 2), width: vw, height: h }; }
+            var key = id + JSON.stringify(src);
+            if (NB.luna === key) return;
+            NB.luna = key;
+            webOS.service.request('luna://com.webos.media', {
+                method: 'setDisplayWindow',
+                parameters: { mediaId: id, source: src, destination: { x: 0, y: 0, width: 1920, height: 1080 } },
+                onSuccess: function () { }, onFailure: function (r) { NB.luna = ''; console.log('kg nobars', r && r.errorText); }
+            });
+        } catch (e) { }
     }
     function nbSample() {
         var o = NB.v && nbDetect(NB.v);
@@ -839,20 +851,19 @@
         } catch (e) { }
     }
 
-    /* ---------------- Вибір плеєра: Каганець / Лампа / На вибір ---------------- */
-    var NEEDS = [['', 'Плеєр для фільмів'], ['torrent', 'Плеєр для торрентів'], ['iptv', 'Плеєр для IPTV']];
+    /* ---------------- Плеєр: Каганець (без чорних смуг) або Системний ---------------- */
     function kgApp() { return window.KgApp && typeof KgApp.play === 'function' ? KgApp : null; }
     function absUrl(u) { try { return new URL(u, location.href).href; } catch (e) { return u; } }
-    // усе, що можна запропонувати в «На вибір» (і в підказці «немає звуку»)
-    function playerOptions(withInner) {
+    function hasSystem() { return Lampa.Platform.is('webos') || Lampa.Platform.is('tizen') || !!kgApp(); }
+    // для підказки «немає звуку»
+    function playerOptions() {
         var l = [];
-        if (withInner) { l.push({ title: 'Каганець', v: 'kaganets' }); l.push({ title: 'Лампа', v: 'inner' }); }
-        if (Lampa.Platform.is('webos')) l.push({ title: 'Системний LG', subtitle: 'Плеєр телевізора: AC3, DTS-звук і більше форматів', v: 'webos' });
+        if (Lampa.Platform.is('webos')) l.push({ title: 'Системний LG', v: 'webos' });
         if (Lampa.Platform.is('tizen')) l.push({ title: 'Системний Samsung', v: 'tizen' });
         var app = kgApp();
         if (app) {
             try { JSON.parse(app.players() || '[]').forEach(function (p) { l.push({ title: p.name, v: 'pkg:' + p.pkg }); }); } catch (e) { }
-            l.push({ title: 'Інша програма…', subtitle: 'Android запитає, де відкрити', v: 'ask' });
+            l.push({ title: 'Інша програма…', v: 'ask' });
         }
         return l;
     }
@@ -866,28 +877,15 @@
         if (!PL || PL.__kgp) return;
         PL.__kgp = true;
         var orig = PL.play;
-        var go = function (c, data, self, args) {
-            NB.player = c === 'inner' ? 'inner' : 'kaganets';
-            NB.data = data;
-            if (c === 'kaganets' || c === 'inner') data.launch_player = 'inner';
-            else if (c === 'webos' || c === 'tizen') data.launch_player = c;
-            else if (kgApp() && (c === 'ask' || c.indexOf('pkg:') === 0)) return runExternal(c, data);
-            return orig.apply(self, args);
-        };
         PL.play = function (data) {
-            var self = this, args = arguments;
             try {
-                var need = data && data.torrent_hash ? 'torrent' : data && (data.iptv || data.tv) ? 'iptv' : '';
-                var c = Lampa.Storage.get('kg_player' + (need ? '_' + need : ''), 'kaganets') + '';
-                if (c !== 'choose') return go(c === 'inner' ? 'inner' : 'kaganets', data, self, args);
-                var en = Lampa.Controller.enabled().name;
-                Lampa.Select.show({
-                    title: 'Чим відтворити?',
-                    items: playerOptions(true),
-                    onSelect: function (it) { Lampa.Controller.toggle(en); go(it.v, data, self, args); },
-                    onBack: function () { Lampa.Controller.toggle(en); }
-                });
-                return;
+                var sys = Lampa.Storage.get('kg_player', 'kaganets') === 'system' && hasSystem();
+                NB.player = sys ? 'system' : 'kaganets';
+                NB.data = data;
+                if (!sys) data.launch_player = 'inner';
+                else if (Lampa.Platform.is('webos')) data.launch_player = 'webos';
+                else if (Lampa.Platform.is('tizen')) data.launch_player = 'tizen';
+                else if (kgApp()) return runExternal('ask', data);
             } catch (e) { }
             return orig.apply(this, arguments);
         };
@@ -901,7 +899,7 @@
         NB.audioWarned = NB.src;
         var en = Lampa.Controller.enabled().name, data = NB.data || {};
         var items = [{ title: 'Інша аудіодоріжка', subtitle: 'Спробувати іншу озвучку (часто є AAC)', v: 'tracks' }];
-        playerOptions(false).forEach(function (o) { o.title = 'Відкрити в: ' + o.title; items.push(o); });
+        playerOptions().forEach(function (o) { o.title = 'Відкрити в: ' + o.title; items.push(o); });
         items.push({ title: 'Дивитися без звуку', v: 'none' });
         Lampa.Select.show({
             title: 'Немає звуку: цей формат доріжки (AC3, DTS…) пристрій не відтворює',
@@ -920,59 +918,28 @@
     }
     function playersStart() {
         playersHook();
-        try { if (Lampa.Storage.get(P + 'nobars', '') && !localStorage.getItem('kg_nobars_kaganets')) Lampa.Storage.set('kg_nobars_kaganets', Lampa.Storage.get(P + 'nobars')); } catch (e) { }
-        // старі значення (окремий встановлений плеєр, системний) → «На вибір»
-        NEEDS.forEach(function (n) {
-            var k = 'kg_player' + (n[0] ? '_' + n[0] : ''), c = Lampa.Storage.get(k, '') + '';
-            if (c && ['kaganets', 'inner', 'choose'].indexOf(c) < 0) Lampa.Storage.set(k, 'choose');
-        });
-        var add = Lampa.SettingsApi.addParam;
-        var vals = { kaganets: 'Каганець', inner: 'Лампа', choose: 'На вибір' };
-        add({ component: 'player', param: { name: 'kg_players_title', type: 'title' }, field: { name: 'Вибір плеєра' } });
-        NEEDS.forEach(function (n) {
-            add({ component: 'player', param: { name: 'kg_player' + (n[0] ? '_' + n[0] : ''), type: 'select', values: vals, 'default': 'kaganets' }, field: { name: n[1] } });
-        });
-        // окрема категорія налаштувань «Відео без чорних смуг» — підрозділ на кожен плеєр
-        Lampa.SettingsApi.addComponent({
-            component: 'kg_nobars', name: 'Відео без чорних смуг',
-            icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9V7h3M18 9V7h-3M6 15v2h3M18 15v2h-3"/></svg>'
-        });
-        // вхід у розділ — з налаштувань «Плеєр»; у головному списку налаштувань його не показуємо
-        add({ component: 'player', param: { name: 'kg_nobars_open', type: 'button' }, field: { name: 'Відео без чорних смуг', description: 'Окремо для кожного плеєра: Каганець, Лампа' }, onChange: function () {
-            Lampa.Settings.create('kg_nobars', { onBack: function () { Lampa.Settings.create('player'); } });
-        } });
-        var NBV = { full: 'Весь екран без смуг', soft: 'М’яко: менше смуг', off: 'Вимкнено' };
-        var re = function () { NB.applied = ''; nbApply(); };
-        add({ component: 'kg_nobars', param: { name: 'kg_nb_t1', type: 'title' }, field: { name: 'Каганець' } });
-        var tvp = Lampa.Platform.is('webos') || Lampa.Platform.is('tizen');
-        add({ component: 'kg_nobars', param: { name: 'kg_nobars_kaganets', type: 'select', values: NBV, 'default': tvp ? 'off' : 'full' }, field: { name: 'Режим', description: tvp ? 'На телевізорі поки експериментально — якщо картинка зсувається, вимкніть' : 'Заповнює екран без розтягування, прибирає й смуги, вшиті у відео' }, onChange: function (v) { try { if (tvp) localStorage.setItem('kg_nobars_tv_on', v === 'off' ? '0' : '1'); } catch (e) { } re(); } });
-        add({ component: 'kg_nobars', param: { name: 'kg_nb_t2', type: 'title' }, field: { name: 'Лампа' } });
-        add({ component: 'kg_nobars', param: { name: 'kg_nobars_inner', type: 'select', values: NBV, 'default': 'off' }, field: { name: 'Режим' }, onChange: re });
-        // «Вибір плеєра» — нагору розділу «Плеєр»; старі «Тип плеєра» Лампи ховаємо
+        var c = Lampa.Storage.get('kg_player', '') + '';
+        if (c && c !== 'kaganets' && c !== 'system') Lampa.Storage.set('kg_player', 'kaganets');
+        if (hasSystem()) {
+            Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_player', type: 'select', values: { kaganets: 'Каганець', system: 'Системний' }, 'default': 'kaganets' }, field: { name: 'Плеєр', description: 'Каганець — на весь екран без чорних смуг. Системний — плеєр ' + (Lampa.Platform.is('webos') ? 'телевізора LG' : Lampa.Platform.is('tizen') ? 'телевізора Samsung' : 'Android (вибір встановленої програми)') } });
+        }
+        // «Плеєр» — нагору розділу; старі «Тип плеєра» Лампи ховаємо
         Lampa.Settings.listener.follow('open', function (e) {
-            if (e.name === 'main') { $(e.body).find('[data-component="kg_nobars"]').remove(); return; }
             if (e.name !== 'player') return;
-            var body = $(e.body);
-            var first = body.find('.settings-param, .settings-param-title').first();
-            var ti = body.find('.settings-param-title').filter(function () { return $(this).text().trim() === 'Вибір плеєра'; });
-            var order = ti.toArray().concat(body.find('[data-name^="kg_player"],[data-name="kg_dts_skip"],[data-name="kg_nobars_open"]').toArray());
-            if (order.length && first.length && order[0] !== first[0]) $(order).insertBefore(first);
+            var body = $(e.body), first = body.find('.settings-param, .settings-param-title').first(), me = body.find('[data-name="kg_player"]');
+            if (me.length && first.length && me[0] !== first[0]) me.insertBefore(first);
             body.find('[data-name="player"],[data-name="player_torrent"],[data-name="player_iptv"]').hide();
         });
     }
 
     /* ---------------- LG без DTS: одразу вмикаємо доріжку, яку телевізор відтворює ---------------- */
     function dtsOff() {
-        var m = Lampa.Storage.get('kg_dts_skip', 'auto') + '';
-        if (m === 'yes') return true;
-        if (m === 'no') return false;
         var v = window.webOS && webOS.sdk_version ? parseFloat(webOS.sdk_version) : 0;
         return !v || (v >= 5 && v < 8) || v >= 10;          // webOS 5–7 (2020–2022) і 10+ (2025+) — без DTS
     }
     function isDts(t) { return /dts|dca/i.test(String(t && (t.codec || (t.extra && t.extra.fourCC)) || '')); }
     function dtsStart() {
         if (!Lampa.Platform.is('webos')) return;
-        Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_dts_skip', type: 'select', values: { auto: 'Автоматично (за моделлю ТВ)', yes: 'Завжди перемикати', no: 'Не перемикати' }, 'default': 'auto' }, field: { name: 'Доріжки DTS', description: 'Якщо телевізор не відтворює DTS, одразу вмикається інша доріжка зі звуком' } });
         Lampa.PlayerVideo.listener.follow('webos_tracks', function (e) {
             var tracks = e && e.tracks;
             if (!tracks || !tracks.length || !dtsOff()) return;
