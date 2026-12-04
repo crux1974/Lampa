@@ -313,7 +313,17 @@ def fx_info(u):
 def fx_api(path, params):
     dev, key = kit_key(params)
     if not dev or not ID_RE.match(dev):
-        return 400, {"ok": False, "msg": "Немає ID пристрою — онови плагін «ID для сервера»"}
+        return 400, {"ok": False, "msg": "Немає ключа пристрою — онови плагін «Filmix»"}
+    if path.endswith("/adopt"):
+        # пристрій отримав постійний ключ (номер телевізора/Android) — переносимо активацію зі старого ключа
+        old = (params.get("from") or [""])[0].strip().lower()
+        if old and ID_RE.match(old) and old != key and not (kit_read(key).get("Filmix") or {}).get("token"):
+            ok = kit_read(old)
+            if (ok.get("Filmix") or {}).get("token"):
+                kit_write(key, ok)
+                fxdevs_set(key, True)
+                return 200, {"ok": True, "moved": True}
+        return 200, {"ok": True, "moved": False}
     kit = kit_read(key)
     fx = kit.get("Filmix") or {}
     if not path.endswith("/status") and dev not in owners_list() and dev in friends_list():

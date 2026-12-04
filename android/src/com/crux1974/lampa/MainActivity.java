@@ -132,7 +132,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         // Lampa блокує торренти в «чужих» Android-оболонках (вікно «встановіть APK»).
         // Прибираємо слово Android з User-Agent — тоді Lampa грає торренти вбудованим плеєром, як у браузері.
-        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.4.9 KaganetsUA");
+        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.5.0 KaganetsUA");
         CookieManager.getInstance().setAcceptCookie(true);
         if (Build.VERSION.SDK_INT >= 21) CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
@@ -148,6 +148,10 @@ public class MainActivity extends Activity {
             }
             @JavascriptInterface public void voice(final String lang) {
                 runOnUiThread(() -> startListening(lang));
+            }
+            /* постійний номер пристрою (не змінюється при оновленні й перевстановленні) — для активації Filmix */
+            @JavascriptInterface public String deviceId() {
+                try { return android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ANDROID_ID); } catch (Exception e) { return ""; }
             }
             /* Встановлені відеоплеєри (VLC, MX, Vimu, Just Player…): список і запуск */
             @JavascriptInterface public String players() {
