@@ -57,9 +57,7 @@
             var cur = devKey(), olds = [];
             try { var legacy = localStorage.getItem('srv_device_id'); if (legacy) olds.push(legacy); } catch (e) { }
             if (hw && hw !== cur) { olds.unshift(cur); save(hw); }
-            var me = devKey(), doneKey = 'kg_fx_adopted_' + me;
-            // старий вхід переносимо лише один раз (щоб після «Вийти» він не повертався сам)
-            try { if (localStorage.getItem(doneKey)) return; localStorage.setItem(doneKey, '1'); } catch (e) { }
+            var me = devKey();
             olds.forEach(function (o) { if (o && o !== me) fx('adopt&from=' + encodeURIComponent(o), function () { }); });
         });
     }
@@ -75,71 +73,14 @@
         try {
             if (typeof url !== 'string' || !ours(url)) return url;
             if (/\.(js|css|png|jpe?g|svg|webp|gif|woff2?|ico|json)(\?|$)/i.test(url) && url.indexOf('/lite/') < 0) return url;
-            // ключ цього пристрою — завжди наш: навіть якщо в запиті вже є порожній чи чужий token
-            var k = encodeURIComponent(devKey());
-            ['token', 'box_mac'].forEach(function (p) {   // Lampac упізнає пристрій за box_mac, потім за token
-                var re = new RegExp('([?&]' + p + '=)[^&#]*', 'g');
-                if (re.test(url)) url = url.replace(re, '$1' + k);
-                else url += (url.indexOf('?') < 0 ? '?' : '&') + p + '=' + k;
-            });
+            if (!/[?&]token=/.test(url)) url += (url.indexOf('?') < 0 ? '?' : '&') + 'token=' + encodeURIComponent(devKey());
         } catch (x) { }
         return url;
     }
-    /* Озвучки, які Filmix заблокував у країні сервера (файл …/abuse_*.mp4 = реклама замість фільму) — ховаємо */
-    function cleanJson(o) {
-        if (!o || typeof o !== 'object') return o;
-        var q = o.quality, bad = 0, good = 0;
-        if (q && typeof q === 'object') {
-            Object.keys(q).forEach(function (k) {
-                var u = q[k] && typeof q[k] === 'object' ? q[k].url : q[k];
-                if (isAbuse(u)) { delete q[k]; bad++; } else good++;
-            });
-        }
-        if (isAbuse(o.url)) {
-            if (!good) return null;
-            var best = Object.keys(q).sort(function (a, b) { return (parseInt(b, 10) || 0) - (parseInt(a, 10) || 0); })[0];
-            o.url = q[best] && typeof q[best] === 'object' ? q[best].url : q[best];
-        }
-        return o;
-    }
-    function filterFilmix(text) {
-        try {
-            if (!text || text.indexOf('abuse') < 0) return text;
-            var t = text.trim();
-            if (t.charAt(0) === '{' || t.charAt(0) === '[') {
-                var j = JSON.parse(t);
-                if (j && j.data && j.data.length) j.data = j.data.map(cleanJson).filter(Boolean);
-                return JSON.stringify(j);
-            }
-            var doc = new DOMParser().parseFromString('<div id="kgfx">' + text + '</div>', 'text/html'), root = doc.getElementById('kgfx');
-            Array.prototype.slice.call(root.querySelectorAll('[data-json]')).forEach(function (el) {
-                var j = null;
-                try { j = JSON.parse(el.getAttribute('data-json')); } catch (e) { return; }
-                if (!j || !(j.url || j.quality)) return;
-                var c = cleanJson(j);
-                if (!c) el.parentNode.removeChild(el); else el.setAttribute('data-json', JSON.stringify(c));
-            });
-            return root.innerHTML;
-        } catch (e) { return text; }
-    }
-    function isAbuse(u) { return typeof u === 'string' && /\/abuse[_.-]/i.test(u); }
-    var RT = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'responseText');
     var xo = XMLHttpRequest.prototype.open;
     XMLHttpRequest.prototype.open = function (m, url) {
         var a = Array.prototype.slice.call(arguments);
         a[1] = addKey(url);
-        if (RT && RT.get && typeof url === 'string' && url.indexOf('/lite/filmix') >= 0) {
-            var xhr = this, cache = null;
-            try {
-                Object.defineProperty(xhr, 'responseText', { configurable: true, get: function () {
-                    var raw = RT.get.call(xhr);
-                    if (xhr.readyState !== 4) return raw;
-                    if (cache === null) cache = filterFilmix(raw);
-                    return cache;
-                } });
-                Object.defineProperty(xhr, 'response', { configurable: true, get: function () { return xhr.responseText; } });
-            } catch (e) { }
-        }
         return xo.apply(this, a);
     };
     if (window.fetch) {
@@ -230,33 +171,8 @@
         });
     }
 
-    /* і на всяк випадок — у самому плеєрі */
-    function cleanItem(d) {
-        if (!d || typeof d !== 'object') return;
-        var q = d.quality;
-        if (q && typeof q === 'object') {
-            Object.keys(q).forEach(function (k) {
-                var u = q[k] && typeof q[k] === 'object' ? q[k].url : q[k];
-                if (isAbuse(u)) delete q[k];
-            });
-        }
-        if (isAbuse(d.url) && q) {
-            var best = Object.keys(q).map(function (k) { return { k: k, n: parseInt(k, 10) || 0 }; }).sort(function (a, b) { return b.n - a.n; })[0];
-            if (best) d.url = q[best.k] && typeof q[best.k] === 'object' ? q[best.k].url : q[best.k];
-        }
-    }
-    function abuseHook() {
-        var PL = Lampa.Player;
-        if (!PL || PL.__kgAbuse) return;
-        PL.__kgAbuse = true;
-        var op = PL.play, ol = PL.playlist;
-        PL.play = function (d) { try { cleanItem(d); (d && d.playlist || []).forEach(cleanItem); } catch (e) { } return op.apply(this, arguments); };
-        if (ol) PL.playlist = function (l) { try { (l || []).forEach(cleanItem); } catch (e) { } return ol.apply(this, arguments); };
-    }
-
     function start() {
         settle();
-        try { abuseHook(); } catch (e) { }
         var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>';
         Lampa.SettingsApi.addComponent({ component: 'kg_filmix', name: 'Filmix', icon: ICON });
         Lampa.SettingsApi.addParam({
