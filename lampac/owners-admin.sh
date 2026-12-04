@@ -130,6 +130,20 @@ for root, dirs, files in os.walk(KIT):
         if isinstance(data, dict) and "Filmix" in data and not (data.get("Filmix") or {}).get("token"):
             data.pop("Filmix", None)
             json.dump(data, open(f, "w", encoding="utf-8"), ensure_ascii=False)
+# інші «свої» пристрої беруть той самий kit (твій Filmix), навіть коли сервер відкритий
+def _kf(i):
+    m = hashlib.md5(i.encode("utf-8")).hexdigest()
+    return os.path.join(KIT, m[0], m)
+main = _kf(ids[0])
+if os.path.exists(main) and not os.path.islink(main):
+    for i in ids[1:]:
+        f = _kf(i)
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        if os.path.islink(f) and os.readlink(f) == main:
+            continue
+        if os.path.lexists(f):
+            os.remove(f)
+        os.symlink(main, f)
 jk = pwd.getpwnam("jackett")
 for root, dirs, files in os.walk(KIT):
     for n in dirs + files:
@@ -185,7 +199,7 @@ echo "   чужий пристрій → $(curl -s -o /dev/null -w '%{http_code}
 echo "6) Filmix для своїх і чужих:"
 OWN=$(head -1 /var/lib/jmerge/owners)
 Q="id=693134&title=Dune&original_title=Dune%3A%20Part%20Two&year=2024&source=tmdb&serial=0&original_language=en"
-for who in "token=$OWN" "token=nobody123"; do
+for who in $(sed 's/^/token=/' /var/lib/jmerge/owners) "token=nobody123"; do
   r=$(curl -s -m 40 "http://127.0.0.1:9118/lite/events?$Q&$who")
   echo "   ${who%%=*} ${who#*=}: filmix $(echo "$r" | grep -o -i 'lite/filmix' | head -1 | grep -q . && echo ТАК || echo ні)"
 done
