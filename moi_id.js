@@ -79,101 +79,115 @@
     }
 
 
-    /* ---------- «Свої пристрої»: керування списком прямо з Lampa ---------- */
-    var LIST = 'owners';
-    function api(q, ok, path) {
+    /* ---------- Користувачі: адмін керує, друзі дивляться, гості — лише з дозволу адміна ---------- */
+    var ROLE = 'guest', MYNAME = '';
+    var ROLE_UA = { admin: 'Адмін', friend: 'Друг', guest: 'Гість' };
+    function esc(t) { return (t + '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function askName(title, val, done) {
+        Lampa.Input.edit({ title: title, value: val || '', free: true, nosave: true }, function (n) { done((n || '').trim()); });
+    }
+    function ago(t) {
+        if (!t) return '';
+        var s = Math.max(0, Date.now() / 1000 - t);
+        if (s < 120) return 'щойно';
+        if (s < 3600) return Math.round(s / 60) + ' хв тому';
+        if (s < 86400) return Math.round(s / 3600) + ' год тому';
+        return Math.round(s / 86400) + ' дн тому';
+    }
+    function usersApi(q, ok) {
         var x = new XMLHttpRequest();
-        x.open('GET', '/jm/' + (path || LIST) + '?box_mac=' + encodeURIComponent(uid()) + (q ? '&' + q : ''), true);
+        x.open('GET', '/jm/users?box_mac=' + encodeURIComponent(uid()) + (q ? '&' + q : ''), true);
         x.timeout = 10000;
         x.onload = function () {
-            if (x.status === 403) return Lampa.Noty.show('Цей пристрій не в списку своїх — керувати може лише свій');
+            if (x.status === 403) return Lampa.Noty.show('Керувати користувачами може лише адмін');
             if (x.status !== 200) return Lampa.Noty.show('Сервер не відповів (' + x.status + ')');
             try { ok(JSON.parse(x.responseText)); } catch (e) { Lampa.Noty.show('Помилка відповіді сервера'); }
         };
         x.onerror = x.ontimeout = function () { Lampa.Noty.show('Сервер не відповів'); };
         x.send();
     }
-
-    var MSG = { named: 'Ім\'я збережено', added: 'Додано. Діє приблизно за хвилину', removed: 'Прибрано', 'bad id': 'Неправильний ID', 'cannot remove yourself': 'Себе прибрати не можна' };
-
-    function owners() {
-        api('', function (d) { showOwners(d); });
+    var UMSG = { admin: 'Тепер адмін. Діє за хвилину', friend: 'Тепер друг. Діє за хвилину', guest: 'Видалено', denied: 'Запит відхилено', named: 'Ім\'я збережено', self: 'Себе змінити не можна', 'bad id': 'Неправильний ID' };
+    var KIND = { requests: 'Запити на доступ', admins: 'Адміни', friends: 'Друзі' };
+    function usersList(kind) {
+        usersApi('', function (d) { showUsers(kind, d); });
     }
-    function openList(kind) { LIST = kind; owners(); }
-
-    function esc(t) { return (t + '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-    function askName(title, val, done) {
-        Lampa.Input.edit({ title: title, value: val || '', free: true, nosave: true }, function (n) { done((n || '').trim()); });
-    }
-    function showOwners(d) {
-        if (d.msg && MSG[d.msg]) Lampa.Noty.show(MSG[d.msg]);
-        var names = d.names || {};
-        var items = [{ title: '+ Додати ID пристрою', add: true }];
-        (d.ids || []).forEach(function (id) {
-            var nm = names[id];
-            items.push({
-                title: nm ? esc(nm) : id,
-                subtitle: (nm ? id + ' · ' : '') + (id === d.me ? 'цей пристрій' : 'натисни — ім\'я або прибрати'),
-                id: id, me: id === d.me, nm: nm || ''
-            });
+    function showUsers(kind, d) {
+        if (d.msg && UMSG[d.msg]) Lampa.Noty.show(UMSG[d.msg]);
+        var list = d[kind] || [];
+        var items = list.map(function (u) {
+            return {
+                title: esc(u.name || u.dev || u.id) + (u.id === d.me ? ' (цей пристрій)' : ''),
+                subtitle: [u.name && u.dev ? u.dev : '', u.id, ago(u.t)].filter(Boolean).join(' · '),
+                u: u
+            };
         });
+        if (kind !== 'requests') items.unshift({ title: '+ Додати за ID', add: true });
+        if (!list.length && kind === 'requests') items.push({ title: 'Запитів немає', subtitle: 'Новий пристрій з\'явиться тут, коли спробує зайти', none: true });
         Lampa.Select.show({
-            title: (LIST === 'friends' ? 'Друзі: ' : 'Свої пристрої: ') + (d.ids || []).length,
+            title: KIND[kind] + ': ' + list.length,
             items: items,
             onSelect: function (a) {
+                if (a.none) return goBack();
                 if (a.add) {
-                    Lampa.Input.edit({ title: 'ID пристрою (з розділу «Мій ID» на ньому)', value: '', free: true, nosave: true }, function (v) {
+                    return Lampa.Input.edit({ title: 'ID пристрою (Налаштування → Користувачі на ньому)', value: '', free: true, nosave: true }, function (v) {
                         v = (v || '').replace(/\s+/g, '').toLowerCase();
-                        if (!v) return goBack();
-                        askName('Чий це пристрій? (ім\'я, можна пропустити)', '', function (n) {
-                            api('add=' + encodeURIComponent(v) + '&name=' + encodeURIComponent(n), showOwners);
+                        if (!v) return usersList(kind);
+                        askName('Чий це пристрій? (можна пропустити)', '', function (n) {
+                            usersApi('id=' + encodeURIComponent(v) + '&role=' + (kind === 'admins' ? 'admin' : 'friend') + '&name=' + encodeURIComponent(n), function (r) { showUsers(kind, r); });
                         });
                     });
-                    return;
                 }
-                var acts = [{ title: a.nm ? 'Змінити ім\'я' : 'Додати ім\'я', ren: true }];
-                if (!a.me) acts.push({ title: 'Прибрати зі списку', del: true });
+                var u = a.u, me = u.id === d.me, acts = [];
+                if (kind === 'requests') {
+                    acts.push({ title: 'Дозволити як друга', role: 'friend', ask: true });
+                    acts.push({ title: 'Дозволити як адміна', role: 'admin', ask: true });
+                    acts.push({ title: 'Відхилити', deny: true });
+                } else {
+                    acts.push({ title: u.name ? 'Змінити ім\'я' : 'Дати ім\'я', ren: true });
+                    if (!me) {
+                        acts.push(kind === 'admins' ? { title: 'Зробити другом', role: 'friend' } : { title: 'Зробити адміном', role: 'admin' });
+                        acts.push({ title: 'Видалити (стане гостем)', role: 'guest', confirm: true });
+                    }
+                }
                 acts.push({ title: 'Скасувати' });
+                var run = function (q) { usersApi(q, function (r) { showUsers(kind, r); }); };
                 Lampa.Select.show({
-                    title: (a.nm ? esc(a.nm) + ' · ' : '') + a.id + (a.me ? ' (цей пристрій)' : ''),
+                    title: esc(u.name || u.dev || u.id) + ' · ' + u.id,
                     items: acts,
                     onSelect: function (b) {
-                        if (b.ren) return askName('Ім\'я для ' + a.id, a.nm, function (n) {
-                            api('for=' + encodeURIComponent(a.id) + '&name=' + encodeURIComponent(n), showOwners);
+                        var id = 'id=' + encodeURIComponent(u.id);
+                        if (b.ren) return askName('Ім\'я для ' + (u.dev || u.id), u.name, function (n) { run(id + '&name=' + encodeURIComponent(n)); });
+                        if (b.deny) return run(id + '&deny=1');
+                        if (b.ask) return askName('Чий це пристрій? (' + (u.dev || u.id) + ')', u.name || '', function (n) { run(id + '&role=' + b.role + '&name=' + encodeURIComponent(n)); });
+                        if (b.confirm) return Lampa.Select.show({
+                            title: 'Видалити ' + esc(u.name || u.dev || u.id) + '?',
+                            items: [{ title: 'Так, видалити', yes: true }, { title: 'Скасувати' }],
+                            onSelect: function (c) { if (c.yes) run(id + '&role=guest'); else usersList(kind); },
+                            onBack: function () { usersList(kind); }
                         });
-                        if (b.del) return Lampa.Select.show({
-                            title: 'Прибрати ' + (a.nm ? esc(a.nm) : a.id) + '?',
-                            items: [{ title: 'Так, прибрати', yes: true }, { title: 'Скасувати' }],
-                            onSelect: function (c) { if (c.yes) api('del=' + encodeURIComponent(a.id), showOwners); else owners(); },
-                            onBack: owners
-                        });
-                        owners();
+                        if (b.role) return run(id + '&role=' + b.role);
+                        usersList(kind);
                     },
-                    onBack: owners
+                    onBack: function () { usersList(kind); }
                 });
             },
             onBack: function () { goBack(); }
         });
     }
-
-    /* ---------- «Закрити сервер для чужих» ---------- */
-    function lockMenu() {
-        api('', function (d) {
+    function guestsMenu() {
+        usersApi('', function (d) {
             Lampa.Select.show({
-                title: d.locked ? 'Сервер закритий: працює лише для своїх і друзів' : 'Сервер відкритий для всіх',
+                title: d.locked ? 'Гості: не пускати без дозволу' : 'Гості: зараз пускає всіх',
                 items: d.locked
-                    ? [{ title: 'Відкрити сервер для всіх', set: '0' }, { title: 'Залишити закритим' }]
-                    : [{ title: 'Закрити: лише свої й друзі', set: '1', subtitle: 'Спершу додай усі свої пристрої (телевізор теж!)' }, { title: 'Залишити відкритим' }],
+                    ? [{ title: 'Пускати всіх (відкрити)', set: '0' }, { title: 'Залишити закритим' }]
+                    : [{ title: 'Не пускати без дозволу (закрити)', set: '1', subtitle: 'Нові пристрої з\'являться в «Запити на доступ»' }, { title: 'Залишити відкритим' }],
                 onSelect: function (a) {
                     if (!a.set) return goBack();
-                    api('set=' + a.set, function (r) {
-                        Lampa.Noty.show(r.locked ? 'Закрито. Діє приблизно за хвилину' : 'Відкрито. Діє приблизно за хвилину');
-                        goBack();
-                    }, 'lock');
+                    usersApi('lock=' + a.set, function (r) { Lampa.Noty.show(r.locked ? 'Закрито. Діє за хвилину' : 'Відкрито. Діє за хвилину'); goBack(); });
                 },
                 onBack: function () { goBack(); }
             });
-        }, 'lock');
+        });
     }
 
     /* чужий пристрій на закритому сервері — показуємо його ID, щоб надіслати власнику */
@@ -184,12 +198,18 @@
         x.onload = function () {
             var d = {};
             try { d = JSON.parse(x.responseText); } catch (e) { return; }
+            ROLE = d.role || (d.owner ? 'admin' : d.allowed ? 'friend' : 'guest'); MYNAME = d.name || '';
             if (!d.locked || d.allowed) return;
-            var text = 'Доступ до сервера закритий. Ваш ID: ' + uid() + ' — надішліть його власнику сервера';
+            var text = 'Доступ закритий. Запит надіслано адміну. Ваш ID: ' + uid();
             Lampa.Select.show({
-                title: 'Доступ закритий',
-                items: [{ title: 'Ваш ID: ' + uid(), subtitle: 'Надішліть цей ID власнику сервера. Натисніть — скопіювати', cp: true }, { title: 'Закрити' }],
-                onSelect: function (a) { if (a.cp) copy(uid()); try { Lampa.Controller.toggle('content'); } catch (e) {} },
+                title: 'Потрібен дозвіл адміна',
+                items: [{ title: 'Запит на доступ надіслано адміну', subtitle: 'Коли адмін дозволить — перезапустіть Каганець. Ваш ID: ' + uid(), cp: true },
+                        { title: 'Перевірити ще раз', again: true }, { title: 'Закрити' }],
+                onSelect: function (a) {
+                    if (a.cp) copy(uid());
+                    if (a.again) return setTimeout(checkAccess, 300);
+                    try { Lampa.Controller.toggle('content'); } catch (e) {}
+                },
                 onBack: function () { try { Lampa.Controller.toggle('content'); } catch (e) {} }
             });
             try { console.log(text); } catch (e) {}
@@ -339,50 +359,51 @@
     }
 
     function start() {
-        Lampa.SettingsApi.addComponent({ component: COMPONENT, name: 'Мій ID', icon: ICON });
-
-        Lampa.SettingsApi.addParam({
-            component: COMPONENT,
-            param: { name: COMPONENT + '_hint', type: 'title' },
-            field: { name: 'За цим ID сервер упізнає цей пристрій' }
-        });
-
+        Lampa.SettingsApi.addComponent({ component: COMPONENT, name: 'Користувачі', icon: ICON });
+        var adminOnly = function (item) { if (ROLE !== 'admin' && item && item.hide) item.hide(); };
         Lampa.SettingsApi.addParam({
             component: COMPONENT,
             param: { name: COMPONENT + '_uid', type: 'button' },
-            field: { name: 'ID пристрою (натисни — скопіювати)', description: uid() },
+            field: { name: 'Цей пристрій', description: uid() },
             onRender: function (item) {
                 var d = item.find ? item.find('.settings-param__descr') : null;
-                if (d && d.length) d.text(uid());
+                if (d && d.length) d.text((MYNAME ? MYNAME + ' · ' : '') + uid() + ' · ' + ROLE_UA[ROLE] + ' (натисни — скопіювати ID)');
             },
             onChange: function () { copy(uid()); }
         });
-
         Lampa.SettingsApi.addParam({
             component: COMPONENT,
-            param: { name: COMPONENT + '_owners', type: 'button' },
-            field: { name: 'Свої пристрої', description: 'Додати або прибрати ID (працює лише на своєму пристрої)' },
-            onChange: function () { backTo = 'settings_component'; openList('owners'); }
+            param: { name: COMPONENT + '_req', type: 'button' },
+            field: { name: 'Запити на доступ', description: 'Нові пристрої, що просять дозволу' },
+            onRender: function (item) {
+                adminOnly(item);
+                if (ROLE === 'admin') usersApi('', function (d) { var n = (d.requests || []).length; item.find('.settings-param__descr').text(n ? 'Чекають дозволу: ' + n : 'Запитів немає'); });
+            },
+            onChange: function () { backTo = 'settings_component'; usersList('requests'); }
         });
-
+        Lampa.SettingsApi.addParam({
+            component: COMPONENT,
+            param: { name: COMPONENT + '_admins', type: 'button' },
+            field: { name: 'Адміни', description: 'Можуть усе: додавати, змінювати й видаляти користувачів' },
+            onRender: adminOnly,
+            onChange: function () { backTo = 'settings_component'; usersList('admins'); }
+        });
         Lampa.SettingsApi.addParam({
             component: COMPONENT,
             param: { name: COMPONENT + '_friends', type: 'button' },
-            field: { name: 'Друзі', description: 'Мають доступ до сервера, але без вашого Filmix і польських роздач' },
-            onChange: function () { backTo = 'settings_component'; openList('friends'); }
+            field: { name: 'Друзі', description: 'Бачать те саме, що адмін, але нічого не змінюють' },
+            onRender: adminOnly,
+            onChange: function () { backTo = 'settings_component'; usersList('friends'); }
         });
-
         Lampa.SettingsApi.addParam({
             component: COMPONENT,
             param: { name: COMPONENT + '_lock', type: 'button' },
-            field: { name: 'Закрити сервер для чужих', description: 'Лише свої пристрої й друзі' },
-            onChange: function () { backTo = 'settings_component'; lockMenu(); }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: COMPONENT,
-            param: { name: COMPONENT + '_tip', type: 'title' },
-            field: { name: 'Цей ID свій на кожному пристрої і не переходить через CUB' }
+            field: { name: 'Гості', description: 'Пускати без дозволу чи ні' },
+            onRender: function (item) {
+                adminOnly(item);
+                if (ROLE === 'admin') usersApi('', function (d) { item.find('.settings-param__descr').text(d.locked ? 'Не пускає без дозволу адміна' : 'Зараз пускає всіх — натисни, щоб закрити'); });
+            },
+            onChange: function () { backTo = 'settings_component'; guestsMenu(); }
         });
 
         /* окремий розділ «Мій Filmix» */
@@ -432,10 +453,13 @@
         }
         try {
             Lampa.Settings.listener.follow('open', function (e) {
-                if (e.name === 'main') { toTop(e.body); setTimeout(function () { toTop(); }, 50); }
+                if (e.name === 'main') {
+                    toTop(e.body); setTimeout(function () { toTop(); }, 50);
+                    if (ROLE !== 'admin') try { $(e.body).find('[data-component="moi_filmix"]').remove(); } catch (x) {}
+                }
             });
         } catch (e) {}
-        setTimeout(checkAccess, 4000);
+        setTimeout(checkAccess, 1500);
     }
 
     if (window.appready) start();

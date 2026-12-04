@@ -43,8 +43,9 @@ def owners_list():
 
 
 def owners():
-    """Хто бачить польські роздачі. Порожній список — бачать усі."""
-    return set(owners_list())
+    """Хто бачить польські роздачі (адміни й друзі). Порожній список — бачать усі."""
+    o = owners_list()
+    return set(o + friends_list()) if o else set()
 
 
 def save_owners(ids):
@@ -119,6 +120,81 @@ def names_set(i, name):
     os.replace(tmp, NAMES)
 
 
+# ---------------- Користувачі: адміни / друзі / гості (запити на доступ) ----------------
+SEEN = os.environ.get("SEEN", "/var/lib/jmerge/seen.json")
+REQS = os.environ.get("REQS", "/var/lib/jmerge/requests.json")
+_seen_lock = threading.Lock()
+
+
+def _jread(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+            return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _jwrite(path, d):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def device_label(ua):
+    """Що це за пристрій — з User-Agent, людською мовою."""
+    ua = ua or ""
+    if re.search(r"Web0S|webOS", ua):
+        return "Телевізор LG"
+    if "Tizen" in ua:
+        return "Телевізор Samsung"
+    m = re.search(r"\((?:Linux|Android)[^;)]*;\s*(?:Android\s*)?[\d.]+;\s*([^;)]+?)(?:\s+Build[^;)]*)?[;)]", ua)
+    model = m.group(1).strip() if m else ""
+    if model in ("K", "wv"):
+        model = ""
+    if re.search(r"KaganetsUA|AlcopacUA", ua):
+        return ("Застосунок Android" + (" · " + model if model else "")).strip()
+    if "Android" in ua:
+        return (("Телефон" if "Mobile" in ua else "Android") + (" · " + model if model else "")).strip()
+    if "iPhone" in ua or "iPad" in ua:
+        return "iPhone/iPad"
+    if "Windows" in ua:
+        return "Комп'ютер Windows"
+    if "Macintosh" in ua:
+        return "Mac"
+    if "Linux" in ua:
+        return "Linux"
+    return "Пристрій"
+
+
+def seen_mark(i, ua, request=False):
+    if not i or not ID_RE.match(i):
+        return
+    with _seen_lock:
+        now = int(time.time())
+        d = _jread(SEEN)
+        d[i] = {"dev": device_label(ua), "t": now}
+        if len(d) > 300:
+            for k in sorted(d, key=lambda k: d[k].get("t", 0))[:len(d) - 300]:
+                d.pop(k, None)
+        _jwrite(SEEN, d)
+        if request:
+            r = _jread(REQS)
+            r[i] = {"dev": device_label(ua), "t": now}
+            if len(r) > 50:
+                for k in sorted(r, key=lambda k: r[k].get("t", 0))[:len(r) - 50]:
+                    r.pop(k, None)
+            _jwrite(REQS, r)
+
+
+def req_drop(i):
+    with _seen_lock:
+        r = _jread(REQS)
+        if r.pop(i, None) is not None:
+            _jwrite(REQS, r)
+
+
 def is_locked():
     try:
         with open(LOCKED, encoding="utf-8") as f:
@@ -156,7 +232,7 @@ def kit_key(params):
     if not dev:
         return "", ""
     own = owners_list()
-    return dev, (own[0] if dev in own else dev)
+    return dev, (own[0] if own and (dev in own or dev in friends_list()) else dev)
 
 
 def kit_file(key):
@@ -240,6 +316,8 @@ def fx_api(path, params):
         return 400, {"ok": False, "msg": "Немає ID пристрою — онови плагін «ID для сервера»"}
     kit = kit_read(key)
     fx = kit.get("Filmix") or {}
+    if not path.endswith("/status") and dev not in owners_list() and dev in friends_list():
+        return 403, {"ok": False, "msg": "Filmix налаштовує адмін"}
 
     if path.endswith("/status"):
         if fx.get("token"):
@@ -481,6 +559,55 @@ class Handler(BaseHTTPRequestHandler):
         out = json.dumps({"me": me, "ids": ids, "msg": msg, "locked": is_locked(), "names": {i: nms[i] for i in ids if i in nms}}, ensure_ascii=False).encode("utf-8")
         self.reply(200, out, "application/json; charset=utf-8")
 
+    def users_api(self, params):
+        """Адмін: бачить усіх (адміни, друзі, запити), змінює роль, ім'я, видаляє; відкриває/закриває для гостей."""
+        me = (params.get("box_mac") or [""])[0].strip().lower()
+        own = owners_list()
+        if not me or me not in own:
+            return self.reply(403, b'{"error":"not admin"}', "application/json; charset=utf-8")
+        g = lambda k: (params.get(k) or [""])[0].strip()
+        who, to, nm, msg = g("id").lower(), g("role"), params.get("name"), ""
+        fr = friends_list()
+        if who and not ID_RE.match(who):
+            msg = "bad id"
+        elif who and to in ("admin", "friend", "guest"):
+            if who == me and to != "admin":
+                msg = "self"
+            else:
+                own = [i for i in own if i != who]
+                fr = [i for i in fr if i != who]
+                if to == "admin":
+                    own.append(who)
+                elif to == "friend":
+                    fr.append(who)
+                save_owners(own)
+                save_friends(fr)
+                req_drop(who)
+                if to == "guest":
+                    names_set(who, "")
+                msg = to
+        elif who and g("deny") == "1":
+            req_drop(who)
+            msg = "denied"
+        if who and nm is not None and ID_RE.match(who):
+            names_set(who, nm[0])
+            msg = msg or "named"
+        if g("lock") in ("0", "1"):
+            with open(LOCKED, "w", encoding="utf-8") as f:
+                f.write(g("lock") + "\n")
+            msg = "lock"
+        nms, seen, reqs = names_read(), _jread(SEEN), _jread(REQS)
+        def card(i, extra=None):
+            c = {"id": i, "name": nms.get(i, ""), "dev": (seen.get(i) or {}).get("dev", ""), "t": (seen.get(i) or {}).get("t", 0)}
+            if extra:
+                c.update(extra)
+            return c
+        own, fr = owners_list(), friends_list()
+        out = {"me": me, "msg": msg, "locked": is_locked(),
+               "admins": [card(i) for i in own], "friends": [card(i) for i in fr if i not in own],
+               "requests": [card(i, reqs[i]) for i in sorted(reqs, key=lambda k: -reqs[k].get("t", 0)) if i not in own and i not in fr]}
+        self.reply(200, json.dumps(out, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+
     def lock_api(self, params):
         """Увімкнути/вимкнути «лише свої й друзі». Лише зі «своїх» пристроїв."""
         me = (params.get("box_mac") or [""])[0].strip().lower()
@@ -495,8 +622,15 @@ class Handler(BaseHTTPRequestHandler):
     def whoami(self, params):
         me = (params.get("box_mac") or [""])[0].strip().lower()
         own = owners_list()
-        allowed = bool(me) and (me in own or me in friends_list())
-        out = {"id": me, "locked": is_locked(), "allowed": allowed or not is_locked(), "owner": me in own}
+        known = bool(me) and (me in own or me in friends_list())
+        locked = is_locked()
+        try:
+            seen_mark(me, self.headers.get("User-Agent"), request=(locked and not known))
+        except Exception:
+            pass
+        role = "admin" if me in own else "friend" if known else "guest"
+        out = {"id": me, "locked": locked, "allowed": known or not locked, "owner": me in own, "role": role,
+               "name": names_read().get(me, "")}
         self.reply(200, json.dumps(out).encode("utf-8"), "application/json; charset=utf-8")
 
     def aikey_api(self, params):
@@ -533,6 +667,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.lock_api(params)
         if self.path.startswith("/jm/whoami"):
             return self.whoami(params)
+        if self.path.startswith("/jm/users"):
+            return self.users_api(params)
         if self.path.startswith("/jm/aikey"):
             return self.aikey_api(params)
         if self.path.startswith("/fxproxy/"):
