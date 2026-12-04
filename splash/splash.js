@@ -8,6 +8,9 @@
     try { if (localStorage.getItem('kg_splash_off') === '1') return; } catch (e) { }
     var T0 = Date.now(), closed = false, seqEnd = 0, ready = false;
     window.KG3_NOFRAME = window.KG3_NOFRAME !== false;
+    // Полегшена версія для телевізорів і приставок: той самий вигляд, без важких тіней/3D, менше іскор — щоб ішло плавно
+    var UA = navigator.userAgent || '', LITE = /Web0S|webOS|Tizen|SMART-TV|SmartTV|NetCast|BRAVIA|AFT|Android TV/i.test(UA) || (/Android/i.test(UA) && !/Mobile/i.test(UA));
+    try { var lo = localStorage.getItem('kg_splash_lite'); if (lo === '1') LITE = true; if (lo === '0') LITE = false; } catch (e) { }
 
     // Кутасті «металеві» гліфи (висота 100), з шипами вгорі/внизу
     var G = {
@@ -69,7 +72,10 @@
         '.kg3-hole{position:absolute;width:14vmin;height:14vmin;margin:-7vmin 0 0 -7vmin;pointer-events:none}',
         '.kg3-ball{position:absolute;width:7vmin;height:7vmin;margin:-3.5vmin 0 0 -3.5vmin;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9aa1aa,#2a2d33 45%,#050506 75%)}',
         '.kg3-fb{position:absolute;width:34vmin;height:34vmin;margin:-17vmin 0 0 -17vmin;border-radius:50%;background:radial-gradient(circle,#fff 0 10%,#ffe27a 22%,#ff8c00 40%,rgba(200,40,0,.7) 58%,transparent 72%);pointer-events:none}',
-        '.kg3-flash{position:absolute;left:0;top:0;right:0;bottom:0;background:#fff;pointer-events:none}'
+        '.kg3-flash{position:absolute;left:0;top:0;right:0;bottom:0;background:#fff;pointer-events:none}',
+        '#kg-splash.kg-lite .kg3-l,#kg-splash.kg-lite .kg3-l.lit,#kg-splash.kg-lite .kg3-h.on.u,#kg-splash.kg-lite .kg3-h.on.a,#kg-splash.kg-lite .kg3-glow,#kg-splash.kg-lite .kg3-hole circle,#kg-splash.kg-lite .kg3-zap path{-webkit-filter:none!important;filter:none!important}',
+        '#kg-splash.kg-lite .kg3-sp{box-shadow:none;background:#ffcf6a}',
+        '#kg-splash.kg-lite .kg3-stage{-webkit-perspective:none;perspective:none}#kg-splash.kg-lite .kg3-tilt{-webkit-transform-style:flat;transform-style:flat}'
     ].join('\n');
 
     // Плита: скошені кути, рамка, «друковані» розжарені лінії
@@ -102,7 +108,7 @@
     var root, stage, tilt, letters, U, Aa;
     function mount() {
         var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-        root = document.createElement('div'); root.id = 'kg-splash';
+        root = document.createElement('div'); root.id = 'kg-splash'; if (LITE) root.className = 'kg-lite';
         root.innerHTML = '<div class="kg3-stage"><div class="kg3-tilt">' + (window.KG3_NOFRAME ? '' : plateSVG()) + '<div class="kg3-title"></div><div class="kg3-ua"></div></div></div>' +
             '<div class="kg3-st">Підготовка…</div><div class="kg3-bar"><i></i></div>';
         document.body.appendChild(root);
@@ -117,6 +123,7 @@
     function pos(n) { var r = n.getBoundingClientRect(), s = root.getBoundingClientRect(); return [r.left - s.left + r.width / 2, r.top - s.top + r.height / 2, r.width, r.height]; }
 
     function sparks(x, y, n, spread, up) {
+        if (LITE) n = Math.ceil(n / 3);
         for (var i = 0; i < n; i++) (function () {
             var p = document.createElement('i'); p.className = 'kg3-sp'; p.style.left = x + 'px'; p.style.top = y + 'px'; root.appendChild(p);
             var a = R(0, 6.283), v = R(.3, 1) * spread, dx = Math.cos(a) * v, dy = Math.sin(a) * v - (up || 0), g = R(60, 160), T = R(500, 1100);
@@ -138,16 +145,16 @@
         A(root.querySelector('.kg3-ring'), [{ opacity: 0 }, { opacity: .9, offset: .5 }, { opacity: .55 }], { duration: 1200, delay: delay + 500, fill: 'both' });
     }
     function flames() {
-        var b = pos(U), stop = Date.now() + 60000;
+        var b = pos(U), stop = Date.now() + (LITE ? 3000 : 60000);
         (function tick() {
             if (!root || closed || Date.now() > stop) return;
-            for (var i = 0; i < 2; i++) {
+            for (var i = 0; i < (LITE ? 1 : 2); i++) {
                 var f = document.createElement('i'); f.className = 'kg3-fl';
                 var x = b[0] + R(-.42, .42) * b[2], y = b[1] + R(-.45, .35) * b[3];
                 f.style.left = x + 'px'; f.style.top = y + 'px'; root.appendChild(f);
                 done(A(f, [{ opacity: .9, transform: 'translate(0,0) scale(1)' }, { opacity: 0, transform: 'translate(' + R(-8, 8).toFixed(0) + 'px,-' + R(25, 55).toFixed(0) + 'px) scale(.3)' }], { duration: R(450, 800), easing: 'ease-out', fill: 'both' }), f);
             }
-            setTimeout(tick, 70);
+            setTimeout(tick, LITE ? 180 : 70);
         })();
     }
     function zap() {
@@ -170,7 +177,7 @@
         setTimeout(function () {
             Aa.classList.add('on'); A(Aa, [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'scale(.95)', offset: .6 }, { opacity: 1, transform: 'scale(1)' }], { duration: 450, easing: 'ease-out', fill: 'both' });
             zap(); setTimeout(zap, 260); setTimeout(zap, 700);
-            var zi = setInterval(function () { if (!root || closed) return clearInterval(zi); zap(); }, 1300);
+            if (!LITE) var zi = setInterval(function () { if (!root || closed) return clearInterval(zi); zap(); }, 1300);
         }, at + 380);
     }
     function shake(n) { A(tilt, [{ transform: 'none' }, { transform: 'translate(' + n + 'px,-' + n + 'px)' }, { transform: 'translate(-' + n + 'px,' + n + 'px)' }, { transform: 'none' }], { duration: 180 }); }
@@ -181,8 +188,8 @@
             A(root.querySelector('.kg3-bar'), [{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: 'both' });
             A(root.querySelector('.kg3-bar i'), [{ width: '0%' }, { width: '100%' }], { duration: 2400, easing: 'ease-in-out', fill: 'both' });
         }, at);
-        // легке «дихання» плити в 3D
-        A(tilt, [{ transform: 'rotateX(6deg) rotateY(-4deg)' }, { transform: 'rotateX(3deg) rotateY(4deg)' }], { duration: 6000, easing: 'ease-in-out', fill: 'both' });
+        // легке «дихання» плити в 3D (не на ТВ)
+        if (!LITE) A(tilt, [{ transform: 'rotateX(6deg) rotateY(-4deg)' }, { transform: 'rotateX(3deg) rotateY(4deg)' }], { duration: 6000, easing: 'ease-in-out', fill: 'both' });
     }
 
     /* 1. «Розжарення»: плита з'являється, лінії біжать по рамці, літери розпікаються зліва направо, загоряється UA */
@@ -250,7 +257,9 @@
                 sparks(cx, cy, 60, 260, 60); shake(9);
                 letters.forEach(function (l) {
                     var dx = R(-60, 60), dy = R(-50, 40), rz = R(-540, 540), rx = R(-200, 200), tz = R(100, 500);
-                    A(l, [{ transform: 'none' }, { transform: 'translate3d(' + dx.toFixed(0) + 'vw,' + dy.toFixed(0) + 'vh,' + tz.toFixed(0) + 'px) rotateZ(' + rz.toFixed(0) + 'deg) rotateX(' + rx.toFixed(0) + 'deg)', offset: .45, easing: 'cubic-bezier(.3,0,.2,1)' }, { transform: 'none' }], { duration: 1700, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'both' });
+                    var mid = LITE ? 'translate(' + dx.toFixed(0) + 'vw,' + dy.toFixed(0) + 'vh) rotate(' + rz.toFixed(0) + 'deg) scale(' + (1 + tz / 400).toFixed(2) + ')'
+                        : 'translate3d(' + dx.toFixed(0) + 'vw,' + dy.toFixed(0) + 'vh,' + tz.toFixed(0) + 'px) rotateZ(' + rz.toFixed(0) + 'deg) rotateX(' + rx.toFixed(0) + 'deg)';
+                    A(l, [{ transform: 'none' }, { transform: mid, offset: .45, easing: 'cubic-bezier(.3,0,.2,1)' }, { transform: 'none' }], { duration: 1700, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'both' });
                 });
             };
             if (a) a.onfinish = boom; else boom();
