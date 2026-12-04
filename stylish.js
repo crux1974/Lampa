@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12031936';
+    var SUI_VERSION = '3.0.12041727';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8604,6 +8604,13 @@
         v.__kgnb = true;
         var W = window.innerWidth, H = window.innerHeight, vw = v.videoWidth, vh = v.videoHeight;
         var b = NB.bars || { t: 0, b: 0, l: 0, r: 0 };
+        // Телевізори (LG/Samsung): відео малює апаратний шар — розмір більший за екран і відступи він ставить криво.
+        // Тому там лише object-fit: «cover» = на весь екран без смуг і без розтягування, «М'яко» = як є.
+        if (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen')) {
+            $(v).css({ width: W + 'px', height: H + 'px', marginLeft: '0px', marginTop: '0px', left: '0px', top: '0px', transform: 'none', maxWidth: 'none', maxHeight: 'none', objectFit: m === 'soft' ? 'contain' : 'cover' });
+            $(v).parent().css('overflow', 'hidden');
+            return;
+        }
         var cw = vw * (1 - b.l - b.r), ch = vh * (1 - b.t - b.b);
         var kfit = Math.min(W / cw, H / ch), kfill = Math.max(W / cw, H / ch);
         var k = m === 'soft' ? Math.min(kfill, kfit * 1.15) : kfill * (NB.bars && (b.t || b.b || b.l || b.r) ? 1.01 : 1);
