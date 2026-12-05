@@ -792,7 +792,7 @@
         // Телевізори: відео малює апаратний шар — CSS його кривить. Лишаємо відео як у Лампі (на весь екран),
         // а на LG просимо сам телевізор обрізати кадр під екран (luna setDisplayWindow): без смуг і без розтягування.
         if (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen')) {
-            if (Lampa.Platform.is('webos')) nbLuna(v, 0);
+            // LG: обрізка через luna зсувала картинку в кут (рамка) — на телевізорі показуємо як є
             return;
         }
         var cw = vw * (1 - b.l - b.r), ch = vh * (1 - b.t - b.b);
