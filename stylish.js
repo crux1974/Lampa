@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12041950';
+    var SUI_VERSION = '3.0.12050014';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3488,8 +3488,8 @@
                 logoDbg('картинка завантажена (спроба ' + (step + 1) + ')');
                 var w = S('logo_w', 'auto'), h = S('logo_h', kind === 'logos' ? '15vh' : '40vh');
                 img.style.width = w === 'auto' ? 'auto' : w;
-                img.style.maxWidth = w === 'auto' ? (kind === 'logos' ? (landscape() ? '50vw' : '90vw') : '100%') : w;
-                img.style.maxHeight = h === 'auto' ? '60vh' : h;
+                img.style.maxWidth = w === 'auto' ? (kind === 'logos' ? (landscape() ? '32vw' : '70vw') : '100%') : w;
+                img.style.maxHeight = h === 'auto' ? (kind === 'logos' ? '16vh' : '60vh') : h;
                 if (kind !== 'logos') { img.style.height = h === 'auto' ? (kind === 'posters' ? '45vh' : '30vh') : h; img.style.aspectRatio = kind === 'posters' ? '2/3' : '16/9'; img.style.objectFit = 'cover'; img.style.borderRadius = '.6em'; }
                 img.style.filter = 'drop-shadow(2px 2px 4px rgba(0,0,0,.55)) saturate(' + S('logo_sat', '1') + ')';
                 if (kind === 'logos' && on('logo_white')) whiten(img);
@@ -8604,7 +8604,7 @@
         // Телевізори: відео малює апаратний шар — CSS його кривить. Лишаємо відео як у Лампі (на весь екран),
         // а на LG просимо сам телевізор обрізати кадр під екран (luna setDisplayWindow): без смуг і без розтягування.
         if (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen')) {
-            if (Lampa.Platform.is('webos')) nbLuna(v, 0);
+            // LG: обрізка через luna зсувала картинку в кут (рамка) — на телевізорі показуємо як є
             return;
         }
         var cw = vw * (1 - b.l - b.r), ch = vh * (1 - b.t - b.b);
