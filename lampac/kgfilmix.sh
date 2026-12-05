@@ -39,7 +39,7 @@ for f in glob.glob("/var/lib/jmerge/kit/*/*"):
         if m: s["refresh"] = m.group(1)
     json.dump(s, open(out, "w")); print("   сесію Lampac перенесено")
 PY
-chown -R jackett:jackett $J/fxtv; chmod 600 $J/fxtv/* 2>/dev/null || true
+chown -R jackett:jackett $J; chmod 600 $J/fxtv/* 2>/dev/null || true
 systemctl restart jmerge; sleep 2; echo "3) Сервіс входу перезапущено"
 python3 - <<'PY'
 import json, glob, hashlib, os, urllib.request, urllib.parse, re
@@ -48,7 +48,7 @@ print("4) Пристроїв з входом у Filmix:", len(fs))
 if not fs: raise SystemExit("   Увійдіть у Filmix у Каганці (Налаштування → Filmix), тоді перевірка запрацює")
 d = json.load(open(fs[0]))["FilmixTV"]
 k = "kgtest" + hashlib.md5(os.urandom(8)).hexdigest()[:10]; m = hashlib.md5(k.encode()).hexdigest()
-p = "/var/lib/jmerge/kit/%s/%s" % (m[0], m); os.makedirs(os.path.dirname(p), exist_ok=True)
+p = "/var/lib/jmerge/kit/%s/%s" % (m[0], m)   # папку створює сам сервіс входу (від свого користувача)
 try:
     rq = urllib.request.Request("http://127.0.0.1:9120/jm/filmix/login", method="POST", headers={"Content-Type": "application/json"},
                                 data=json.dumps({"token": k, "user": d["user_apitv"], "pass": d["passwd_apitv"]}).encode())
