@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12051658';
+    var SUI_VERSION = '3.0.12051707';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4402,7 +4402,11 @@
         Lampa.Noty.show('Натисніть 🎤 на клавіатурі телевізора і скажіть, що шукаєте');
         Lampa.Input.edit({ title: 'Скажіть або наберіть', value: '', free: true, nosave: true, keyboard: 'integrate' }, function (v) {
             v = trim(v || '');
-            if (v) cb(v); else { try { Lampa.Controller.toggle('content'); } catch (e) { } }
+            if (!v) { try { Lampa.Controller.toggle('content'); } catch (e) { } return; }
+            if (cb !== putSearch) return cb(v);
+            /* LG: просто вписати текст у рядок мало — пошук перезапускаємо з цим запитом */
+            try { Lampa.Search.close(); } catch (e) { }
+            setTimeout(function () { try { Lampa.Search.open({ input: v }); } catch (e) { putSearch(v); } }, 350);
         });
     }
     window.__kgTvVoice = function (cb) { tvVoice(cb); };
