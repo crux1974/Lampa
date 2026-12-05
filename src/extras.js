@@ -594,7 +594,7 @@
                 window.__kgVoice = function (t) { t = (t || '').trim(); if (t) cb(t); };
                 window.__kgVoicePart = function (t) { if (t) Lampa.Noty.show('🎤 ' + t); };
                 window.__kgVoiceReady = function () { Lampa.Noty.show('🎤 Скажіть ім’я…'); };
-                window.__kgVoiceErr = function (e) { Lampa.Noty.show(e === 'perm' ? 'Дозвольте застосунку мікрофон' : 'Нічого не почуто — спробуйте ще раз'); };
+                window.__kgVoiceErr = function (e) { Lampa.Noty.show(e === 'perm' ? 'Дозвольте застосунку мікрофон' : e === 'silent' ? 'Мікрофон не дає звуку' : 'Не розібрав — скажіть ще раз'); };
                 KgApp.voice(lang); return;
             }
         } catch (e) { }
