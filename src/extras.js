@@ -587,6 +587,7 @@
     }
     // голос: застосунок «Каганець UA» → системне розпізнавання; браузер → SpeechRecognition; ТВ → клавіатура з мікрофоном
     function personVoice(cb) {
+        try { if (window.__kgBigTv && window.__kgBigTv() && window.__kgSayPhone) return window.__kgSayPhone(cb); } catch (e) { }   // ТВ: ім’я — з телефона
         var lang = ({ uk: 'uk-UA', ru: 'ru-RU', en: 'en-US' })[Lampa.Storage.get('language', 'uk')] || 'uk-UA';
         try {
             if (window.KgApp && KgApp.voice && (!KgApp.canVoice || KgApp.canVoice())) {

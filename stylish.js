@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12051545';
+    var SUI_VERSION = '3.0.12051636';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4394,6 +4394,46 @@
         return /Web0S|webOS|Tizen|SMART-TV|SmartTV|NetCast/i.test(navigator.userAgent || '');
     }
     function inApp() { return /; wv\)|AlcopacUA|KaganetsUA/i.test(navigator.userAgent || ''); }
+    /* Телевізор (LG, Samsung або Каганець на Android TV): голос — з телефона за кодом */
+    function bigTv() { return onTV() || (inApp() && !/Mobile/i.test(navigator.userAgent || '')); }
+    function phonePhrase(cb) {
+        var timer = null, box = $('<div style="padding:1em 1.2em;text-align:center"><div style="opacity:.6">Отримую код…</div></div>');
+        var close = function () { clearInterval(timer); Lampa.Modal.close(); try { Lampa.Controller.toggle('content'); } catch (e) { } };
+        Lampa.Modal.open({ title: 'Пошук з телефона', html: box, size: 'medium', onBack: close });
+        var get = function (url, f) {
+            var x = new XMLHttpRequest(); x.open('GET', url, true); x.timeout = 15000;
+            x.onload = function () { var d = {}; try { d = JSON.parse(x.responseText); } catch (e) { } f(d); };
+            x.onerror = x.ontimeout = function () { f({}); }; x.send();
+        };
+        var code = ''; try { code = localStorage.getItem('kg_say_code') || ''; } catch (e) { }
+        var show = function () {
+            box.html('<div style="text-align:left;line-height:1.6;opacity:.9">На телефоні відкрийте <b>kaganets.pp.ua/jm/say</b> і введіть код:</div>' +
+                '<div style="font-size:4.2em;font-weight:900;letter-spacing:.18em;color:#ffc81e;font-family:monospace;margin:.1em 0 .3em">' + code + '</div>' +
+                '<div style="text-align:left;line-height:1.6;opacity:.9">Скажіть або напишіть на телефоні, що шукати — і натисніть «Надіслати».<br>Код запам’ятається: наступного разу на телефоні вводити не треба.</div>' +
+                '<div class="selector" style="display:inline-block;margin-top:1.1em;padding:.6em 1.4em;border-radius:.6em;background:rgba(255,255,255,.12)">Скасувати</div>');
+            box.find('.selector').on('hover:enter click', close);
+            try { Lampa.Controller.collectionSet(box); Lampa.Controller.collectionFocus(box.find('.selector')[0], box); } catch (e) { }
+            clearInterval(timer);
+            timer = setInterval(function () {
+                get('/jm/sayget?code=' + code, function (d) {
+                    if (d.gone) { clearInterval(timer); fresh(); return; }
+                    var it = d.items || [];
+                    if (it.length) { clearInterval(timer); Lampa.Modal.close(); cb(it[it.length - 1]); }
+                });
+            }, 2000);
+        };
+        var fresh = function () {
+            get('/jm/saypair', function (r) {
+                if (!r.code) { box.html('<div>Сервер не відповів. Спробуйте пізніше.</div>'); return; }
+                code = r.code; try { localStorage.setItem('kg_say_code', code); } catch (e) { }
+                show();
+            });
+        };
+        if (code) get('/jm/sayget?code=' + code, function (d) { if (d.ok) show(); else fresh(); });   // старий код ще живий — той самий
+        else fresh();
+    }
+    window.__kgSayPhone = function (cb) { phonePhrase(cb); };
+    window.__kgBigTv = function () { return bigTv(); };
     function appVoice() { try { return !!(window.KgApp && KgApp.voice && (!KgApp.canVoice || KgApp.canVoice())); } catch (x) { return false; } }
     function aiDictate() {
         // застосунок «Каганець UA» 1.4.6+: системне розпізнавання Android
@@ -4472,7 +4512,7 @@
             if (this.__suiMic) return; this.__suiMic = true;
             var el = this, last = 0;
             var go = function (e) {
-                if (onTV()) return;   // на ТВ — стандартний мікрофон Lampa
+                if (bigTv()) { e.stopImmediatePropagation(); e.preventDefault(); if (Date.now() - last < 800) return; last = Date.now(); phonePhrase(putSearch); return; }
                 if (appVoice()) { e.stopImmediatePropagation(); e.preventDefault(); if (Date.now() - last < 800) return; last = Date.now(); aiDictate(); return; }
                 if (!window.SpeechRecognition && !window.webkitSpeechRecognition) return;   // ТВ без розпізнавання — стандартний мікрофон Lampa
                 if (inApp()) { e.stopImmediatePropagation(); e.preventDefault(); var inp = searchInput(); if (inp.length) { try { inp[0].focus(); } catch (x) { } } return; }
@@ -4481,7 +4521,7 @@
                 aiDictate();
             };
             ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (n) { el.addEventListener(n, go, true); });
-            $(el).on('hover:enter', function (e) { if (onTV()) return; if (appVoice() || window.SpeechRecognition || window.webkitSpeechRecognition) { e.stopImmediatePropagation(); if (Date.now() - last >= 800) { last = Date.now(); aiDictate(); } } });
+            $(el).on('hover:enter', function (e) { if (bigTv()) { e.stopImmediatePropagation(); if (Date.now() - last >= 800) { last = Date.now(); phonePhrase(putSearch); } return; } if (appVoice() || window.SpeechRecognition || window.webkitSpeechRecognition) { e.stopImmediatePropagation(); if (Date.now() - last >= 800) { last = Date.now(); aiDictate(); } } });
             var ev = $._data(el, 'events'); if (ev && ev['hover:enter'] && ev['hover:enter'].length > 1) ev['hover:enter'].unshift(ev['hover:enter'].pop());
         });
     }
@@ -4494,6 +4534,7 @@
         aiMicHook();
     }
     function aiMicSearch() {
+        if (bigTv()) { try { Lampa.Search.open({ input: '' }); } catch (x) { } setTimeout(function () { phonePhrase(putSearch); }, 500); return; }
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         var ok = false;
         if (SR || appVoice()) ok = aiDictate();   // одразу, поки триває натискання — інакше браузер може не дати мікрофон
@@ -8438,6 +8479,7 @@
     }
     // голос: застосунок «Каганець UA» → системне розпізнавання; браузер → SpeechRecognition; ТВ → клавіатура з мікрофоном
     function personVoice(cb) {
+        try { if (window.__kgBigTv && window.__kgBigTv() && window.__kgSayPhone) return window.__kgSayPhone(cb); } catch (e) { }   // ТВ: ім’я — з телефона
         var lang = ({ uk: 'uk-UA', ru: 'ru-RU', en: 'en-US' })[Lampa.Storage.get('language', 'uk')] || 'uk-UA';
         try {
             if (window.KgApp && KgApp.voice && (!KgApp.canVoice || KgApp.canVoice())) {
