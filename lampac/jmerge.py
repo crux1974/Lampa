@@ -915,7 +915,7 @@ def pair_use(data, ip):
             return 429, {"ok": False, "msg": "Забагато спроб. Зачекайте 10 хвилин"}
         code = re.sub(r"\D", "", str(data.get("code") or ""))
         v = _pair.get(code)
-        if not v or v[1] < now:
+        if not v or v[1] < now or v[0] == "ai:":
             fails.append(now)
             return 200, {"ok": False, "msg": "Код неправильний або застарів — подивіться новий код на телевізорі"}
     code_http, res = fxtv_login({"token": v[0], "user": data.get("user"), "pass": data.get("pass")})
@@ -923,6 +923,62 @@ def pair_use(data, ip):
         with _pair_lock:
             _pair.pop(code, None)
     return code_http, res
+
+
+def ai_pair_new():
+    now = time.time()
+    with _pair_lock:
+        for c in [c for c, v in _pair.items() if v[1] < now]:
+            _pair.pop(c, None)
+        while True:
+            code = "%06d" % random.SystemRandom().randrange(1000000)
+            if code not in _pair:
+                break
+        _pair[code] = ("ai:", now + 600)
+    return 200, {"ok": True, "code": code, "ttl": 600}
+
+
+def ai_pair_use(data, ip):
+    now = time.time()
+    with _pair_lock:
+        fails = [t for t in _pair_fail.get(ip, []) if now - t < 600]
+        _pair_fail[ip] = fails
+        if len(fails) >= 10:
+            return 429, {"ok": False, "msg": "Забагато спроб. Зачекайте 10 хвилин"}
+        code = re.sub(r"\D", "", str(data.get("code") or ""))
+        v = _pair.get(code)
+        if not v or v[1] < now or v[0] != "ai:":
+            fails.append(now)
+            return 200, {"ok": False, "msg": "Код неправильний або застарів — подивіться новий код на телевізорі"}
+        key = str(data.get("key") or "").strip()
+        if not re.match(r"^[A-Za-z0-9_\-]{20,200}$", key):
+            return 200, {"ok": False, "msg": "Це не схоже на ключ Gemini — скопіюйте його повністю з aistudio.google.com"}
+        if not aikey_set(key):
+            return 200, {"ok": False, "msg": "Не вдалося зберегти ключ"}
+        _pair.pop(code, None)
+    return 200, {"ok": True}
+
+
+AI_PAGE = """<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ключ AI-пошуку для Каганця</title><style>
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#14161c;color:#eee;display:flex;justify-content:center}
+.b{width:100%;max-width:420px;padding:28px 20px}h1{font-size:22px;margin:0 0 6px}p{opacity:.75;margin:0 0 22px;line-height:1.45}a{color:#8ab4ff}
+label{display:block;font-size:14px;opacity:.8;margin:14px 0 6px}input{width:100%;box-sizing:border-box;font-size:18px;padding:13px 14px;border-radius:10px;border:1px solid #3a3f4b;background:#1d2029;color:#fff}
+#code{font-size:28px;letter-spacing:.3em;text-align:center;font-family:monospace}button{width:100%;margin-top:22px;font-size:18px;font-weight:700;padding:14px;border:0;border-radius:10px;background:#8ab4ff;color:#111}
+button:disabled{opacity:.5}.m{margin-top:18px;padding:12px 14px;border-radius:10px;display:none;line-height:1.4}.ok{background:#1f4d2e}.er{background:#5a2323}</style></head>
+<body><div class="b"><h1>&#10024; Ключ AI-пошуку для Каганця</h1><p>Введіть код з телевізора і вставте свій ключ Gemini. Безкоштовний ключ: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> &rarr; Create API key.</p>
+<form id="f"><label>Код з телевізора</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+<label>Ключ Gemini API</label><input id="key" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="AIza…" required>
+<button id="go">Зберегти</button></form><div id="m" class="m"></div></div>
+<script>
+var f=document.getElementById('f'),m=document.getElementById('m'),go=document.getElementById('go');
+var q=new URLSearchParams(location.search);if(q.get('c'))document.getElementById('code').value=q.get('c');
+f.onsubmit=function(e){e.preventDefault();go.disabled=true;m.style.display='none';
+fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:document.getElementById('code').value,key:document.getElementById('key').value.trim()})})
+.then(function(r){return r.json()}).then(function(d){m.className='m '+(d.ok?'ok':'er');m.style.display='block';
+m.textContent=d.ok?'Готово! Ключ збережено. Телевізор підхопить його сам за кілька секунд.':(d.msg||'Не вдалося зберегти');if(!d.ok)go.disabled=false;})
+.catch(function(){m.className='m er';m.style.display='block';m.textContent='Сервер не відповів, спробуйте ще раз';go.disabled=false;});};
+</script></body></html>"""
 
 
 FX_PAGE = """<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1092,6 +1148,15 @@ class Handler(BaseHTTPRequestHandler):
             ip = (self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP") or self.client_address[0]).split(",")[0].strip()
             code, res = pair_use(data, ip)
             return self.reply(code, json.dumps(res, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+        if self.path.split("?", 1)[0] in ("/jm/ai", "/jm/ai/"):
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                data = json.loads(self.rfile.read(min(n, 4096)).decode("utf-8") or "{}")
+            except Exception:
+                return self.reply(400, b'{"ok":false}', "application/json")
+            ip = (self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP") or self.client_address[0]).split(",")[0].strip()
+            code, res = ai_pair_use(data, ip)
+            return self.reply(code, json.dumps(res, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
         if self.path.startswith("/jm/filmix/login"):
             try:
                 n = int(self.headers.get("Content-Length") or 0)
@@ -1141,6 +1206,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, body.encode("utf-8"), "text/html; charset=utf-8")
         if self.path.split("?", 1)[0] in ("/jm/fx", "/jm/fx/"):
             return self.reply(200, FX_PAGE.encode("utf-8"), "text/html; charset=utf-8")
+        if self.path.split("?", 1)[0] in ("/jm/ai", "/jm/ai/"):
+            return self.reply(200, AI_PAGE.encode("utf-8"), "text/html; charset=utf-8")
+        if self.path.startswith("/jm/aipair"):
+            code, data = ai_pair_new()
+            return self.reply(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
         if self.path.startswith("/jm/filmix/pair"):
             code, data = pair_new(params)
             return self.reply(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")

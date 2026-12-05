@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12050956';
+    var SUI_VERSION = '3.0.12051545';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4003,6 +4003,44 @@
     var AI_BASE = 'https://generativelanguage.googleapis.com/v1beta/';
     var AI_ICON = '<svg viewBox="0 0 24 24" fill="none"><circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M10 6.2l.9 2.2 2.2.9-2.2.9-.9 2.2-.9-2.2-2.2-.9 2.2-.9z" fill="currentColor"/></svg>';
     function aiKey() { return trim(S('ai_key', '')); }
+    /* Ключ Gemini з телефона: код на телевізорі → kaganets.pp.ua/jm/ai → ключ на сервері → телевізор забирає сам */
+    function aiPhone() {
+        var timer = null, box = $('<div style="padding:1em 1.2em;text-align:center"><div style="opacity:.6">Отримую код…</div></div>');
+        var close = function () { clearInterval(timer); Lampa.Modal.close(); try { Lampa.Controller.toggle('settings_component'); } catch (e) { } };
+        Lampa.Modal.open({ title: 'Ключ AI-пошуку', html: box, size: 'medium', onBack: close });
+        var get = function (url, cb) {
+            var x = new XMLHttpRequest(); x.open('GET', url, true); x.timeout = 15000;
+            x.onload = function () { var d = {}; try { d = JSON.parse(x.responseText); } catch (e) { } cb(d); };
+            x.onerror = x.ontimeout = function () { cb({}); }; x.send();
+        };
+        var id = 'all'; try { id = localStorage.getItem('srv_device_id') || 'all'; } catch (e) { }
+        get('/jm/aipair', function (r) {
+            if (!r.code) { box.html('<div>Сервер не відповів. Спробуйте пізніше.</div>'); return; }
+            box.html('<div style="text-align:left;line-height:1.6;opacity:.9">1. На телефоні відкрийте <b>kaganets.pp.ua/jm/ai</b><br>2. Введіть код:</div>' +
+                '<div style="font-size:4.2em;font-weight:900;letter-spacing:.18em;color:#8ab4ff;font-family:monospace;margin:.1em 0 .3em">' + r.code + '</div>' +
+                '<div style="text-align:left;line-height:1.6;opacity:.9">3. Вставте свій ключ Gemini і натисніть «Зберегти».</div>' +
+                '<div class="ai-ph-w" style="margin-top:1em;opacity:.6">Чекаю на ключ з телефона… Код дійсний 10 хвилин</div>' +
+                '<div class="selector" style="display:inline-block;margin-top:1.1em;padding:.6em 1.4em;border-radius:.6em;background:rgba(255,255,255,.12)">Скасувати</div>');
+            box.find('.selector').on('hover:enter click', close);
+            try { Lampa.Controller.collectionSet(box); Lampa.Controller.collectionFocus(box.find('.selector')[0], box); } catch (e) { }
+            var before = aiKey(), t0 = Date.now();
+            timer = setInterval(function () {
+                if (Date.now() - t0 > 600000) { clearInterval(timer); box.find('.ai-ph-w').text('Код застарів. Закрийте вікно і візьміть новий.'); return; }
+                get('/jm/aikey?box_mac=' + encodeURIComponent(id), function (d) {
+                    var k = (d && d.key || '').trim();
+                    if (k && k !== before) {
+                        clearInterval(timer);
+                        Lampa.Storage.set('sui_ai_key', k);
+                        box.html('<div style="font-size:1.5em;font-weight:700;margin:.3em 0">✓ Ключ збережено (…' + k.slice(-4) + ')</div>' +
+                            '<div style="opacity:.8">Розумний пошук готовий до роботи</div>' +
+                            '<div class="selector" style="display:inline-block;margin-top:1.1em;padding:.6em 1.4em;border-radius:.6em;background:rgba(255,255,255,.12)">Готово</div>');
+                        box.find('.selector').on('hover:enter click', close);
+                        try { Lampa.Controller.collectionSet(box); Lampa.Controller.collectionFocus(box.find('.selector')[0], box); } catch (e) { }
+                    }
+                });
+            }, 3000);
+        });
+    }
     function postJSON(url, body, ok, fail) {
         var x = new XMLHttpRequest(), done = false;
         var tm = setTimeout(function () { if (!done) { done = true; try { x.abort(); } catch (e) { } fail(0, 'timeout'); } }, 25000);
@@ -4756,6 +4794,7 @@
         trg(AI, 'ai_first', 'AI-пошук — першими вкладками', 'AI-асистент і Розумний перед TMDB', true);
         trg(AI, 'back_search', 'Після перегляду — назад до пошуку', 'Вибрали фільм у пошуку → «Назад» з картки повертає до результатів', true);
         inp(AI, 'ai_key', 'Ключ Gemini API', aiKey() ? 'Ключ вказано (…' + aiKey().slice(-4) + ')' : 'Безкоштовний ключ з aistudio.google.com → Get API key');
+        btn(AI, 'ai_phone', '📱 Ввести ключ з телефона', 'Телевізор покаже код — ключ вставляєте на телефоні: kaganets.pp.ua/jm/ai', aiPhone);
         btn(AI, 'ai_test', 'Перевірити ключ', 'Тестовий запит до нейромережі', function () {
             Lampa.Noty.show('Перевіряю…');
             aiAsk('one famous sci-fi movie', function (a) { aiStatus('', null); Lampa.Noty.show('Ключ працює ✓ модель: ' + S('ai_model_auto', '')); }, function (e) { aiStatus('', null); Lampa.Noty.show(e); });
