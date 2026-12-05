@@ -915,7 +915,7 @@ def pair_use(data, ip):
             return 429, {"ok": False, "msg": "Забагато спроб. Зачекайте 10 хвилин"}
         code = re.sub(r"\D", "", str(data.get("code") or ""))
         v = _pair.get(code)
-        if not v or v[1] < now or v[0] == "ai:":
+        if not v or v[1] < now or v[0] in ("ai:", "say:"):
             fails.append(now)
             return 200, {"ok": False, "msg": "Код неправильний або застарів — подивіться новий код на телевізорі"}
     code_http, res = fxtv_login({"token": v[0], "user": data.get("user"), "pass": data.get("pass")})
@@ -957,6 +957,92 @@ def ai_pair_use(data, ip):
             return 200, {"ok": False, "msg": "Не вдалося зберегти ключ"}
         _pair.pop(code, None)
     return 200, {"ok": True}
+
+
+# ---------- пошук голосом/текстом з телефона: фраза з телефона → рядок пошуку на телевізорі ----------
+_say_q = {}   # код -> [фрази]
+
+
+def say_pair_new():
+    now = time.time()
+    with _pair_lock:
+        for c in [c for c, v in _pair.items() if v[1] < now]:
+            _pair.pop(c, None)
+            _say_q.pop(c, None)
+        while True:
+            code = "%06d" % random.SystemRandom().randrange(1000000)
+            if code not in _pair:
+                break
+        _pair[code] = ("say:", now + 30 * 86400)
+        _say_q[code] = []
+    return 200, {"ok": True, "code": code, "ttl": 30 * 86400}
+
+
+def say_put(data, ip):
+    now = time.time()
+    with _pair_lock:
+        fails = [t for t in _pair_fail.get(ip, []) if now - t < 600]
+        _pair_fail[ip] = fails
+        if len(fails) >= 20:
+            return 429, {"ok": False, "msg": "Забагато спроб. Зачекайте 10 хвилин"}
+        code = re.sub(r"\D", "", str(data.get("code") or ""))
+        v = _pair.get(code)
+        if not v or v[1] < now or v[0] != "say:":
+            fails.append(now)
+            return 200, {"ok": False, "msg": "Код неправильний або застарів — подивіться код на телевізорі"}
+        text = re.sub(r"\s+", " ", str(data.get("text") or "")).strip()[:300]
+        if not text:
+            return 200, {"ok": False, "msg": "Порожньо — скажіть або напишіть, що шукати"}
+        _say_q.setdefault(code, []).append(text)
+        _pair[code] = ("say:", now + 30 * 86400)   # поки користуються — код живе
+    return 200, {"ok": True}
+
+
+def say_get(params):
+    code = re.sub(r"\D", "", (params.get("code") or [""])[0])
+    with _pair_lock:
+        v = _pair.get(code)
+        if not v or v[0] != "say:" or v[1] < time.time():
+            return 200, {"ok": False, "gone": True}
+        q = _say_q.get(code) or []
+        _say_q[code] = []
+    return 200, {"ok": True, "items": q}
+
+
+SAY_PAGE = """<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Пошук для Каганця</title><style>
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#14161c;color:#eee;display:flex;justify-content:center}
+.b{width:100%;max-width:420px;padding:28px 20px}h1{font-size:22px;margin:0 0 6px}p{opacity:.75;margin:0 0 18px;line-height:1.45}
+label{display:block;font-size:14px;opacity:.8;margin:14px 0 6px}input,textarea{width:100%;box-sizing:border-box;font-size:18px;padding:13px 14px;border-radius:10px;border:1px solid #3a3f4b;background:#1d2029;color:#fff;font-family:inherit}
+#code{font-size:28px;letter-spacing:.3em;text-align:center;font-family:monospace}textarea{min-height:80px;resize:vertical}
+.mic{display:flex;align-items:center;justify-content:center;width:110px;height:110px;margin:20px auto 6px;border-radius:50%;border:0;background:#ffc81e;color:#111;font-size:46px}
+.mic.on{background:#e5484d;color:#fff;animation:p 1s infinite}@keyframes p{50%{transform:scale(1.07)}}
+.hint{text-align:center;opacity:.6;font-size:14px}button.go{width:100%;margin-top:16px;font-size:18px;font-weight:700;padding:14px;border:0;border-radius:10px;background:#8ab4ff;color:#111}
+.m{margin-top:16px;padding:12px 14px;border-radius:10px;display:none;line-height:1.4}.ok{background:#1f4d2e}.er{background:#5a2323}</style></head>
+<body><div class="b"><h1>&#127908; Пошук для Каганця</h1><p>Введіть код з телевізора. Потім скажіть або напишіть, що шукати — і це з’явиться на телевізорі.</p>
+<label>Код з телевізора</label><input id="code" inputmode="numeric" maxlength="6">
+<button class="mic" id="mic" type="button">&#127908;</button><div class="hint" id="hint">Натисніть і скажіть, наприклад: «комедія про собаку»</div>
+<label>Або напишіть</label><textarea id="t" placeholder="Що шукати…"></textarea>
+<button class="go" id="go" type="button">Надіслати на телевізор</button><div id="m" class="m"></div></div>
+<script>
+var $=function(i){return document.getElementById(i)},m=$('m');
+try{var c=localStorage.getItem('kg_say_code');if(c)$('code').value=c}catch(e){}
+var q=new URLSearchParams(location.search);if(q.get('c'))$('code').value=q.get('c');
+function msg(ok,t){m.className='m '+(ok?'ok':'er');m.style.display='block';m.textContent=t}
+function send(){var text=$('t').value.trim(),code=$('code').value.trim();if(!code)return msg(false,'Введіть код з телевізора');if(!text)return msg(false,'Скажіть або напишіть, що шукати');
+try{localStorage.setItem('kg_say_code',code)}catch(e){}
+fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:code,text:text})}).then(function(r){return r.json()})
+.then(function(d){if(d.ok){msg(true,'Надіслано: «'+text+'»');$('t').value=''}else msg(false,d.msg||'Не вдалося')}).catch(function(){msg(false,'Сервер не відповів')})}
+$('go').onclick=send;
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){$('mic').style.display='none';$('hint').textContent='Голос у цьому браузері недоступний — скористайтесь мікрофоном на клавіатурі телефона'}
+else $('mic').onclick=function(){var r=new SR();r.lang='uk-UA';r.interimResults=true;r.maxAlternatives=1;var fin='';
+$('mic').classList.add('on');$('hint').textContent='Слухаю…';
+r.onresult=function(e){var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;$('t').value=t;fin=t};
+r.onerror=function(e){$('hint').textContent=e.error==='not-allowed'?'Дозвольте браузеру мікрофон':'Не почув — спробуйте ще'};
+r.onend=function(){$('mic').classList.remove('on');if(fin.trim()){$('hint').textContent='Натисніть і скажіть ще';send()}};
+try{r.start()}catch(e){$('mic').classList.remove('on')}};
+</script></body></html>"""
 
 
 AI_PAGE = """<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1148,6 +1234,15 @@ class Handler(BaseHTTPRequestHandler):
             ip = (self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP") or self.client_address[0]).split(",")[0].strip()
             code, res = pair_use(data, ip)
             return self.reply(code, json.dumps(res, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+        if self.path.split("?", 1)[0] in ("/jm/say", "/jm/say/"):
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                data = json.loads(self.rfile.read(min(n, 4096)).decode("utf-8") or "{}")
+            except Exception:
+                return self.reply(400, b'{"ok":false}', "application/json")
+            ip = (self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP") or self.client_address[0]).split(",")[0].strip()
+            code, res = say_put(data, ip)
+            return self.reply(code, json.dumps(res, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
         if self.path.split("?", 1)[0] in ("/jm/ai", "/jm/ai/"):
             try:
                 n = int(self.headers.get("Content-Length") or 0)
@@ -1206,6 +1301,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, body.encode("utf-8"), "text/html; charset=utf-8")
         if self.path.split("?", 1)[0] in ("/jm/fx", "/jm/fx/"):
             return self.reply(200, FX_PAGE.encode("utf-8"), "text/html; charset=utf-8")
+        if self.path.split("?", 1)[0] in ("/jm/say", "/jm/say/"):
+            return self.reply(200, SAY_PAGE.encode("utf-8"), "text/html; charset=utf-8")
+        if self.path.startswith("/jm/saypair"):
+            code, data = say_pair_new()
+            return self.reply(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+        if self.path.startswith("/jm/sayget"):
+            code, data = say_get(params)
+            return self.reply(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
         if self.path.split("?", 1)[0] in ("/jm/ai", "/jm/ai/"):
             return self.reply(200, AI_PAGE.encode("utf-8"), "text/html; charset=utf-8")
         if self.path.startswith("/jm/aipair"):
