@@ -49,7 +49,25 @@ public class MainActivity extends Activity {
     void js(String code) { if (web != null) web.evaluateJavascript(code, null); }
 
     /* Голос без вікна Google: слухаємо самі, проміжний текст одразу показуємо в рядку пошуку */
+    /* Телевізор: мікрофон пульта віддає звук лише системному вікну голосу (Google), не фоновому розпізнаванню */
+    boolean isTv() {
+        try {
+            android.app.UiModeManager m = (android.app.UiModeManager) getSystemService(UI_MODE_SERVICE);
+            if (m != null && m.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) return true;
+        } catch (Exception e) { }
+        return getPackageManager().hasSystemFeature("android.software.leanback");
+    }
+
     void startListening(String lang) {
+        if (isTv()) {
+            Intent v = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            v.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            v.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+            v.putExtra(RecognizerIntent.EXTRA_PROMPT, "Скажіть, що шукаєте");
+            if (lang != null && lang.length() > 0) v.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+            try { startActivityForResult(v, VOICE_REQ); return; }
+            catch (Exception e) { /* немає системного вікна — пробуємо фонове розпізнавання нижче */ }
+        }
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingLang = lang == null ? "" : lang;
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, MIC_REQ);
@@ -134,7 +152,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         // Lampa блокує торренти в «чужих» Android-оболонках (вікно «встановіть APK»).
         // Прибираємо слово Android з User-Agent — тоді Lampa грає торренти вбудованим плеєром, як у браузері.
-        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.5.2 KaganetsUA");
+        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.5.3 KaganetsUA");
         CookieManager.getInstance().setAcceptCookie(true);
         if (Build.VERSION.SDK_INT >= 21) CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
