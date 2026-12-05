@@ -44,12 +44,12 @@ public class MainActivity extends Activity {
     WebView web;
     static final int VOICE_REQ = 4711, MIC_REQ = 4712;
     SpeechRecognizer rec;
+    float maxRms = -100;
     String pendingLang = null;
 
     void js(String code) { if (web != null) web.evaluateJavascript(code, null); }
 
     /* Голос без вікна Google: слухаємо самі, проміжний текст одразу показуємо в рядку пошуку */
-    /* Телевізор: мікрофон пульта віддає звук лише системному вікну голосу (Google), не фоновому розпізнаванню */
     boolean isTv() {
         try {
             android.app.UiModeManager m = (android.app.UiModeManager) getSystemService(UI_MODE_SERVICE);
@@ -59,15 +59,6 @@ public class MainActivity extends Activity {
     }
 
     void startListening(String lang) {
-        if (isTv()) {
-            Intent v = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            v.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            v.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-            v.putExtra(RecognizerIntent.EXTRA_PROMPT, "Скажіть, що шукаєте");
-            if (lang != null && lang.length() > 0) v.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
-            try { startActivityForResult(v, VOICE_REQ); return; }
-            catch (Exception e) { /* немає системного вікна — пробуємо фонове розпізнавання нижче */ }
-        }
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingLang = lang == null ? "" : lang;
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, MIC_REQ);
@@ -75,15 +66,16 @@ public class MainActivity extends Activity {
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { js("window.__kgVoiceErr&&window.__kgVoiceErr('none')"); return; }
         try { if (rec != null) { rec.destroy(); rec = null; } } catch (Exception e) { }
+        maxRms = -100;
         rec = SpeechRecognizer.createSpeechRecognizer(this);
         rec.setRecognitionListener(new RecognitionListener() {
             public void onReadyForSpeech(Bundle b) { js("window.__kgVoiceReady&&window.__kgVoiceReady()"); }
             public void onBeginningOfSpeech() { }
-            public void onRmsChanged(float v) { }
+            public void onRmsChanged(float v) { if (v > maxRms) maxRms = v; }
             public void onBufferReceived(byte[] b) { }
             public void onEndOfSpeech() { }
             public void onEvent(int t, Bundle b) { }
-            public void onError(int e) { js("window.__kgVoiceErr&&window.__kgVoiceErr('" + e + "')"); }
+            public void onError(int e) { js("window.__kgVoiceErr&&window.__kgVoiceErr('" + (maxRms < 1 && (e == 6 || e == 7) ? "silent" : String.valueOf(e)) + "')"); }
             public void onPartialResults(Bundle b) {
                 ArrayList<String> r = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 if (r != null && !r.isEmpty() && r.get(0) != null) js("window.__kgVoicePart&&window.__kgVoicePart(" + JSONObject.quote(r.get(0)) + ")");
@@ -97,6 +89,8 @@ public class MainActivity extends Activity {
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L);
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
         i.putExtra("android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 2000L);
         i.putExtra("android.speech.extras.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 2000L);
@@ -152,7 +146,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         // Lampa блокує торренти в «чужих» Android-оболонках (вікно «встановіть APK»).
         // Прибираємо слово Android з User-Agent — тоді Lampa грає торренти вбудованим плеєром, як у браузері.
-        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.5.3 KaganetsUA");
+        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.5.4 KaganetsUA");
         CookieManager.getInstance().setAcceptCookie(true);
         if (Build.VERSION.SDK_INT >= 21) CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
