@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12051723';
+    var SUI_VERSION = '3.0.12052028';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4398,24 +4398,30 @@
     function bigTv() { return onTV() || (inApp() && !/Mobile/i.test(navigator.userAgent || '')); }
 
     /* LG / Samsung: голос — мікрофоном на системній клавіатурі телевізора (вона вміє диктувати) */
+    /* LG: голос працює сам — кнопка 🎤 на клавіатурі LG або мікрофон пульта пише текст у рядок, що в фокусі.
+       Тому: системна клавіатура в пошуку + фокус у рядок пошуку, без жодних вікон зверху */
+    function lgNativeKbd() {
+        try { if (onTV() && !localStorage.getItem('kg_lg_kbd')) { Lampa.Storage.set('keyboard_type', 'integrate'); localStorage.setItem('kg_lg_kbd', '1'); } } catch (e) { }
+    }
+    function focusSearch() {
+        var inp = searchInput().filter(':visible').first();
+        if (!inp.length) inp = $('.search input:visible, .search__input input, input:visible').first();
+        if (inp.length) { try { inp[0].focus(); inp[0].click(); } catch (e) { } return true; }
+        return false;
+    }
     function tvVoice(cb) {
-        Lampa.Noty.show('Натисніть 🎤 на клавіатурі LG (або кнопку мікрофона на пульті). Якщо клавіатури немає — натисніть OK на рядку');
+        lgNativeKbd();
+        if (cb === putSearch) {
+            Lampa.Noty.show('🎤 Натисніть мікрофон на пульті і говоріть — слова з’являться в рядку пошуку');
+            if (!$('.search').is(':visible')) { try { Lampa.Search.open({ input: '' }); } catch (e) { } }
+            [200, 600, 1200].forEach(function (ms) { setTimeout(focusSearch, ms); });
+            return;
+        }
         Lampa.Input.edit({ title: 'Скажіть або наберіть', value: '', free: true, nosave: true, keyboard: 'integrate' }, function (v) {
             v = trim(v || '');
-            if (!v) { try { Lampa.Controller.toggle('content'); } catch (e) { } return; }
-            if (cb !== putSearch) return cb(v);
-            /* LG: просто вписати текст у рядок мало — пошук перезапускаємо з цим запитом */
-            try { Lampa.Search.close(); } catch (e) { }
-            setTimeout(function () { try { Lampa.Search.open({ input: v }); } catch (e) { putSearch(v); } }, 350);
+            if (v) cb(v); else { try { Lampa.Controller.toggle('content'); } catch (e) { } }
         });
-        /* клавіатура LG з’являється лише коли рядок у фокусі — ставимо фокус самі */
-        [150, 500, 1200].forEach(function (ms) {
-            setTimeout(function () {
-                var inp = $('input:visible, textarea:visible').filter(function () { return !$(this).closest('.search').length || $(this).closest('.settings-input, .input, .layer--input').length; }).last();
-                if (!inp.length) inp = $('input:visible').last();
-                if (inp.length && document.activeElement !== inp[0]) { try { inp[0].focus(); inp[0].click(); } catch (e) { } }
-            }, ms);
-        });
+        [200, 600].forEach(function (ms) { setTimeout(function () { var x = $('input:visible').last(); if (x.length) try { x[0].focus(); x[0].click(); } catch (e) { } }, ms); });
     }
     window.__kgTvVoice = function (cb) { tvVoice(cb); };
     window.__kgBigTv = function () { return bigTv(); };
@@ -4844,6 +4850,7 @@
     }
 
     function start() {
+        try { lgNativeKbd(); } catch (e) { }
         if (S('ua_pos_v2', false) !== true) { setS('ua_pos', 'br'); setS('ua_pos_v2', true); }
         if (S('ua_pos_v4', false) !== true) { setS('ua_pos', 'auto'); setS('ua_pos_v4', true); }
         if (S('ua_look_v3', false) !== true) { setS('ua_look', 'ymod'); setS('ua_look_v3', true); }
