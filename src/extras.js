@@ -999,9 +999,10 @@
     /* Вдома через роутер (192.168.8.1:8095): TorrServer на тому ж роутері — прописуємо сам, якщо адреси ще немає */
     function homeTorr() {
         try {
-            if (location.host !== '192.168.8.1:8095') return;
             if (Lampa.Storage.get('torrserver_url', '')) return;
-            Lampa.Storage.set('torrserver_url', 'http://192.168.8.1:8090');
+            if (location.host === '192.168.8.1:8095') Lampa.Storage.set('torrserver_url', 'http://192.168.8.1:8090');
+            /* друзі (kaganets.pp.ua): TorrServe на їхньому ж пристрої */
+            else if (location.hostname === 'kaganets.pp.ua') Lampa.Storage.set('torrserver_url', 'http://127.0.0.1:8090');
         } catch (e) { }
     }
 
