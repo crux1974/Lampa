@@ -34,6 +34,8 @@ import android.widget.Toast;
 /** Каганець UA: Lampa з вашого сервера у WebView. Довге «Назад» або «Меню» — зміна адреси.
  *  Вдома (є роутер 192.168.8.1:8095) сам відкриває домашню адресу — тоді працює TorrServer; поза домом — сервер. */
 public class MainActivity extends Activity {
+    /** Версія для друзів (збирає tools_friends.sh): одразу kaganets.pp.ua, без пошуку домашнього роутера. */
+    static final boolean FRIENDS = false;
     static final String DEFAULT_URL = "http://92-5-178-165.sslip.io";
     static final String STYLISH = "https://crux1974.github.io/Lampa/stylish.js";
     static final String HOME_URL = "http://192.168.8.1:8095";
@@ -226,7 +228,7 @@ public class MainActivity extends Activity {
     boolean auto() { String u = prefs.getString("url", ""); return u.isEmpty() || u.equals(DEFAULT_URL) || u.equals(HOME_URL); }
 
     void startAuto() {
-        if (!auto()) { web.loadUrl(url()); return; }
+        if (FRIENDS || !auto()) { web.loadUrl(url()); return; }
         new Thread(() -> {
             final boolean home = homeReachable();
             runOnUiThread(() -> web.loadUrl(home ? HOME_URL : DEFAULT_URL));

@@ -80,6 +80,7 @@
 </script>
 <script>
 window.ALCO_DEFAULT_URL = 'http://92-5-178-165.sslip.io';
+window.KG_FRIENDS = false;   // версія для друзів: одразу kaganets.pp.ua, без пошуку роутера
 window.ALCO_START = window.location.href.split('#')[0].split('?')[0];
 </script>
 <script src="menu.js"></script>
@@ -195,7 +196,7 @@ window.ALCO_START = window.location.href.split('#')[0].split('?')[0];
       }
     } catch (e) {}
     // Автоматично: адреса не задана вручну (порожня, сервер або домашня) — вдома беремо роутер (там працює TorrServer)
-    if (!window.__kgAuto && !/[?&]srv=/.test(window.location.search)) {   // ?srv= — адресу щойно вибрали вручну
+    if (!window.__kgAuto && !window.KG_FRIENDS && !/[?&]srv=/.test(window.location.search)) {   // ?srv= — адресу щойно вибрали вручну
       var HOME = 'http://192.168.8.1:8095', saved = '';
       try { saved = norm(window.localStorage.getItem(KEY) || ''); } catch (e) {}
       if (!saved || saved === norm(DEFAULT_URL) || saved === HOME) {
@@ -228,7 +229,7 @@ window.ALCO_START = window.location.href.split('#')[0].split('?')[0];
     try { window.name = JSON.stringify({ alco: 1, start: window.ALCO_START, def: window.ALCO_DEFAULT_URL, cur: u, list: (function () { try { return JSON.parse(localStorage.getItem('mylampa_list') || '[]'); } catch (e) { return []; } })() }); } catch (e) {}
     if (mode === 'direct') {                    // одразу відкриваємо сервер, без підказки й очікування
       // Чужий сервер (не Alcopac) не підвантажує меню адрес — тож даємо 5 с, щоб вибрати інший
-      if (!/92[-.]5[-.]178[-.]165|192\.168\.8\.1/.test(u)) {
+      if (!/92[-.]5[-.]178[-.]165|192\.168\.8\.1|kaganets\.pp\.ua/.test(u)) {
         $('dhead').style.display = 'none'; $('reason').style.display = 'none';
         $('dtext').innerHTML = 'Це сторонній сервер: на ньому не працює меню адрес (утримання «Назад»).<br>Відкрию через <span id="count">5</span> с. Щоб повернутися на свій сервер — «Адреси сервера».';
         show('direct');
