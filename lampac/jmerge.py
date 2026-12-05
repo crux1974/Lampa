@@ -89,7 +89,7 @@ def aikey_get():
 
 def aikey_set(v):
     v = (v or "").strip()
-    if len(v) > 200 or any(c.isspace() for c in v):
+    if len(v) > 300 or any(c.isspace() for c in v):
         return False
     fd = os.open(AIKEY, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -951,7 +951,7 @@ def ai_pair_use(data, ip):
             fails.append(now)
             return 200, {"ok": False, "msg": "Код неправильний або застарів — подивіться новий код на телевізорі"}
         key = str(data.get("key") or "").strip()
-        if not re.match(r"^[A-Za-z0-9_\-]{20,200}$", key):
+        if not re.match(r"^[A-Za-z0-9_.\-]{20,300}$", key):   # новий формат ключів Google теж має крапку (AQ.…)
             return 200, {"ok": False, "msg": "Це не схоже на ключ Gemini — скопіюйте його повністю з aistudio.google.com"}
         if not aikey_set(key):
             return 200, {"ok": False, "msg": "Не вдалося зберегти ключ"}
