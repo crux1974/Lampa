@@ -364,8 +364,10 @@ def fxtv_login(data):
     user, pw = str(data.get("user") or "").strip(), str(data.get("pass") or "")
     if not user or not pw:
         return 200, {"ok": False, "msg": "Потрібні логін і пароль"}
-    ok, msg = fxtv_check(user, pw)
-    if not ok:
+    if not fxtv_session(user, pw, force=True):
+        msg = _fxtv_err.get(user) or "Не вдалося увійти"
+        if "5" in msg and ("устройств" in msg or "пристро" in msg):
+            msg = "У вашому акаунті Filmix уже 5 пристроїв. Видаліть зайві на сайті Filmix (Профіль → Пристрої) і спробуйте ще раз"
         return 200, {"ok": False, "msg": msg}
     kit = kit_read(key)
     kit.pop("Filmix", None)
@@ -629,8 +631,31 @@ def _fxtv_save(user, s):
         pass
 
 
+LAMPAC_CACHE = os.environ.get("LAMPAC_CACHE", "/opt/lampac-ng/cache")
+_fxtv_err = {}
+
+
+def _fxtv_from_lampac(user):
+    """Сесія, яку вже створив Lampac для цього акаунта: той самий «пристрій» у Filmix, нового не додаємо."""
+    try:
+        h = open(os.path.join(LAMPAC_CACHE, "filmixtv-%s.hash" % hashlib.md5(user.encode("utf-8")).hexdigest())).read().strip()
+        if not h:
+            return {}
+        s = {"hash": h}
+        try:
+            a = open(os.path.join(LAMPAC_CACHE, "filmixtv-%s.auth" % hashlib.md5(h.encode("utf-8")).hexdigest())).read()
+            m = re.search(r'"refreshToken": ?"([^"]+)"', a)
+            if m:
+                s["refresh"] = m.group(1)
+        except Exception:
+            pass
+        return s
+    except Exception:
+        return {}
+
+
 def fxtv_session(user, pw, force=False):
-    """Повертає сесію {hash, access, refresh, t} для акаунта; поновлює токен коли треба."""
+    """Сесія {hash, access, refresh, t} для акаунта. Один «пристрій» на акаунт: hash не міняємо, лише поновлюємо токен."""
     with _fxtv_lock:
         s = _fxtv_sess.get(user)
         if s is None:
@@ -638,23 +663,34 @@ def fxtv_session(user, pw, force=False):
                 s = json.load(open(_fxtv_file(user)))
             except Exception:
                 s = {}
+        if not s.get("hash"):
+            s = _fxtv_from_lampac(user) or {}
         if not force and s.get("access") and time.time() - s.get("t", 0) < 3000:
             return s
+        new_dev = False
         if not s.get("hash"):
             code, r = _fxtv_req("request-token")
-            if not r or not r.get("token"):
+            if not isinstance(r, dict) or not r.get("token"):
+                _fxtv_err[user] = "Filmix не відповів, спробуйте пізніше"
                 return None
             s = {"hash": r["token"]}
+            new_dev = True
         r = None
-        if s.get("refresh") and not force:
+        if s.get("refresh"):
             code, r = _fxtv_req("refresh?refreshToken=" + urllib.parse.quote(s["refresh"]), s, auth=False)
-        if not r or not r.get("accessToken"):
+        if not isinstance(r, dict) or not r.get("accessToken"):
             code, r = _fxtv_req("auth", s, {"user_name": user, "user_passw": pw, "session": True}, "POST", auth=False)
-        if not r or not r.get("accessToken"):
+        if not isinstance(r, dict) or not r.get("accessToken"):
+            msg = (r or {}).get("message") or (r or {}).get("msg") if isinstance(r, dict) else None
+            _fxtv_err[user] = str(msg or "Неправильний логін або пароль")
+            if not new_dev:   # старий hash лишаємо — це вже зареєстрований пристрій
+                _fxtv_sess[user] = s
+                _fxtv_save(user, s)
             return None
         s.update({"access": r["accessToken"], "refresh": r.get("refreshToken") or s.get("refresh"), "t": time.time()})
         _fxtv_sess[user] = s
         _fxtv_save(user, s)
+        _fxtv_err.pop(user, None)
         return s
 
 
