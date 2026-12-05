@@ -792,7 +792,7 @@
         // Телевізори: відео малює апаратний шар — CSS його кривить. Лишаємо відео як у Лампі (на весь екран),
         // а на LG просимо сам телевізор обрізати кадр під екран (luna setDisplayWindow): без смуг і без розтягування.
         if (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen')) {
-            // LG: обрізка через luna зсувала картинку в кут (рамка) — на телевізорі показуємо як є
+            if (Lampa.Platform.is('webos')) nbLuna(v, 0);
             return;
         }
         var cw = vw * (1 - b.l - b.r), ch = vh * (1 - b.t - b.b);
@@ -811,18 +811,27 @@
         try {
             var id = v.mediaId;
             if (!id) { if (tries < 20) setTimeout(function () { if (NB.v === v) nbLuna(v, tries + 1); }, 500); return; }
-            var vw = v.videoWidth, vh = v.videoHeight, sc = 16 / 9, a = vw / vh, src;
-            if (!vw || !vh || Math.abs(a - sc) < 0.03) return;
-            if (a > sc) { var w = Math.round(vh * sc); src = { x: Math.round((vw - w) / 2), y: 0, width: w, height: vh }; }
-            else { var h = Math.round(vw / sc); src = { x: 0, y: Math.round((vh - h) / 2), width: vw, height: h }; }
-            var key = id + JSON.stringify(src);
+            var vw = v.videoWidth, vh = v.videoHeight, sc = 16 / 9, a = vw / vh;
+            if (!vw || !vh) return;
+            var key = id + ':' + vw + 'x' + vh;
             if (NB.luna === key) return;
             NB.luna = key;
-            webOS.service.request('luna://com.webos.media', {
-                method: 'setDisplayWindow',
-                parameters: { mediaId: id, source: src, destination: { x: 0, y: 0, width: 1920, height: 1080 } },
-                onSuccess: function () { }, onFailure: function (r) { NB.luna = ''; console.log('kg nobars', r && r.errorText); }
-            });
+            if (a < sc + 0.05) {   // відео 16:9 або вужче: смуги (якщо є) вшиті в сам кадр — не чіпаємо
+                Lampa.Noty.show('Без смуг: відео ' + vw + '×' + vh + ' — смуги в самому відео, не обрізаю');
+                return;
+            }
+            var w = Math.round(vh * sc), src = { x: Math.round((vw - w) / 2), y: 0, width: w, height: vh };
+            var send = function () {
+                if (NB.v !== v) return;
+                webOS.service.request('luna://com.webos.media', {
+                    method: 'setDisplayWindow',
+                    parameters: { mediaId: id, source: src, destination: { x: 0, y: 0, width: 1920, height: 1080 } },
+                    onSuccess: function () { }, onFailure: function (r) { console.log('kg nobars', r && r.errorText); }
+                });
+            };
+            // плеєр сам ще кілька разів виставляє вікно відео — повторюємо, щоб наше лишилось останнім
+            [0, 700, 2000, 5000].forEach(function (t) { setTimeout(send, t); });
+            Lampa.Noty.show('Без смуг: відео ' + vw + '×' + vh + ' — обрізаю краї під екран');
         } catch (e) { }
     }
     function nbSample() {
