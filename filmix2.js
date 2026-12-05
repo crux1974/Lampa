@@ -1,5 +1,5 @@
 /*!
- * «Filmix» для Каганця: Filmix бачить лише пристрій, де активовано свій акаунт (код або ключ).
+ * «Filmix» для Каганця: Filmix бачить лише пристрій, де увійшли у свій акаунт (новий Filmix, логін і пароль).
  * Активація прив'язана до самого пристрою (номер телевізора LG / номер Android),
  * тому лишається після оновлення й перевстановлення застосунку.
  * Налаштування → Filmix.
@@ -116,9 +116,9 @@
     function back() { try { Lampa.Controller.toggle('settings_component'); } catch (e) { } }
     var CROWN = '<svg viewBox="0 0 24 24" style="width:1em !important;height:1em !important;display:inline-block;vertical-align:-0.12em;margin-right:.3em"><path fill="#ffc81e" d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5z"/><rect x="5" y="19" width="14" height="2" rx="1" fill="#ffc81e"/></svg>';
     function planText(d) {
-        if (!d || !d.on) return 'Не активовано — Filmix на цьому пристрої не показується';
+        if (!d || !d.on) return 'Не виконано вхід — Filmix на цьому пристрої не показується';
         var t = (d.login || '?'), plan = d.plan || (d.pro ? 'PRO' : '');
-        t += plan ? ' · ' + plan : ' · без підписки';
+        if (plan) t += ' · ' + plan;
         if (d.until) t += ' · діє до ' + d.until;
         return t;
     }
@@ -143,38 +143,30 @@
         r.on = true;
         body.html('<div class="kg-fx__ok">' + (r.pro ? CROWN : '') + esc(r.login || '') + '</div>' +
             '<div class="kg-fx__hint" style="text-align:center">' +
-            (r.plan ? 'Підписка <b>' + esc(r.plan) + '</b>' + (r.until ? ', діє до <b>' + esc(r.until) + '</b>' : '') : 'Без підписки PRO') +
+            'Вхід виконано' +
             '<br>Перезапустіть Каганець — Filmix з\'явиться серед балансерів</div>' +
             '<div class="kg-fx__btn selector">Перезапустити</div>');
         body.find('.kg-fx__btn').on('hover:enter click', function () { location.reload(); });
         try { Lampa.Controller.collectionSet(body); Lampa.Controller.collectionFocus(body.find('.selector')[0], body); } catch (e) { }
     }
-    function activate() {
-        fx('start', function (d) {
-            if (!d.ok) return Lampa.Noty.show(d.msg || 'Помилка');
-            var body = modal('<div class="kg-fx__code">' + esc(d.user_code) + '</div>' +
-                '<div class="kg-fx__hint">1. На телефоні відкрийте <b>filmix.my/consoles</b><br>2. Увійдіть у свій акаунт Filmix<br>' +
-                '3. Введіть цей код і підтвердіть<br>4. Після підтвердження <b>перезапустіть Каганець</b></div>' +
-                '<div class="kg-fx__wait">Чекаю підтвердження…</div><div class="kg-fx__btn selector">Скасувати</div>');
-            body.find('.kg-fx__btn').on('hover:enter click', function () { clearInterval(timer); Lampa.Modal.close(); back(); });
-            var n = 0;
-            clearInterval(timer);
-            timer = setInterval(function () {
-                if (++n > 180) { clearInterval(timer); body.find('.kg-fx__wait').text('Код застарів — відкрийте активацію ще раз'); return; }
-                fx('check', function (r) {
-                    if (r.ok) { clearInterval(timer); done(body, r); }
-                    else if (!r.wait) { clearInterval(timer); body.find('.kg-fx__wait').text(r.msg || 'Помилка'); }
-                });
-            }, 5000);
-        });
+    function ask(title, cb) {
+        Lampa.Input.edit({ title: title, value: '', free: true, nosave: true }, function (v) { v = (v || '').trim(); if (!v) return back(); cb(v); });
     }
-    function enterKey() {
-        Lampa.Input.edit({ title: 'Ключ (токен) Filmix', value: '', free: true, nosave: true }, function (v) {
-            v = (v || '').replace(/\s+/g, '');
-            if (!v) return back();
-            fx('token&value=' + encodeURIComponent(v), function (d) {
-                if (!d.ok) { Lampa.Noty.show(d.msg || 'Помилка'); return back(); }
-                done(modal(''), d);
+    function login() {
+        ask('Filmix: логін або email', function (user) {
+            ask('Filmix: пароль', function (pass) {
+                Lampa.Noty.show('Перевіряю вхід у Filmix…');
+                var x = new XMLHttpRequest();
+                xo.call(x, 'POST', '/jm/filmix/login', true);
+                x.setRequestHeader('Content-Type', 'application/json');
+                x.timeout = 45000;
+                x.onload = function () {
+                    var d = {}; try { d = JSON.parse(x.responseText); } catch (e) { }
+                    if (!d.ok) { Lampa.Noty.show(d.msg || 'Не вдалося увійти'); return back(); }
+                    done(modal(''), d);
+                };
+                x.onerror = x.ontimeout = function () { Lampa.Noty.show('Сервер не відповів'); back(); };
+                x.send(JSON.stringify({ token: devKey(), user: user, pass: pass }));
             });
         });
     }
@@ -188,12 +180,8 @@
             onRender: function (item) { var d = item.find('.settings-param__descr'); fx('status', function (r) { d.html(statusHtml(r)); }); }
         });
         Lampa.SettingsApi.addParam({
-            component: 'kg_filmix', param: { name: 'kg_filmix_code', type: 'button' },
-            field: { name: 'Активувати акаунт кодом', description: 'Покажу код — введіть його на filmix.my/consoles' }, onChange: activate
-        });
-        Lampa.SettingsApi.addParam({
-            component: 'kg_filmix', param: { name: 'kg_filmix_key', type: 'button' },
-            field: { name: 'Ввести ключ (токен)', description: 'Якщо маєте токен Filmix' }, onChange: enterKey
+            component: 'kg_filmix', param: { name: 'kg_filmix_login', type: 'button' },
+            field: { name: 'Увійти в Filmix', description: 'Логін і пароль від filmix — після входу Filmix з\'явиться серед балансерів' }, onChange: login
         });
         Lampa.SettingsApi.addParam({
             component: 'kg_filmix', param: { name: 'kg_filmix_out', type: 'button' },

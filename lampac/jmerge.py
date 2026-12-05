@@ -329,6 +329,51 @@ def fx_info(u):
     return {"pro": pro, "plan": plan, "until": until, "login": u.get("login") or "", "checked": int(time.time())}
 
 
+FXTV = "https://api.filmix.tv"
+FXTV_UA = "Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) 76.0.3809.146/6.0 TV Safari/537.36"
+
+
+def fxtv_check(user, pw):
+    """Перевіряє логін і пароль у новому Filmix (той самий вхід, що робить Lampac для FilmixTV)."""
+    try:
+        rq = urllib.request.Request(FXTV + "/api-fx/request-token", headers={"User-Agent": FXTV_UA})
+        h = json.loads(urllib.request.urlopen(rq, timeout=20).read().decode("utf-8")).get("token")
+        if not h:
+            return False, "Filmix не відповів, спробуйте пізніше"
+        body = json.dumps({"user_name": user, "user_passw": pw, "session": True}).encode("utf-8")
+        rq = urllib.request.Request(FXTV + "/api-fx/auth", data=body, method="POST",
+                                    headers={"User-Agent": FXTV_UA, "hash": h, "Content-Type": "application/json"})
+        try:
+            r = json.loads(urllib.request.urlopen(rq, timeout=20).read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            try:
+                r = json.loads(e.read().decode("utf-8"))
+            except Exception:
+                r = {}
+        if r.get("accessToken"):
+            return True, ""
+        return False, str(r.get("msg") or "Неправильний логін або пароль")
+    except Exception:
+        return False, "Filmix не відповів, спробуйте пізніше"
+
+
+def fxtv_login(data):
+    dev, key = kit_key({"token": [str(data.get("token") or "")]})
+    if not dev or not ID_RE.match(dev):
+        return 400, {"ok": False, "msg": "Немає ключа пристрою — перезапустіть Каганець"}
+    user, pw = str(data.get("user") or "").strip(), str(data.get("pass") or "")
+    if not user or not pw:
+        return 200, {"ok": False, "msg": "Потрібні логін і пароль"}
+    ok, msg = fxtv_check(user, pw)
+    if not ok:
+        return 200, {"ok": False, "msg": msg}
+    kit = kit_read(key)
+    kit.pop("Filmix", None)
+    kit["FilmixTV"] = {"enable": True, "user_apitv": user, "passwd_apitv": pw}
+    kit_write(key, kit)
+    return 200, {"ok": True, "on": True, "login": user}
+
+
 def fx_api(path, params):
     dev, key = kit_key(params)
     if not dev or not ID_RE.match(dev):
@@ -348,6 +393,9 @@ def fx_api(path, params):
     if not path.endswith("/status") and dev not in owners_list() and dev in friends_list():
         return 403, {"ok": False, "msg": "Filmix налаштовує адмін"}
 
+    tv = kit.get("FilmixTV") or {}
+    if path.endswith("/status") and tv.get("user_apitv"):
+        return 200, {"ok": True, "on": True, "login": tv.get("user_apitv"), "pro": True, "plan": "", "until": "", "server": False}
     if path.endswith("/status"):
         if fx.get("token"):
             fxdevs_set(key, True)
@@ -405,6 +453,7 @@ def fx_api(path, params):
 
     if path.endswith("/logout"):
         kit.pop("Filmix", None)
+        kit.pop("FilmixTV", None)
         kit_write(key, kit)
         fxdevs_set(key, False)
         return 200, {"ok": True}
@@ -671,6 +720,14 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, json.dumps({"ok": True, "key": aikey_get()}).encode("utf-8"), "application/json; charset=utf-8")
 
     def do_POST(self):
+        if self.path.startswith("/jm/filmix/login"):
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                data = json.loads(self.rfile.read(min(n, 4096)).decode("utf-8") or "{}")
+            except Exception:
+                return self.reply(400, b'{"ok":false}', "application/json")
+            code, res = fxtv_login(data)
+            return self.reply(code, json.dumps(res, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
         if not self.path.startswith("/jm/aikey"):
             return self.reply(404, b"not found", "text/plain")
         try:
