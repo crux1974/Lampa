@@ -587,7 +587,6 @@
     }
     // голос: застосунок «Каганець UA» → системне розпізнавання; браузер → SpeechRecognition; ТВ → клавіатура з мікрофоном
     function personVoice(cb) {
-        try { if (/Web0S|webOS/i.test(navigator.userAgent || '') && window.__kgTvVoice) return window.__kgTvVoice(cb); } catch (e) { }   // LG: кнопка «AI» на пульті
         var lang = ({ uk: 'uk-UA', ru: 'ru-RU', en: 'en-US' })[Lampa.Storage.get('language', 'uk')] || 'uk-UA';
         try {
             if (window.KgApp && KgApp.voice && (!KgApp.canVoice || KgApp.canVoice())) {

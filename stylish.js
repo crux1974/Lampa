@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12052134';
+    var SUI_VERSION = '3.0.12052048';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4412,15 +4412,13 @@
     }
     function tvVoice(cb) {
         lgNativeKbd();
-        /* LG: голос дає лише кнопка «AI» на пульті — LG пише сказане в рядок, що в фокусі.
-           Тому клавіатуру LG відкриваємо тільки тут, на один запит; звичайна клавіатура Lampa лишається */
-        Lampa.Noty.show('Затисніть кнопку «AI» на пульті, скажіть назву і відпустіть');
-        Lampa.Input.edit({ title: 'Затисніть «AI» на пульті і скажіть', value: '', free: true, nosave: true, keyboard: 'integrate' }, function (v) {
+        if (cb === putSearch) {
+            if (!$('.search').is(':visible')) { try { Lampa.Search.open({ input: '' }); } catch (e) { } }
+            return;
+        }
+        Lampa.Input.edit({ title: 'Скажіть або наберіть', value: '', free: true, nosave: true, keyboard: 'integrate' }, function (v) {
             v = trim(v || '');
-            if (!v) { try { Lampa.Controller.toggle('content'); } catch (e) { } return; }
-            if (cb !== putSearch) return cb(v);
-            try { Lampa.Search.close(); } catch (e) { }
-            setTimeout(function () { try { Lampa.Search.open({ input: v }); } catch (e) { putSearch(v); } }, 350);
+            if (v) cb(v); else { try { Lampa.Controller.toggle('content'); } catch (e) { } }
         });
         [200, 600].forEach(function (ms) { setTimeout(function () { var x = $('input:visible').last(); if (x.length) try { x[0].focus(); x[0].click(); } catch (e) { } }, ms); });
     }
@@ -4505,7 +4503,7 @@
             if (this.__suiMic) return; this.__suiMic = true;
             var el = this, last = 0;
             var go = function (e) {
-                if (onTV()) { e.stopImmediatePropagation(); e.preventDefault(); if (Date.now() - last < 800) return; last = Date.now(); tvVoice(putSearch); return; }
+                if (onTV()) return;   // на ТВ — стандартний мікрофон Lampa
                 if (appVoice()) { e.stopImmediatePropagation(); e.preventDefault(); if (Date.now() - last < 800) return; last = Date.now(); aiDictate(); return; }
                 if (!window.SpeechRecognition && !window.webkitSpeechRecognition) return;   // ТВ без розпізнавання — стандартний мікрофон Lampa
                 if (inApp()) { e.stopImmediatePropagation(); e.preventDefault(); var inp = searchInput(); if (inp.length) { try { inp[0].focus(); } catch (x) { } } return; }
@@ -4514,7 +4512,7 @@
                 aiDictate();
             };
             ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (n) { el.addEventListener(n, go, true); });
-            $(el).on('hover:enter', function (e) { if (onTV()) { e.stopImmediatePropagation(); if (Date.now() - last >= 800) { last = Date.now(); tvVoice(putSearch); } return; } if (appVoice() || window.SpeechRecognition || window.webkitSpeechRecognition) { e.stopImmediatePropagation(); if (Date.now() - last >= 800) { last = Date.now(); aiDictate(); } } });
+            $(el).on('hover:enter', function (e) { if (onTV()) return; if (appVoice() || window.SpeechRecognition || window.webkitSpeechRecognition) { e.stopImmediatePropagation(); if (Date.now() - last >= 800) { last = Date.now(); aiDictate(); } } });
             var ev = $._data(el, 'events'); if (ev && ev['hover:enter'] && ev['hover:enter'].length > 1) ev['hover:enter'].unshift(ev['hover:enter'].pop());
         });
     }
@@ -4527,7 +4525,6 @@
         aiMicHook();
     }
     function aiMicSearch() {
-        if (onTV()) { tvVoice(putSearch); return; }
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         var ok = false;
         if (SR || appVoice()) ok = aiDictate();   // одразу, поки триває натискання — інакше браузер може не дати мікрофон
@@ -8473,7 +8470,6 @@
     }
     // голос: застосунок «Каганець UA» → системне розпізнавання; браузер → SpeechRecognition; ТВ → клавіатура з мікрофоном
     function personVoice(cb) {
-        try { if (/Web0S|webOS/i.test(navigator.userAgent || '') && window.__kgTvVoice) return window.__kgTvVoice(cb); } catch (e) { }   // LG: кнопка «AI» на пульті
         var lang = ({ uk: 'uk-UA', ru: 'ru-RU', en: 'en-US' })[Lampa.Storage.get('language', 'uk')] || 'uk-UA';
         try {
             if (window.KgApp && KgApp.voice && (!KgApp.canVoice || KgApp.canVoice())) {
