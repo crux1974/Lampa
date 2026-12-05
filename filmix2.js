@@ -85,10 +85,37 @@
         } catch (x) { }
         return url;
     }
+    /* ---------- «Filmix 👑» у списку джерел — лише на пристрої, де виконано вхід ---------- */
+    var FX_ON = false;
+    var rtGet = (Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'responseText') || {}).get;
+    function fxItem(url) {
+        var origin = location.origin;
+        try { var m = /^(https?:\/\/[^\/]+)/.exec(url); if (m) origin = m[1]; } catch (e) { }
+        return { name: 'Filmix \ud83d\udc51', url: origin + '/jm/kgfilmix', index: 0, show: true, balanser: 'kgfilmix', rch: false };
+    }
+    function patchList(text, url) {
+        var d = JSON.parse(text), it = fxItem(url);
+        var has = function (arr) { return arr.some(function (x) { return x && x.balanser === 'kgfilmix'; }); };
+        if (Array.isArray(d)) { if (!has(d)) d.unshift(it); return JSON.stringify(d); }
+        if (d && Array.isArray(d.online)) { if (!has(d.online)) d.online.unshift(it); return JSON.stringify(d); }
+        return null;
+    }
+    function hookList(x, url) {
+        x.addEventListener('readystatechange', function () {
+            if (x.readyState !== 4 || !FX_ON || !rtGet) return;
+            try {
+                var t = patchList(rtGet.call(x), url);
+                if (t === null) return;
+                Object.defineProperty(x, 'responseText', { configurable: true, value: t });
+                if (!x.responseType || x.responseType === 'text') Object.defineProperty(x, 'response', { configurable: true, value: t });
+            } catch (e) { }
+        });
+    }
     var xo = XMLHttpRequest.prototype.open;
     XMLHttpRequest.prototype.open = function (m, url) {
         var a = Array.prototype.slice.call(arguments);
         a[1] = addKey(url);
+        try { if (typeof url === 'string' && /\/(lifeevents|lite\/events)\?/.test(url)) hookList(this, url); } catch (e) { }
         return xo.apply(this, a);
     };
     if (window.fetch) {
@@ -144,7 +171,7 @@
         body.html('<div class="kg-fx__ok">' + (r.pro ? CROWN : '') + esc(r.login || '') + '</div>' +
             '<div class="kg-fx__hint" style="text-align:center">' +
             'Вхід виконано' +
-            '<br>Перезапустіть Каганець — Filmix з\'явиться серед балансерів</div>' +
+            '<br>Перезапустіть Каганець — «Filmix 👑» з\'явиться серед джерел</div>' +
             '<div class="kg-fx__btn selector">Перезапустити</div>');
         body.find('.kg-fx__btn').on('hover:enter click', function () { location.reload(); });
         try { Lampa.Controller.collectionSet(body); Lampa.Controller.collectionFocus(body.find('.selector')[0], body); } catch (e) { }
@@ -173,6 +200,7 @@
 
     function start() {
         settle();
+        fx('status', function (r) { FX_ON = !!(r && r.on); });
         var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>';
         Lampa.SettingsApi.addComponent({ component: 'kg_filmix', name: 'Filmix', icon: ICON });
         Lampa.SettingsApi.addParam({

@@ -585,6 +585,236 @@ def btih(item):
     return m.group(1).lower() if m else None
 
 
+# ===================== Власний Filmix (новий API) — кожен пристрій зі своїм акаунтом =====================
+FXTV_DIR = os.environ.get("FXTV_DIR", "/var/lib/jmerge/fxtv")
+_fxtv_sess = {}
+_fxtv_lock = threading.Lock()
+
+
+def _fxtv_req(path, sess=None, data=None, method=None, auth=True):
+    h = {"User-Agent": FXTV_UA, "Accept": "application/json"}
+    if sess:
+        h["hash"] = sess.get("hash", "")
+        if auth and sess.get("access"):
+            h["Authorization"] = "Bearer " + sess["access"]
+    if data is not None:
+        h["Content-Type"] = "application/json"
+        data = json.dumps(data).encode("utf-8")
+    rq = urllib.request.Request(FXTV + "/api-fx/" + path, data=data, method=method, headers=h)
+    try:
+        r = urllib.request.urlopen(rq, timeout=25)
+        return r.status, json.loads(r.read().decode("utf-8") or "null")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read().decode("utf-8") or "null")
+        except Exception:
+            return e.code, None
+    except Exception:
+        return 0, None
+
+
+def _fxtv_file(user):
+    return os.path.join(FXTV_DIR, hashlib.md5(user.encode("utf-8")).hexdigest() + ".json")
+
+
+def _fxtv_save(user, s):
+    try:
+        os.makedirs(FXTV_DIR, exist_ok=True)
+        tmp = _fxtv_file(user) + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(s, f)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, _fxtv_file(user))
+    except Exception:
+        pass
+
+
+def fxtv_session(user, pw, force=False):
+    """Повертає сесію {hash, access, refresh, t} для акаунта; поновлює токен коли треба."""
+    with _fxtv_lock:
+        s = _fxtv_sess.get(user)
+        if s is None:
+            try:
+                s = json.load(open(_fxtv_file(user)))
+            except Exception:
+                s = {}
+        if not force and s.get("access") and time.time() - s.get("t", 0) < 3000:
+            return s
+        if not s.get("hash"):
+            code, r = _fxtv_req("request-token")
+            if not r or not r.get("token"):
+                return None
+            s = {"hash": r["token"]}
+        r = None
+        if s.get("refresh") and not force:
+            code, r = _fxtv_req("refresh?refreshToken=" + urllib.parse.quote(s["refresh"]), s, auth=False)
+        if not r or not r.get("accessToken"):
+            code, r = _fxtv_req("auth", s, {"user_name": user, "user_passw": pw, "session": True}, "POST", auth=False)
+        if not r or not r.get("accessToken"):
+            return None
+        s.update({"access": r["accessToken"], "refresh": r.get("refreshToken") or s.get("refresh"), "t": time.time()})
+        _fxtv_sess[user] = s
+        _fxtv_save(user, s)
+        return s
+
+
+def fxtv_get(path, user, pw):
+    s = fxtv_session(user, pw)
+    if not s:
+        return 0, None
+    code, r = _fxtv_req(path, s)
+    if code == 401:
+        s = fxtv_session(user, pw, force=True)
+        if s:
+            code, r = _fxtv_req(path, s)
+    return code, r
+
+
+def _norm(t):
+    return re.sub(r"[^0-9a-zа-яёіїєґ]", "", (t or "").lower().replace("ё", "е"))
+
+
+def _dj(obj):
+    t = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    return t.replace("&", "\\u0026").replace("'", "\\u0027").replace("<", "\\u003c").replace(">", "\\u003e")
+
+
+def _he(t):
+    return (str(t) if t is not None else "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def _quality(files):
+    out = {}
+    for f in sorted([x for x in (files or []) if x and x.get("url")], key=lambda x: -int(x.get("quality") or 0)):
+        out.setdefault("%sp" % f.get("quality"), f["url"])
+    return out
+
+
+def kgfilmix_html(params, base):
+    g = lambda k, d="": (params.get(k) or [d])[0]
+    dev, key = kit_key(params)
+    tv = (kit_read(key).get("FilmixTV") or {}) if dev else {}
+    user, pw = tv.get("user_apitv"), tv.get("passwd_apitv")
+    if not user or not pw:
+        return ""
+    title, otitle = g("title"), g("original_title")
+    try:
+        year = int(g("year", "0") or 0)
+    except ValueError:
+        year = 0
+    postid = g("postid")
+    q = lambda **kw: base + "/jm/kgfilmix?" + urllib.parse.urlencode(dict({"title": title, "original_title": otitle, "postid": postid}, **kw))
+
+    if not postid:
+        items = []
+        for story in [otitle or title, title]:
+            if not story:
+                continue
+            code, r = fxtv_get("list?search=" + urllib.parse.quote(story) + "&limit=48", user, pw)
+            items = (r or {}).get("items") or [] if isinstance(r, dict) else []
+            if items:
+                break
+        if not items:
+            return ""
+        nt, no = _norm(title), _norm(otitle)
+        hits = [i for i in items if i and (_norm(i.get("title")) == nt or _norm(i.get("original_name") or i.get("original_title")) == no)
+                and (not year or abs(int(i.get("year") or 0) - year) <= 1)]
+        if len(hits) == 1:
+            postid = str(hits[0]["id"])
+        else:
+            html = ['<div class="videos__line">']
+            for n, i in enumerate(items[:48]):
+                name = " / ".join([x for x in [i.get("title"), i.get("original_name")] if x])
+                d = {"method": "link", "url": base + "/jm/kgfilmix?" + urllib.parse.urlencode({"title": title, "original_title": otitle, "postid": i.get("id")}),
+                     "similar": True, "year": int(i.get("year") or 0), "details": "", "title": name, "img": i.get("poster") or ""}
+                html.append('<div class="videos__item videos__season selector %s" data-json=\'%s\'><div class="videos__season-layers"></div>'
+                            '<div class="videos__item-imgbox videos__season-imgbox"><div class="videos__item-title videos__season-title">%s</div></div></div>'
+                            % ("focused" if n == 0 else "", _dj(d), _he(name)))
+            html.append("</div>")
+            return "".join(html)
+
+    code, root = fxtv_get("post/%s/video-links" % urllib.parse.quote(str(postid)), user, pw)
+    if not root:
+        return ""
+    if isinstance(root, list):   # фільм
+        html = ['<div class="videos__line">']
+        n = 0
+        for m in root:
+            ql = _quality((m or {}).get("files"))
+            if not ql:
+                continue
+            first = next(iter(ql.values()))
+            voice = m.get("voiceover") or "Оригінал"
+            d = {"method": "play", "url": first, "quality": ql, "translate": voice, "maxquality": next(iter(ql)),
+                 "title": "%s (%s)" % (title or otitle, voice), "hls_manifest_timeout": 30000}
+            html.append('<div class="videos__item videos__movie selector %s" media="" data-json=\'%s\'><div class="videos__item-imgbox videos__movie-imgbox"></div>'
+                        '<div class="videos__item-title">%s</div></div><!--%s-->' % ("focused" if n == 0 else "", _dj(d), _he(voice), next(iter(ql))))
+            n += 1
+        html.append("</div>")
+        return "".join(html) if n else ""
+
+    if not isinstance(root, dict):
+        return ""
+    voices = list(root.items())   # серіал: озвучка → сезони
+    s = g("s")
+    if not s:
+        seen, seasons, maxq = set(), [], 0
+        for vname, ss in voices:
+            for sk, sv in (ss or {}).items():
+                num = (sv or {}).get("season")
+                for ep in ((sv or {}).get("episodes") or {}).values():
+                    for f in (ep or {}).get("files") or []:
+                        maxq = max(maxq, int(f.get("quality") or 0))
+                if num is not None and num not in seen:
+                    seen.add(num)
+                    seasons.append(num)
+        html = ['<div class="videos__line">', "<!--q:%sp-->" % maxq]
+        for n, num in enumerate(sorted(seasons)):
+            d = {"method": "link", "id": num, "url": q(s=num), "name": "%s сезон" % num}
+            html.append('<div class="videos__item videos__season selector %s" data-json=\'%s\'><div class="videos__season-layers"></div>'
+                        '<div class="videos__item-imgbox videos__season-imgbox"><div class="videos__item-title videos__season-title">%s сезон</div></div></div>'
+                        % ("focused" if n == 0 else "", _dj(d), num))
+        html.append("</div>")
+        return "".join(html)
+    try:
+        t = int(g("t", "-1"))
+    except ValueError:
+        t = -1
+    vb, avail = ['<div class="videos__line">'], []
+    for idx, (vname, ss) in enumerate(voices):
+        if any(str((sv or {}).get("season")) == s for sv in (ss or {}).values()):
+            avail.append(idx)
+    if t not in avail and avail:
+        t = avail[0]
+    for idx in avail:
+        d = {"method": "link", "url": q(s=s, t=idx), "active": idx == t, "name": voices[idx][0]}
+        vb.append('<div class="videos__button selector %s" data-json=\'%s\'>%s</div>' % ("active" if idx == t else "", _dj(d), _he(voices[idx][0])))
+    vb.append("</div>")
+    if t < 0:
+        return ""
+    season = next((sv for sv in (voices[t][1] or {}).values() if str((sv or {}).get("season")) == s), None)
+    eps = (season or {}).get("episodes") or {}
+    html = vb + ['<div class="videos__line">']
+    def epnum(k, v):
+        try:
+            return int((v or {}).get("episode") or str(k).lstrip("e"))
+        except ValueError:
+            return 0
+    n = 0
+    for k, v in sorted(eps.items(), key=lambda kv: epnum(*kv)):
+        ql = _quality((v or {}).get("files"))
+        if not ql:
+            continue
+        e = epnum(k, v)
+        d = {"method": "play", "url": next(iter(ql.values())), "quality": ql, "s": int(s), "e": e,
+             "name": "%s серія" % e, "title": "%s (%s серія)" % (title or otitle, e), "hls_manifest_timeout": 30000}
+        html.append('<div class="videos__item videos__movie selector %s" media="" s="%s" e="%s" data-json=\'%s\'><div class="videos__item-imgbox videos__movie-imgbox"></div>'
+                    '<div class="videos__item-title">%s серія</div></div>' % ("focused" if n == 0 else "", s, e, _dj(d), e))
+        n += 1
+    html.append("</div>")
+    return "".join(html) if n else ""
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -759,6 +989,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.aikey_api(params)
         if self.path.startswith("/fxproxy/"):
             return self.fxproxy()
+        if self.path.startswith("/jm/kgfilmix"):
+            proto = self.headers.get("X-Forwarded-Proto") or "https"
+            base = proto + "://" + (self.headers.get("Host") or "kaganets.pp.ua")
+            try:
+                body = kgfilmix_html(params, base)
+            except Exception:
+                body = ""
+            return self.reply(200, body.encode("utf-8"), "text/html; charset=utf-8")
         if self.path.startswith("/jm/filmix/"):
             code, data = fx_api(self.path.split("?", 1)[0], params)
             return self.reply(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
