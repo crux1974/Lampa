@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12052028';
+    var SUI_VERSION = '3.0.12052035';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4401,7 +4401,8 @@
     /* LG: голос працює сам — кнопка 🎤 на клавіатурі LG або мікрофон пульта пише текст у рядок, що в фокусі.
        Тому: системна клавіатура в пошуку + фокус у рядок пошуку, без жодних вікон зверху */
     function lgNativeKbd() {
-        try { if (onTV() && !localStorage.getItem('kg_lg_kbd')) { Lampa.Storage.set('keyboard_type', 'integrate'); localStorage.setItem('kg_lg_kbd', '1'); } } catch (e) { }
+        /* повертаємо клавіатуру Lampa, якщо її перемкнула попередня версія */
+        try { if (onTV() && localStorage.getItem('kg_lg_kbd') === '1') { Lampa.Storage.set('keyboard_type', 'lampa'); localStorage.setItem('kg_lg_kbd', '0'); } } catch (e) { }
     }
     function focusSearch() {
         var inp = searchInput().filter(':visible').first();
@@ -4412,9 +4413,7 @@
     function tvVoice(cb) {
         lgNativeKbd();
         if (cb === putSearch) {
-            Lampa.Noty.show('🎤 Натисніть мікрофон на пульті і говоріть — слова з’являться в рядку пошуку');
             if (!$('.search').is(':visible')) { try { Lampa.Search.open({ input: '' }); } catch (e) { } }
-            [200, 600, 1200].forEach(function (ms) { setTimeout(focusSearch, ms); });
             return;
         }
         Lampa.Input.edit({ title: 'Скажіть або наберіть', value: '', free: true, nosave: true, keyboard: 'integrate' }, function (v) {
