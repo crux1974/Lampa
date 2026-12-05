@@ -397,7 +397,7 @@ def fx_api(path, params):
 
     tv = kit.get("FilmixTV") or {}
     if path.endswith("/status") and tv.get("user_apitv"):
-        return 200, {"ok": True, "on": True, "login": tv.get("user_apitv"), "pro": True, "plan": "", "until": "", "server": False}
+        return 200, fxtv_status(tv.get("user_apitv"), tv.get("passwd_apitv"))
     if path.endswith("/status"):
         if fx.get("token"):
             fxdevs_set(key, True)
@@ -692,6 +692,36 @@ def fxtv_session(user, pw, force=False):
         _fxtv_save(user, s)
         _fxtv_err.pop(user, None)
         return s
+
+
+_fxtv_me = {}
+
+
+def fxtv_status(user, pw):
+    """Стан акаунта для Налаштування → Filmix: ім'я, PRO / PRO+, до якої дати."""
+    res = {"ok": True, "on": True, "login": user, "pro": False, "plan": "", "until": "", "server": False}
+    c = _fxtv_me.get(user)
+    if not c or time.time() - c[0] > 600:
+        code, me = fxtv_get("me", user, pw)
+        c = (time.time(), me if isinstance(me, dict) else {})
+        if c[1]:
+            _fxtv_me[user] = c
+    me = c[1]
+    if not me:
+        return res
+    dn = (me.get("display_name") or "").strip()
+    res["login"] = (dn if dn and dn != "-" else "") or me.get("login") or me.get("user_name") or user
+    plus = me.get("is_pro_plus") or me.get("pro_plus")
+    pro = plus or me.get("is_pro") or me.get("pro") or (me.get("pro_days_left") or 0) > 0
+    res["pro"] = bool(pro)
+    res["plan"] = "PRO+" if plus else ("PRO" if pro else "")
+    d = str(me.get("pro_date") or "")
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", d)
+    if pro and m:
+        res["until"] = "%s.%s.%s" % (m.group(3), m.group(2), m.group(1))
+        if me.get("pro_days_left") is not None:
+            res["until"] += " (залишилось %s дн.)" % me.get("pro_days_left")
+    return res
 
 
 def fxtv_get(path, user, pw):
