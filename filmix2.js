@@ -198,6 +198,34 @@
         });
     }
 
+    /* Вхід з телефона: телевізор показує код, людина вводить його на kaganets.pp.ua/jm/fx разом з логіном і паролем */
+    function phoneLogin() {
+        var body = modal('<div class="kg-fx__wait">Отримую код…</div>');
+        fx('pair', function (r) {
+            if (!r || !r.code) { body.html('<div class="kg-fx__hint" style="text-align:center">' + esc((r && r.msg) || 'Сервер не відповів') + '</div>'); return; }
+            var site = 'kaganets.pp.ua/jm/fx';
+            body.html('<div class="kg-fx__hint">1. На телефоні відкрийте <b>' + site + '</b><br>2. Введіть код:</div>' +
+                '<div class="kg-fx__code">' + esc(r.code) + '</div>' +
+                '<div class="kg-fx__hint">3. Введіть свій логін і пароль від Filmix і натисніть «Увійти».</div>' +
+                '<div class="kg-fx__wait">Чекаю на вхід з телефона… Код дійсний 10 хвилин</div>' +
+                '<div class="kg-fx__btn selector">Скасувати</div>');
+            body.find('.kg-fx__btn').on('hover:enter click', function () { clearInterval(timer); Lampa.Modal.close(); back(); });
+            try { Lampa.Controller.collectionSet(body); Lampa.Controller.collectionFocus(body.find('.selector')[0], body); } catch (e) { }
+            var t0 = Date.now();
+            clearInterval(timer);
+            timer = setInterval(function () {
+                if (Date.now() - t0 > 600000) {
+                    clearInterval(timer);
+                    body.find('.kg-fx__wait').text('Код застарів. Закрийте вікно і візьміть новий код.');
+                    return;
+                }
+                fx('status', function (d) {
+                    if (d && d.on) { clearInterval(timer); FX_ON = true; done(body, d); }
+                });
+            }, 3000);
+        });
+    }
+
     function start() {
         settle();
         fx('status', function (r) { FX_ON = !!(r && r.on); });
@@ -208,8 +236,12 @@
             onRender: function (item) { var d = item.find('.settings-param__descr'); fx('status', function (r) { d.html(statusHtml(r)); }); }
         });
         Lampa.SettingsApi.addParam({
+            component: 'kg_filmix', param: { name: 'kg_filmix_phone', type: 'button' },
+            field: { name: 'Увійти з телефона', description: 'Телевізор покаже код — логін і пароль вводите на телефоні' }, onChange: phoneLogin
+        });
+        Lampa.SettingsApi.addParam({
             component: 'kg_filmix', param: { name: 'kg_filmix_login', type: 'button' },
-            field: { name: 'Увійти в Filmix', description: 'Логін і пароль від filmix — після входу Filmix з\'явиться серед балансерів' }, onChange: login
+            field: { name: 'Увійти пультом', description: 'Логін і пароль вводяться на телевізорі' }, onChange: login
         });
         Lampa.SettingsApi.addParam({
             component: 'kg_filmix', param: { name: 'kg_filmix_out', type: 'button' },
