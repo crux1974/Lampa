@@ -194,6 +194,19 @@ window.ALCO_START = window.location.href.split('#')[0].split('?')[0];
         if (sl.indexOf(su) < 0) { sl.push(su); window.localStorage.setItem('mylampa_list', JSON.stringify(sl)); }
       }
     } catch (e) {}
+    // Автоматично: адреса не задана вручну (порожня, сервер або домашня) — вдома беремо роутер (там працює TorrServer)
+    if (!window.__kgAuto && !/[?&]srv=/.test(window.location.search)) {   // ?srv= — адресу щойно вибрали вручну
+      var HOME = 'http://192.168.8.1:8095', saved = '';
+      try { saved = norm(window.localStorage.getItem(KEY) || ''); } catch (e) {}
+      if (!saved || saved === norm(DEFAULT_URL) || saved === HOME) {
+        window.__kgAuto = true;
+        if (typeof fetch !== 'function') { window.__kgAuto = true; }   // старий webOS без fetch — лишаємо як є
+        else return ping(HOME, function (ok) {
+          try { window.localStorage.setItem(KEY, ok ? HOME : norm(DEFAULT_URL)); } catch (e) {}
+          start();
+        });
+      }
+    }
     var u = norm(getUrl());
     $('url').textContent = u.replace(/^https?:\/\//, '');
     show(null);

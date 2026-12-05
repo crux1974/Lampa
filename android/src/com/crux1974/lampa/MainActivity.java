@@ -31,14 +31,14 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** Каганець UA: Lampa з вашого сервера у WebView. Довге «Назад» або «Меню» — зміна адреси. */
+/** Каганець UA: Lampa з вашого сервера у WebView. Довге «Назад» або «Меню» — зміна адреси.
+ *  Вдома (є роутер 192.168.8.1:8095) сам відкриває домашню адресу — тоді працює TorrServer; поза домом — сервер. */
 public class MainActivity extends Activity {
     static final String DEFAULT_URL = "http://92-5-178-165.sslip.io";
     static final String STYLISH = "https://crux1974.github.io/Lampa/stylish.js";
-    static final String PLUGIN = "https://crux1974.github.io/Lampa/moi_id.js";
     static final String HOME_URL = "http://192.168.8.1:8095";
     static final String[] PRESETS = { DEFAULT_URL, HOME_URL, "https://92-5-178-165.sslip.io", "http://lampa.mx" };
-    static final String[] PRESET_NAMES = { "Сервер (будь-де)", "Вдома через роутер (з TorrServer)", "Сервер https", "lampa.mx" };
+    static final String[] PRESET_NAMES = { "Автоматично (вдома — роутер, поза домом — сервер)", "Вдома через роутер (з TorrServer)", "Сервер https", "lampa.mx" };
     WebView web;
     static final int VOICE_REQ = 4711, MIC_REQ = 4712;
     SpeechRecognizer rec;
@@ -132,7 +132,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         // Lampa блокує торренти в «чужих» Android-оболонках (вікно «встановіть APK»).
         // Прибираємо слово Android з User-Agent — тоді Lampa грає торренти вбудованим плеєром, як у браузері.
-        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.5.0 KaganetsUA");
+        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.5.1 KaganetsUA");
         CookieManager.getInstance().setAcceptCookie(true);
         if (Build.VERSION.SDK_INT >= 21) CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
@@ -197,7 +197,6 @@ public class MainActivity extends Activity {
                 v.evaluateJavascript(
                     "(function(){function has(n){var a=document.scripts;for(var i=0;i<a.length;i++)if((a[i].src||'').indexOf(n)>=0)return true;return false}" +
                     "function add(id,src){var s=document.createElement('script');s.id=id;s.src=src;document.head.appendChild(s)}" +
-                    "if(!window.moi_id_plugin&&!has('moi_id.js'))add('moi_id_js','" + PLUGIN + "');" +
                     /* Стильний інтерфейс: чекаємо, поки Lampa підвантажить свої плагіни, щоб не було двох копій */
                     "setTimeout(function(){if(!window.__sui_extra&&!has('/stylish.js')&&!has('stylish2.js'))add('stylish_js','" + STYLISH + "')},5000);})()", null);
             }
@@ -218,10 +217,42 @@ public class MainActivity extends Activity {
             }
             @Override public void onHideCustomView() { exitFull(); }
         });
-        if (b != null) web.restoreState(b); else web.loadUrl(url());
+        if (b != null) web.restoreState(b); else startAuto();
     }
 
     String url() { return prefs.getString("url", DEFAULT_URL); }
+
+    /** Автоматично: адреса не задана вручну (порожня, сервер або домашня) — вибираємо самі. */
+    boolean auto() { String u = prefs.getString("url", ""); return u.isEmpty() || u.equals(DEFAULT_URL) || u.equals(HOME_URL); }
+
+    void startAuto() {
+        if (!auto()) { web.loadUrl(url()); return; }
+        new Thread(() -> {
+            final boolean home = homeReachable();
+            runOnUiThread(() -> web.loadUrl(home ? HOME_URL : DEFAULT_URL));
+        }).start();
+    }
+
+    /** Чи є вдома наш роутер з Lampa (192.168.8.1:8095). Чужий роутер з тією ж адресою — не підходить. */
+    boolean homeReachable() {
+        java.net.HttpURLConnection c = null;
+        try {
+            c = (java.net.HttpURLConnection) new java.net.URL(HOME_URL + "/").openConnection();
+            c.setConnectTimeout(1500);
+            c.setReadTimeout(2500);
+            c.setRequestProperty("Accept", "text/html");
+            if (c.getResponseCode() != 200) return false;
+            java.io.InputStream in = c.getInputStream();
+            byte[] buf = new byte[16384];
+            int n, tot = 0;
+            while (tot < buf.length && (n = in.read(buf, tot, buf.length - tot)) > 0) tot += n;
+            return new String(buf, 0, tot, "UTF-8").toLowerCase().contains("lampa");
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
 
     void exitFull() {
         if (fullView == null) return;
@@ -244,11 +275,12 @@ public class MainActivity extends Activity {
         int p = (int) (16 * getResources().getDisplayMetrics().density);
         box.setPadding(p, p / 2, p, 0);
         TextView hint = new TextView(this);
-        hint.setText("Адреса вашої Lampa (сервера):");
+        hint.setText(auto() ? "Адреса вибирається сама: вдома — через роутер, поза домом — сервер.\nЩоб задати свою — впишіть її:" : "Адреса вашої Lampa (сервера):");
         box.addView(hint);
         final EditText ed = new EditText(this);
         ed.setSingleLine(true);
-        ed.setText(url());
+        String cur = web.getUrl(); if (cur != null) { int k = cur.indexOf("/", 8); if (k > 0) cur = cur.substring(0, k); }
+        ed.setText(cur != null ? cur : url());
         ed.setSelection(ed.getText().length());
         box.addView(ed, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         new AlertDialog.Builder(this)
@@ -263,7 +295,7 @@ public class MainActivity extends Activity {
             })
             .setNeutralButton("Вибрати…", (d, w) -> new AlertDialog.Builder(this)
                 .setTitle("Швидкий вибір")
-                .setItems(PRESET_NAMES, (d2, i) -> { prefs.edit().putString("url", PRESETS[i]).apply(); web.loadUrl(PRESETS[i]); })
+                .setItems(PRESET_NAMES, (d2, i) -> { prefs.edit().putString("url", PRESETS[i]).apply(); if (i == 0) startAuto(); else web.loadUrl(PRESETS[i]); })
                 .show())
             .setNegativeButton("Перезавантажити", (d, w) -> web.reload())
             .show();
