@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12050033';
+    var SUI_VERSION = '3.0.12050956';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8807,7 +8807,17 @@
         add({ component: SX, param: { name: P + 'bdg_url', type: 'input', values: '', 'default': '', placeholder: 'https://…/badges.json' }, field: { name: 'Свій набір (URL)', description: 'Одна адреса JSON у форматі Nuvio. Якщо заповнено — замість вибраного вище. Pastebin не працює (крім уже доданих)' }, onChange: rescan });
     }
 
+    /* Вдома через роутер (192.168.8.1:8095): TorrServer на тому ж роутері — прописуємо сам, якщо адреси ще немає */
+    function homeTorr() {
+        try {
+            if (location.host !== '192.168.8.1:8095') return;
+            if (Lampa.Storage.get('torrserver_url', '')) return;
+            Lampa.Storage.set('torrserver_url', 'http://192.168.8.1:8090');
+        } catch (e) { }
+    }
+
     function start() {
+        homeTorr();
         injectCss();
         settings();
         try { if (window.__suiMemClear) window.__suiMemClear(); } catch (e) { }
