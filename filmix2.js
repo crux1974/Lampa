@@ -362,6 +362,7 @@
                 box.html('<div style="font-size:2.4em">🔒</div><div style="font-size:1.4em;font-weight:700;margin:.2em 0">Немає доступу</div>' +
                     '<div style="opacity:.85;margin-bottom:.6em">Цей Каганець — лише для своїх. Напишіть своє ім’я і надішліть запит адміну.</div>' +
                     '<div class="selector kg-g" data-f="name" style="' + row + '">Ім’я: <b>' + (form.name ? esc(form.name) : '<span style="opacity:.5">натисніть, щоб ввести</span>') + '</b></div>' +
+                    '<div class="selector kg-g" data-f="mail" style="' + row + '">Пошта: <b>' + (form.mail ? esc(form.mail) : '<span style="opacity:.5">натисніть, щоб ввести</span>') + '</b></div>' +
                     '<div class="selector kg-g" data-f="send" style="' + row + ';text-align:center;background:#2f6fde;font-weight:700">Надіслати адміну</div>' +
                     '<div class="kg-err" style="color:#ff8a8a;min-height:1.6em"></div>' +
                     '<div style="opacity:.5;font-size:.8em">ID пристрою: ' + r.id + '</div>');
@@ -385,7 +386,7 @@
                 if (f === 'name' || f === 'mail') {
                     /* екран доступу лежить поверх усього — на час введення ховаємо його, інакше клавіатура опиняється під ним */
                     gate.hide();
-                    return Lampa.Input.edit({ title: 'Ваше ім’я', value: form[f], free: true, nosave: true }, function (v) {
+                    return Lampa.Input.edit({ title: f === 'name' ? 'Ваше ім’я' : 'Ваша пошта', value: form[f], free: true, nosave: true }, function (v) {
                         gate.show();
                         form[f] = String(v || '').trim();
                         try { Lampa.Controller.toggle('kg_gate'); } catch (e) { }
@@ -393,8 +394,9 @@
                     });
                 }
                 if (!form.name) return err.text('Введіть ім’я');
+                if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(form.mail || '')) return err.text('Введіть правильну пошту');
                 err.text('Надсилаю…');
-                jm('askaccess?name=' + encodeURIComponent(form.name), function (x) {
+                jm('askaccess?name=' + encodeURIComponent(form.name) + '&mail=' + encodeURIComponent(form.mail), function (x) {
                     if (x && x.ok) { sent = true; paint(); } else err.text('Не вдалося надіслати — спробуйте ще раз');
                 });
             };
