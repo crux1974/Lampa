@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12061056';
+    var SUI_VERSION = '3.0.12061105';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4432,7 +4432,10 @@
                 var r = new SR();
                 r.addEventListener('error', function (e) {
                     var why = (e && e.error) || '?';
-                    Lampa.Noty.show('🎤 ' + why + ' · ' + location.protocol.replace(':', '') + ' · захищена: ' + (window.isSecureContext ? 'так' : 'ні') + ' · ' + location.host);
+                    var t = '🎤 ' + why + ' · ' + location.protocol.replace(':', '') + ' · захищена: ' + (window.isSecureContext ? 'так' : 'ні') + ' · ' + location.host;
+                    /* Lampa одразу показує своє «немає доступу» — наш рядок виводимо після нього */
+                    setTimeout(function () { Lampa.Noty.show(t); }, 2500);
+                    setTimeout(function () { Lampa.Noty.show(t); }, 6000);
                 });
                 return r;
             };
