@@ -294,7 +294,7 @@
                     if (it.v === 'fr') return list('Друзі', d.friends, 'friend');
                     list('Адміни', d.admins, 'admin');
                 },
-                onBack: back
+                onBack: function () { if (window.__kgAccFromMenu) { window.__kgAccFromMenu = false; try { Lampa.Controller.toggle('menu'); } catch (e) { back(); } } else back(); }
             });
         });
     }
@@ -303,7 +303,7 @@
             v = String(v || '').replace(/\D/g, '');
             if (!v) return back();
             jm('claim?code=' + v, function (r) {
-                Lampa.Noty.show(r && r.ok ? 'Готово: цей пристрій — адмін' : (r && r.msg) || 'Сервер не відповів');
+                Lampa.Noty.show(r && r.ok ? 'Готово: цей пристрій — адмін. Пункт «Доступ» з’явиться в меню після перезапуску' : (r && r.msg) || 'Сервер не відповів');
                 back();
             });
         });
@@ -329,6 +329,17 @@
             component: 'kg_access', param: { name: 'kg_access_claim', type: 'button' },
             field: { name: 'Я адмін — ввести код', description: 'Одноразовий код з Cloud Shell (lampac/admin.sh)' }, onChange: claim
         });
+        // окремий пункт «Доступ» у головному меню — лише на пристроях адміна
+        var addMenu = function () {
+            if ($('.menu .kg-access-menu').length) return;
+            var ul = $('.menu .menu__list').eq(0);
+            if (!ul.length) return setTimeout(addMenu, 1000);
+            var li = $('<li class="menu__item selector kg-access-menu"><div class="menu__ico">' + ICON + '</div><div class="menu__text">Доступ</div></li>');
+            li.on('hover:enter', function () { window.__kgAccFromMenu = true; adminMenu(); });
+            var set = ul.find('[data-action="settings"]');
+            if (set.length) li.insertBefore(set); else ul.append(li);
+        };
+        setTimeout(function () { jm('whoami', function (r) { if (r && r.role === 'admin') addMenu(); }); }, 3000);
         // чужий на закритому сервері — одразу пояснюємо, що робити
         setTimeout(function () {
             jm('whoami', function (r) {
