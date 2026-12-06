@@ -14,7 +14,7 @@ VER=$(grep -o 'versionName="[^"]*"' android/AndroidManifest.xml | cut -d'"' -f2)
 mv "$T/android/Kaganets_UA.apk" "android/Kaganets_UA_${VER}_all.apk"
 # --- LG ---
 mkdir -p "$T/webos"; cp -r webos/app webos/build.py "$T/webos/"
-sed -i "s#window.ALCO_DEFAULT_URL = 'https://kaganets.pp.ua';   // https: браузер дає мікрофон; вдома домен веде на роутер (TorrServer поруч)#window.ALCO_DEFAULT_URL = 'http://kaganets.pp.ua';#; s#window.KG_FRIENDS = false;#window.KG_FRIENDS = true;#" "$T/webos/app/index.html"
+sed -i "s#window.ALCO_DEFAULT_URL = 'http://92-5-178-165.sslip.io';#window.ALCO_DEFAULT_URL = 'http://kaganets.pp.ua';#; s#window.KG_FRIENDS = false;#window.KG_FRIENDS = true;#" "$T/webos/app/index.html"
 grep -q "KG_FRIENDS = true" "$T/webos/app/index.html"
 (cd "$T/webos" && python3 build.py >/dev/null)
 LV=$(python3 -c "import json;print(json.load(open('webos/app/appinfo.json'))['version'])")

@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12061119';
+    var SUI_VERSION = '3.0.12061209';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8904,10 +8904,8 @@
     function homeTorr() {
         try {
             var cur = Lampa.Storage.get('torrserver_url', '');
-            if (location.host === '192.168.8.1:8095') { if (!cur) Lampa.Storage.set('torrserver_url', 'http://192.168.8.1:8090'); return; }
-            /* вдома по https (домен веде на роутер): TorrServer теж через https, інакше браузер його блокує */
-            if (location.protocol === 'https:' && location.hostname === 'kaganets.pp.ua' && (!cur || cur === 'http://192.168.8.1:8090'))
-                Lampa.Storage.set('torrserver_url', 'https://kaganets.pp.ua:8091');
+            /* вдома (адреса роутера): домашній TorrServer; https-адресу з версії 1.0.15 повертаємо назад */
+            if (location.host === '192.168.8.1:8095' && (!cur || cur === 'https://kaganets.pp.ua:8091')) Lampa.Storage.set('torrserver_url', 'http://192.168.8.1:8090');
         } catch (e) { }
     }
 

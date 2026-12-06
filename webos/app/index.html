@@ -79,7 +79,7 @@
 })();
 </script>
 <script>
-window.ALCO_DEFAULT_URL = 'https://kaganets.pp.ua';   // https: браузер дає мікрофон; вдома домен веде на роутер (TorrServer поруч)
+window.ALCO_DEFAULT_URL = 'http://92-5-178-165.sslip.io';
 window.KG_FRIENDS = false;   // версія для друзів: одразу kaganets.pp.ua, без пошуку роутера
 window.ALCO_START = window.location.href.split('#')[0].split('?')[0];
 </script>
@@ -195,13 +195,18 @@ window.ALCO_START = window.location.href.split('#')[0].split('?')[0];
         if (sl.indexOf(su) < 0) { sl.push(su); window.localStorage.setItem('mylampa_list', JSON.stringify(sl)); }
       }
     } catch (e) {}
-    // Старі адреси (http сервера чи домашня http-адреса роутера) переводимо на https://kaganets.pp.ua:
-    // без https браузер телевізора не дає мікрофон, а вдома цей домен і так веде на роутер.
-    if (!window.KG_FRIENDS && !/[?&]srv=/.test(window.location.search)) {
-      try {
-        var saved = norm(window.localStorage.getItem(KEY) || '');
-        if (/^http:\/\/(192\.168\.8\.1:8095|92[-.]5[-.]178[-.]165(\.sslip\.io)?|kaganets\.pp\.ua)$/.test(saved)) window.localStorage.setItem(KEY, norm(DEFAULT_URL));
-      } catch (e) {}
+    // Автоматично: адреса не задана вручну (порожня, сервер або домашня) — вдома беремо роутер (там працює TorrServer)
+    if (!window.__kgAuto && !window.KG_FRIENDS && !/[?&]srv=/.test(window.location.search)) {   // ?srv= — адресу щойно вибрали вручну
+      var HOME = 'http://192.168.8.1:8095', saved = '';
+      try { saved = norm(window.localStorage.getItem(KEY) || ''); } catch (e) {}
+      if (!saved || saved === norm(DEFAULT_URL) || saved === HOME || saved === 'https://kaganets.pp.ua') {   // 1.0.15 ставила https — повертаємо домашню
+        window.__kgAuto = true;
+        if (typeof fetch !== 'function') { window.__kgAuto = true; }   // старий webOS без fetch — лишаємо як є
+        else return ping(HOME, function (ok) {
+          try { window.localStorage.setItem(KEY, ok ? HOME : norm(DEFAULT_URL)); } catch (e) {}
+          start();
+        });
+      }
     }
     var u = norm(getUrl());
     $('url').textContent = u.replace(/^https?:\/\//, '');
