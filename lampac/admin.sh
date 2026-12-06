@@ -18,14 +18,16 @@ systemctl restart jmerge; sleep 2
 echo "   ок"
 
 echo "2) Caddy: перевірка доступу перед онлайн-джерелами й пошуком торентів"
+NEWPATHS="/lite/* /lifeevents* /jm/kgfilmix* /api/v2.0/* /ts /ts/* /sisi /sisi/*"
 if grep -q "kg-gate" "$CF"; then
-  echo "   уже є"
+  sed -i "s#^\(\s*@kg_gated path\).*#\1 $NEWPATHS#" "$CF"
+  echo "   уже є — шляхи оновлено: $NEWPATHS"
 else
   python3 - "$CF" <<'PY'
 import re, sys
 p = sys.argv[1]; lines = open(p, encoding="utf-8").read().split("\n"); out = []; n = 0
 snip = ["\t# kg-gate: чужим (коли «Закрито для чужих») — без онлайн-джерел і пошуку торентів",
-        "\t@kg_gated path /lite/* /lifeevents* /jm/kgfilmix* /api/v2.0/*",
+        "\t@kg_gated path /lite/* /lifeevents* /jm/kgfilmix* /api/v2.0/* /ts /ts/* /sisi /sisi/*",
         "\tforward_auth @kg_gated 127.0.0.1:9120 {",
         "\t\turi /jm/gate",
         "\t}"]
@@ -47,7 +49,8 @@ else
 fi
 sleep 2
 c=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "https://kaganets.pp.ua/lite/events?box_mac=test")
-echo "3) Перевірка: онлайн-джерела відповідають ($c, не має бути 502/403)"
+t=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "https://kaganets.pp.ua/ts/echo")
+echo "3) Перевірка (чужий пристрій): онлайн-джерела $c, TorrServer $t (коли закрито — 403, коли відкрито — 200)"
 
 echo "4) Зараз: адмінів $(grep -c . $J/owners || true), друзів $(grep -c . $J/friends || true), закрито для чужих: $( [ "$(cat $J/locked)" = 1 ] && echo так || echo ні)"
 CODE=$(python3 -c "import secrets;print('%06d'%secrets.randbelow(10**6))")
