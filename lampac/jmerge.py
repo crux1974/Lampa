@@ -963,6 +963,32 @@ def ai_pair_use(data, ip):
 _say_q = {}   # код -> [фрази]
 
 
+
+# Домашній https: роутер Flint забирає сертифікат kaganets.pp.ua (копію робить cron root у /var/lib/jmerge/homecert).
+# Доступ лише з довгим токеном; невдалі спроби обмежено.
+HOMECERT = os.environ.get("HOMECERT", "/var/lib/jmerge/homecert")
+_hc_fail = {}
+
+
+def homecert_get(params, ip):
+    import hmac
+    now = time.time()
+    fails = [t for t in _hc_fail.get(ip, []) if now - t < 3600]
+    _hc_fail[ip] = fails
+    if len(fails) >= 5:
+        return 429, {"ok": False}
+    try:
+        tok = open(os.path.join(HOMECERT, "token")).read().strip()
+        crt = open(os.path.join(HOMECERT, "crt")).read()
+        key = open(os.path.join(HOMECERT, "key")).read()
+    except Exception:
+        return 503, {"ok": False}
+    got = (params.get("k") or [""])[0]
+    if len(tok) < 32 or not hmac.compare_digest(tok, got):
+        fails.append(now)
+        return 403, {"ok": False}
+    return 200, {"ok": True, "crt": crt, "key": key}
+
 def say_pair_new():
     now = time.time()
     with _pair_lock:
@@ -1303,6 +1329,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, FX_PAGE.encode("utf-8"), "text/html; charset=utf-8")
         if self.path.split("?", 1)[0] in ("/jm/say", "/jm/say/"):
             return self.reply(200, SAY_PAGE.encode("utf-8"), "text/html; charset=utf-8")
+        if self.path.startswith("/jm/homecert"):
+            ip = (self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP") or self.client_address[0]).split(",")[0].strip()
+            code, data = homecert_get(params, ip)
+            return self.reply(code, json.dumps(data).encode("utf-8"), "application/json")
         if self.path.startswith("/jm/saypair"):
             code, data = say_pair_new()
             return self.reply(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
