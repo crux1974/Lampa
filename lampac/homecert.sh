@@ -12,7 +12,8 @@ python3 -c "import ast;ast.parse(open('/opt/jmerge.py.new').read())" && mv /opt/
 
 echo "2) Копія сертифіката для роутера"
 mkdir -p $H; chmod 700 $H
-[ -s $H/token ] || head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 48 > $H/token
+# новий токен при кожному запуску (старий перестає діяти)
+head -c 96 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 48 > $H/token
 cat > /etc/cron.daily/kg-homecert <<'CRON'
 #!/bin/sh
 H=/var/lib/jmerge/homecert
@@ -34,10 +35,10 @@ systemctl restart jmerge; sleep 2
 c=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:9120/jm/homecert?k=$(cat $H/token)")
 echo "3) Перевірка: $c (має бути 200)"
 
+CODE=$(python3 -c "import secrets;print('%06d'%secrets.randbelow(10**6))")
+echo "$CODE $(( $(date +%s) + 1800 ))" > $H/code; chown jackett:jackett $H/code; chmod 600 $H/code
 echo
-echo "================ КОМАНДА ДЛЯ РОУТЕРА ================"
-echo "Скопіюйте ВСЕ, що нижче, і виконайте на роутері (ssh root@192.168.8.1)."
-echo "Це секрет — не пересилайте його нікому, і в чат теж не треба."
-echo
-echo "curl -fsSL $RAW/flint/home-https.sh -o /tmp/hh.sh && sh /tmp/hh.sh $(cat $H/token)"
-echo "======================================================"
+echo "=========================================="
+echo "   КОД ДЛЯ РОУТЕРА:  $CODE"
+echo "   (одноразовий, діє 30 хвилин)"
+echo "=========================================="

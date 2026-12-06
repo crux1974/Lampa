@@ -984,6 +984,22 @@ def homecert_get(params, ip):
     except Exception:
         return 503, {"ok": False}
     got = (params.get("k") or [""])[0]
+    code = re.sub(r"\D", "", (params.get("c") or [""])[0])
+    if code:
+        # одноразовий 6-значний код (вводиться вручну на роутері) → роутер отримує токен
+        cf = os.path.join(HOMECERT, "code")
+        try:
+            c, exp = open(cf).read().split()
+        except Exception:
+            c, exp = "", "0"
+        if len(code) == 6 and float(exp) > now and hmac.compare_digest(c, code):
+            try:
+                os.remove(cf)
+            except Exception:
+                pass
+            return 200, {"ok": True, "token": tok, "crt": crt, "key": key}
+        fails.append(now)
+        return 403, {"ok": False}
     if len(tok) < 32 or not hmac.compare_digest(tok, got):
         fails.append(now)
         return 403, {"ok": False}
