@@ -36,7 +36,11 @@ if [ "$2" = "renew" ]; then nginx -t >/dev/null 2>&1 && /etc/init.d/nginx reload
 L443=$(for f in $(grep -rlE "listen[[:space:]]+[^;]*443" /etc/nginx 2>/dev/null); do [ "$f" = "$CONF" ] || grep -hoE "listen[[:space:]]+[^;]*443[^;]*" "$f"; done | head -1 | awk '{print $2}')
 case "$L443" in *:443) EXTRA="    listen $L443 ssl;" ;; *) EXTRA="" ;; esac
 cp -f "$CONF" /tmp/kaganets-home.prev 2>/dev/null
+# nginx роутера має замалий server_names_hash_bucket_size — збільшуємо, якщо його ніде не задано
+HASH=""
+grep -rqs "server_names_hash_bucket_size" /etc/nginx/nginx.conf || HASH="server_names_hash_bucket_size 64;"
 cat > "$CONF" <<NGX
+$HASH
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
