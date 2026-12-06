@@ -1189,7 +1189,10 @@ CLAIM = os.environ.get("CLAIM", "/var/lib/jmerge/claim")
 _claim_fail = {}
 
 
-def gate_ok(uri, ua):
+_trusted_ip = {}
+
+
+def gate_ok(uri, ua, ip=""):
     if not is_locked():
         return True
     own = owners_list()
@@ -1197,7 +1200,16 @@ def gate_ok(uri, ua):
         return True
     q = urllib.parse.parse_qs(uri.split("?", 1)[1] if "?" in uri else "", keep_blank_values=True)
     me = ((q.get("box_mac") or q.get("token") or [""])[0]).strip().lower()
+    now = time.time()
     if me and (me in own or me in friends_list()):
+        # відео (TorrServer, /sisi) іде без ID — пускаємо його з тієї ж адреси, звідки щойно заходив свій пристрій
+        if ip:
+            _trusted_ip[ip] = now + 12 * 3600
+            if len(_trusted_ip) > 500:
+                for k in [k for k, v in _trusted_ip.items() if v < now]:
+                    _trusted_ip.pop(k, None)
+        return True
+    if ip and _trusted_ip.get(ip, 0) > now:
         return True
     try:
         seen_mark(me, ua)
@@ -1435,7 +1447,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.lock_api(params)
         if self.path.startswith("/jm/gate"):
             uri = self.headers.get("X-Forwarded-Uri") or ""
-            ok = gate_ok(uri, self.headers.get("User-Agent"))
+            ip = (self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP") or "").split(",")[0].strip()
+            ok = gate_ok(uri, self.headers.get("User-Agent"), ip)
             return self.reply(200 if ok else 403, b"ok" if ok else "Немає доступу: попросіть адміна Каганця додати цей пристрій".encode("utf-8"), "text/plain; charset=utf-8")
         if self.path.startswith("/jm/askaccess"):
             me = (params.get("box_mac") or [""])[0].strip().lower()
