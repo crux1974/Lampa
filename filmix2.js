@@ -359,14 +359,25 @@
                         '<div style="margin-top:1em;opacity:.6">ID пристрою: <b>' + r.id + '</b></div>');
                     return;
                 }
+                var inp = 'display:block;margin:.5em auto;width:70%;box-sizing:border-box;padding:.6em 1em;border-radius:.4em;border:2px solid transparent;background:#1f2530;color:#fff;font-size:1em;outline:none';
                 box.html('<div style="font-size:2.4em">🔒</div><div style="font-size:1.4em;font-weight:700;margin:.2em 0">Немає доступу</div>' +
-                    '<div style="opacity:.85;margin-bottom:.6em">Цей Каганець — лише для своїх. Напишіть своє ім’я і надішліть запит адміну.</div>' +
-                    '<div class="selector kg-g" data-f="name" style="' + row + '">Ім’я: <b>' + (form.name ? esc(form.name) : '<span style="opacity:.5">натисніть, щоб ввести</span>') + '</b></div>' +
-                    '<div class="selector kg-g" data-f="mail" style="' + row + '">Пошта: <b>' + (form.mail ? esc(form.mail) : '<span style="opacity:.5">натисніть, щоб ввести</span>') + '</b></div>' +
+                    '<div style="opacity:.85;margin-bottom:.6em">Цей Каганець — лише для своїх. Напишіть ім’я і пошту та надішліть запит адміну.</div>' +
+                    '<input class="selector kg-g" data-f="name" type="text" autocomplete="name" placeholder="Ваше ім’я" style="' + inp + '">' +
+                    '<input class="selector kg-g" data-f="mail" type="email" autocomplete="email" placeholder="Ваша пошта" style="' + inp + '">' +
                     '<div class="selector kg-g" data-f="send" style="' + row + ';text-align:center;background:#2f6fde;font-weight:700">Надіслати адміну</div>' +
                     '<div class="kg-err" style="color:#ff8a8a;min-height:1.6em"></div>' +
                     '<div style="opacity:.5;font-size:.8em">ID пристрою: ' + r.id + '</div>');
-                box.find('.kg-g').on('hover:enter click', function () { act($(this).data('f')); });
+                /* звичайні поля введення: на телефоні — дотик, на пульті — OK відкриває клавіатуру пристрою */
+                box.find('input').val(function () { return form[$(this).data('f')] || ''; })
+                    .on('input change', function () { form[$(this).data('f')] = this.value.trim(); })
+                    .on('hover:focus', function () { box.find('.kg-g').css('border-color', 'transparent'); $(this).css('border-color', '#fff'); })
+                    .on('hover:enter', function () { try { this.focus(); } catch (e) { } })
+                    .on('keydown', function (e) {
+                        if (e.keyCode === 13) { this.blur(); step(1); }
+                        else if (e.keyCode !== 38 && e.keyCode !== 40) e.stopPropagation();   // букви, «стерти» — полю, не Lampa
+                    });
+                box.find('[data-f="send"]').on('hover:enter click', function () { box.find('input').each(function () { form[$(this).data('f')] = this.value.trim(); }); act('send'); })
+                    .on('hover:focus', function () { box.find('input').css('border-color', 'transparent'); });
                 focus();
             };
             var focus = function (f) {
@@ -377,22 +388,13 @@
                 } catch (e) { }
             };
             var step = function (d) {
+                try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) { }
                 var els = box.find('.kg-g'), cur = els.index(els.filter('.focus'));
                 var n = Math.max(0, Math.min(els.length - 1, (cur < 0 ? 0 : cur) + d));
                 if (els[n]) focus($(els[n]).data('f'));
             };
-            var act = function (f) {
+            var act = function () {
                 var err = box.find('.kg-err');
-                if (f === 'name' || f === 'mail') {
-                    /* екран доступу лежить поверх усього — на час введення ховаємо його, інакше клавіатура опиняється під ним */
-                    gate.hide();
-                    return Lampa.Input.edit({ title: f === 'name' ? 'Ваше ім’я' : 'Ваша пошта', value: form[f], free: true, nosave: true }, function (v) {
-                        gate.show();
-                        form[f] = String(v || '').trim();
-                        try { Lampa.Controller.toggle('kg_gate'); } catch (e) { }
-                        paint(); focus(f);
-                    });
-                }
                 if (!form.name) return err.text('Введіть ім’я');
                 if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(form.mail || '')) return err.text('Введіть правильну пошту');
                 err.text('Надсилаю…');
