@@ -383,7 +383,10 @@
             var act = function (f) {
                 var err = box.find('.kg-err');
                 if (f === 'name' || f === 'mail') {
+                    /* екран доступу лежить поверх усього — на час введення ховаємо його, інакше клавіатура опиняється під ним */
+                    gate.hide();
                     return Lampa.Input.edit({ title: 'Ваше ім’я', value: form[f], free: true, nosave: true }, function (v) {
+                        gate.show();
                         form[f] = String(v || '').trim();
                         try { Lampa.Controller.toggle('kg_gate'); } catch (e) { }
                         paint(); focus(f);
