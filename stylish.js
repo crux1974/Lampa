@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12061244';
+    var SUI_VERSION = '3.0.12061247';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8764,6 +8764,8 @@
         var pos = data.timeline && data.timeline.time ? Math.round(data.timeline.time * 1000) : 0;
         kgApp().play(c === 'ask' ? '' : c.slice(4), url, (data.title || '').replace(/<[^>]+>/g, '').trim(), pos);
     }
+    /* без вибору — спитати один раз (застосунок Android і LG), інакше Каганець */
+    function askDef() { return (kgApp() || Lampa.Platform.is('webos')) ? 'ask' : 'kaganets'; }
     function playersHook() {
         var PL = Lampa.Player;
         if (!PL || PL.__kgp) return;
@@ -8774,14 +8776,17 @@
             try {
                 if (data && data.__kgAsked && data.launch_player) { NB.data = data; return orig.apply(self, args); }   // плеєр уже вибрано
                 /* «Питати щоразу» (застосунок Android): вибір плеєра перед кожним відео */
-                if (Lampa.Storage.get('kg_player', 'kaganets') === 'ask' && (kgApp() || Lampa.Platform.is('webos')) && !data.__kgAsked) {
+                if (Lampa.Storage.get('kg_player', askDef()) === 'ask' && (kgApp() || Lampa.Platform.is('webos')) && !data.__kgAsked) {
                     var en = Lampa.Controller.enabled().name;
                     Lampa.Select.show({
-                        title: 'Яким плеєром дивитися?',
+                        title: 'Яким плеєром дивитися? (спитаю один раз)',
                         items: [{ title: 'Каганець', subtitle: 'Вбудований, без чорних смуг', v: 'k' }, { title: 'Системний', subtitle: kgApp() ? 'Vimu або інша встановлена програма' : 'Плеєр телевізора LG', v: 's' }],
                         onSelect: function (it) {
                             Lampa.Controller.toggle(en);
                             data.__kgAsked = true;
+                            /* питаємо один раз: вибір запам'ятовується */
+                            Lampa.Storage.set('kg_player', it.v === 's' ? 'system' : 'kaganets');
+                            Lampa.Noty.show('Запам’ятав плеєр: ' + (it.v === 's' ? 'Системний' : 'Каганець') + '. Змінити — Налаштування → Плеєр');
                             if (it.v === 's') { NB.player = 'system'; NB.data = data; if (kgApp()) return runExternal('ask', data); data.launch_player = 'webos'; return orig.apply(self, args); }
                             NB.player = 'kaganets'; NB.data = data; data.launch_player = 'inner';
                             orig.apply(self, args);
@@ -8790,7 +8795,7 @@
                     });
                     return;
                 }
-                var sys = Lampa.Storage.get('kg_player', 'kaganets') === 'system' && hasSystem();
+                var sys = Lampa.Storage.get('kg_player', askDef()) === 'system' && hasSystem();
                 NB.player = sys ? 'system' : 'kaganets';
                 NB.data = data;
                 if (!sys) data.launch_player = 'inner';
@@ -8856,8 +8861,8 @@
         } catch (e) { }
         if (hasSystem()) {
             var vals = { kaganets: 'Каганець', system: 'Системний' };
-            if (kgApp() || Lampa.Platform.is('webos')) vals.ask = 'Питати щоразу';
-            Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_player', type: 'select', values: vals, 'default': 'kaganets' }, field: { name: 'Плеєр', description: 'Каганець — на весь екран без чорних смуг. Системний — плеєр ' + (Lampa.Platform.is('webos') ? 'телевізора LG' : Lampa.Platform.is('tizen') ? 'телевізора Samsung' : 'Android (вибір встановленої програми)') + (kgApp() || Lampa.Platform.is('webos') ? '. Якщо відео в Каганці не грає — Каганець сам запропонує системний' : '') } });
+            if (kgApp() || Lampa.Platform.is('webos')) vals.ask = 'Спитати один раз';
+            Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_player', type: 'select', values: vals, 'default': askDef() }, field: { name: 'Плеєр', description: 'Каганець — на весь екран без чорних смуг. Системний — плеєр ' + (Lampa.Platform.is('webos') ? 'телевізора LG' : Lampa.Platform.is('tizen') ? 'телевізора Samsung' : 'Android (вибір встановленої програми)') + (kgApp() || Lampa.Platform.is('webos') ? '. Якщо відео в Каганці не грає — Каганець сам запропонує системний' : '') } });
         }
         // «Плеєр» — нагору розділу; старі «Тип плеєра» Лампи ховаємо
         Lampa.Settings.listener.follow('open', function (e) {
