@@ -1132,6 +1132,62 @@ m.textContent=d.ok?('Готово! Вхід виконано ('+(d.login||'')+')
 </script></body></html>"""
 
 
+
+# ---------------- Доступ: сервер «закритий для чужих» ----------------
+# Caddy перед онлайн-джерелами й пошуком торентів питає /jm/gate (forward_auth).
+# Пропускаємо: коли не закрито, коли ще немає жодного адміна (щоб не замкнутися), адмінів і друзів.
+CLAIM = os.environ.get("CLAIM", "/var/lib/jmerge/claim")
+_claim_fail = {}
+
+
+def gate_ok(uri, ua):
+    if not is_locked():
+        return True
+    own = owners_list()
+    if not own:
+        return True
+    q = urllib.parse.parse_qs(uri.split("?", 1)[1] if "?" in uri else "", keep_blank_values=True)
+    me = ((q.get("box_mac") or q.get("token") or [""])[0]).strip().lower()
+    if me and (me in own or me in friends_list()):
+        return True
+    try:
+        seen_mark(me, ua, request=True)
+    except Exception:
+        pass
+    return False
+
+
+def claim_admin(params, ip):
+    """Перший (чи ще один) адмін: одноразовий 6-значний код з Cloud Shell (lampac/admin.sh)."""
+    import hmac
+    now = time.time()
+    fails = [t for t in _claim_fail.get(ip, []) if now - t < 3600]
+    _claim_fail[ip] = fails
+    if len(fails) >= 5:
+        return 429, {"ok": False, "msg": "Забагато спроб — зачекайте годину"}
+    me = (params.get("box_mac") or [""])[0].strip().lower()
+    code = re.sub(r"\D", "", (params.get("code") or [""])[0])
+    try:
+        c, exp = open(CLAIM).read().split()
+    except Exception:
+        c, exp = "", "0"
+    if not ID_RE.match(me or "") or len(code) != 6 or float(exp) < now or not hmac.compare_digest(c.encode(), code.encode()):
+        fails.append(now)
+        return 200, {"ok": False, "msg": "Код неправильний або застарів"}
+    try:
+        os.remove(CLAIM)
+    except Exception:
+        pass
+    own = owners_list()
+    if me not in own:
+        own.append(me)
+        save_owners(own)
+    fr = [i for i in friends_list() if i != me]
+    save_friends(fr)
+    req_drop(me)
+    return 200, {"ok": True}
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -1254,7 +1310,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             pass
         role = "admin" if me in own else "friend" if known else "guest"
-        out = {"id": me, "locked": locked, "allowed": known or not locked, "owner": me in own, "role": role,
+        out = {"id": me, "locked": locked, "allowed": known or not locked or not own, "owner": me in own, "role": role, "admins": len(own),
                "name": names_read().get(me, "")}
         self.reply(200, json.dumps(out).encode("utf-8"), "application/json; charset=utf-8")
 
@@ -1325,6 +1381,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.owners_api(params, "friends")
         if self.path.startswith("/jm/lock"):
             return self.lock_api(params)
+        if self.path.startswith("/jm/gate"):
+            uri = self.headers.get("X-Forwarded-Uri") or ""
+            ok = gate_ok(uri, self.headers.get("User-Agent"))
+            return self.reply(200 if ok else 403, b"ok" if ok else "Немає доступу: попросіть адміна Каганця додати цей пристрій".encode("utf-8"), "text/plain; charset=utf-8")
+        if self.path.startswith("/jm/claim"):
+            ip = (self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP") or self.client_address[0]).split(",")[0].strip()
+            code, data = claim_admin(params, ip)
+            return self.reply(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
         if self.path.startswith("/jm/whoami"):
             return self.whoami(params)
         if self.path.startswith("/jm/users"):

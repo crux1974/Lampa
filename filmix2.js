@@ -226,8 +226,124 @@
         });
     }
 
+
+    /* ---------------- Доступ: адміни / друзі / чужі (Налаштування → Доступ) ---------------- */
+    function jm(path, cb) {
+        var x = new XMLHttpRequest();
+        x.open('GET', '/jm/' + path + (path.indexOf('?') < 0 ? '?' : '&') + 'box_mac=' + encodeURIComponent(devKey()) + '&t=' + Date.now(), true);
+        x.timeout = 15000;
+        x.onload = function () { var d = null; try { d = JSON.parse(x.responseText); } catch (e) { } cb(d, x.status); };
+        x.onerror = x.ontimeout = function () { cb(null, 0); };
+        x.send();
+    }
+    var ROLE = { admin: 'Адмін', friend: 'Друг', guest: 'Чужий' };
+    function ago(t) {
+        if (!t) return '';
+        var m = Math.round((Date.now() / 1000 - t) / 60);
+        return m < 2 ? 'щойно' : m < 60 ? m + ' хв тому' : m < 1440 ? Math.round(m / 60) + ' год тому' : Math.round(m / 1440) + ' дн тому';
+    }
+    function who(c) { return (c.name || c.dev || 'Пристрій') + (c.name && c.dev ? ' · ' + c.dev : ''); }
+    function back() { try { Lampa.Controller.toggle('settings_component'); } catch (e) { try { Lampa.Controller.toggle('content'); } catch (x) { } } }
+    function personMenu(c, kind, done) {
+        var items = [];
+        if (kind !== 'admin') items.push({ title: 'Зробити адміном', subtitle: 'Керує доступом, як ти', v: 'admin' });
+        if (kind !== 'friend') items.push({ title: kind === 'request' ? 'Дозволити (друг)' : 'Зробити другом', subtitle: 'Дивиться все, керувати не може', v: 'friend' });
+        if (kind !== 'request') items.push({ title: 'Прибрати (стане чужим)', v: 'guest' });
+        else items.push({ title: 'Відхилити запит', v: 'deny' });
+        items.push({ title: 'Перейменувати', subtitle: c.name || '', v: 'name' });
+        Lampa.Select.show({
+            title: who(c), items: items,
+            onSelect: function (it) {
+                var id = encodeURIComponent(c.id);
+                if (it.v === 'name') {
+                    return Lampa.Input.edit({ title: 'Ім’я (наприклад: Тато — LG)', value: c.name || '', free: true, nosave: true }, function (v) {
+                        jm('users?id=' + id + '&name=' + encodeURIComponent(v || ''), function () { done(); });
+                    });
+                }
+                jm('users?id=' + id + (it.v === 'deny' ? '&deny=1' : '&role=' + it.v), function (d) {
+                    if (d && d.msg === 'self') Lampa.Noty.show('Себе з адмінів прибрати не можна');
+                    done();
+                });
+            },
+            onBack: done
+        });
+    }
+    function adminMenu() {
+        jm('users', function (d, st) {
+            if (!d || st === 403) { Lampa.Noty.show('Керувати доступом може лише адмін'); return back(); }
+            var list = function (title, arr, kind) {
+                if (!arr.length) { Lampa.Noty.show('Порожньо'); return adminMenu(); }
+                Lampa.Select.show({
+                    title: title,
+                    items: arr.map(function (c) { return { title: who(c) + (c.id === d.me ? ' (цей пристрій)' : ''), subtitle: (c.t ? 'був ' + ago(c.t) + ' · ' : '') + 'ID ' + c.id, c: c }; }),
+                    onSelect: function (it) { personMenu(it.c, kind, adminMenu); },
+                    onBack: adminMenu
+                });
+            };
+            Lampa.Select.show({
+                title: 'Доступ до Каганця',
+                items: [
+                    { title: (d.locked ? '🔒 Закрито для чужих' : '🔓 Відкрито для всіх'), subtitle: d.locked ? 'Дивляться лише адміни й друзі. Натисніть, щоб відкрити' : 'Дивиться будь-хто. Натисніть, щоб закрити для чужих', v: 'lock' },
+                    { title: 'Запити на доступ (' + d.requests.length + ')', subtitle: 'Чужі пристрої, які пробували дивитися', v: 'req' },
+                    { title: 'Друзі (' + d.friends.length + ')', v: 'fr' },
+                    { title: 'Адміни (' + d.admins.length + ')', v: 'adm' }
+                ],
+                onSelect: function (it) {
+                    if (it.v === 'lock') return jm('users?lock=' + (d.locked ? 0 : 1), function (r) { Lampa.Noty.show(r && r.locked ? 'Закрито для чужих' : 'Відкрито для всіх'); adminMenu(); });
+                    if (it.v === 'req') return list('Запити на доступ', d.requests, 'request');
+                    if (it.v === 'fr') return list('Друзі', d.friends, 'friend');
+                    list('Адміни', d.admins, 'admin');
+                },
+                onBack: back
+            });
+        });
+    }
+    function claim() {
+        Lampa.Input.edit({ title: 'Код адміна (6 цифр з Cloud Shell)', value: '', free: true, nosave: true }, function (v) {
+            v = String(v || '').replace(/\D/g, '');
+            if (!v) return back();
+            jm('claim?code=' + v, function (r) {
+                Lampa.Noty.show(r && r.ok ? 'Готово: цей пристрій — адмін' : (r && r.msg) || 'Сервер не відповів');
+                back();
+            });
+        });
+    }
+    function accessStart() {
+        var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+        Lampa.SettingsApi.addComponent({ component: 'kg_access', name: 'Доступ', icon: ICON });
+        Lampa.SettingsApi.addParam({
+            component: 'kg_access', param: { name: 'kg_access_me', type: 'static' }, field: { name: 'Цей пристрій', description: 'Перевіряю…' },
+            onRender: function (item) {
+                var el = item.find('.settings-param__descr');
+                jm('whoami', function (r) {
+                    if (!r) return el.text('Сервер не відповів');
+                    el.html((ROLE[r.role] || 'Чужий') + (r.name ? ' · ' + r.name : '') + '<br>ID: ' + r.id + '<br>Сервер: ' + (r.locked ? 'закрито для чужих' : 'відкрито для всіх'));
+                });
+            }
+        });
+        Lampa.SettingsApi.addParam({
+            component: 'kg_access', param: { name: 'kg_access_admin', type: 'button' },
+            field: { name: 'Керувати доступом', description: 'Адміни, друзі, запити чужих, закрити/відкрити сервер' }, onChange: adminMenu
+        });
+        Lampa.SettingsApi.addParam({
+            component: 'kg_access', param: { name: 'kg_access_claim', type: 'button' },
+            field: { name: 'Я адмін — ввести код', description: 'Одноразовий код з Cloud Shell (lampac/admin.sh)' }, onChange: claim
+        });
+        // чужий на закритому сервері — одразу пояснюємо, що робити
+        setTimeout(function () {
+            jm('whoami', function (r) {
+                if (!r || r.allowed) return;
+                Lampa.Modal.open({
+                    title: 'Немає доступу',
+                    html: $('<div style="padding:1em;line-height:1.6">Цей сервер Каганця лише для своїх.<br>Запит адміну вже надіслано — коли він дозволить, перезапустіть Каганець.<br><br>ID пристрою: <b>' + r.id + '</b></div>'),
+                    size: 'medium', onBack: function () { Lampa.Modal.close(); try { Lampa.Controller.toggle('content'); } catch (e) { } }
+                });
+            });
+        }, 6000);
+    }
     function start() {
         settle();
+        try { accessStart(); } catch (e) { }
         fx('status', function (r) { FX_ON = !!(r && r.on); });
         var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>';
         Lampa.SettingsApi.addComponent({ component: 'kg_filmix', name: 'Filmix', icon: ICON });
