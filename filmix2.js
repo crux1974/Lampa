@@ -288,10 +288,27 @@
                     { title: (d.locked ? '🔒 Закрито для чужих' : '🔓 Відкрито для всіх'), subtitle: d.locked ? 'Дивляться лише адміни й друзі. Натисніть, щоб відкрити' : 'Дивиться будь-хто. Натисніть, щоб закрити для чужих', v: 'lock' },
                     { title: 'Запити на доступ (' + d.requests.length + ')', subtitle: 'Чужі пристрої, які пробували дивитися', v: 'req' },
                     { title: 'Друзі (' + d.friends.length + ')', v: 'fr' },
-                    { title: 'Адміни (' + d.admins.length + ')', v: 'adm' }
+                    { title: 'Адміни (' + d.admins.length + ')', v: 'adm' },
+                    { title: 'Додати за ID', subtitle: 'ID видно в «Доступ → Цей пристрій» на пристрої друга', v: 'add' }
                 ],
                 onSelect: function (it) {
                     if (it.v === 'lock') return jm('users?lock=' + (d.locked ? 0 : 1), function (r) { Lampa.Noty.show(r && r.locked ? 'Закрито для чужих' : 'Відкрито для всіх'); adminMenu(); });
+                    if (it.v === 'add') return Lampa.Input.edit({ title: 'ID пристрою (наприклад ad1wbx7z91jhogvf)', value: '', free: true, nosave: true }, function (v) {
+                        v = String(v || '').trim().toLowerCase().replace(/\s+/g, '');
+                        if (!v) return adminMenu();
+                        if (!/^[a-z0-9@._+-]{4,80}$/.test(v)) { Lampa.Noty.show('Такого ID не буває — перевірте символи'); return adminMenu(); }
+                        Lampa.Select.show({
+                            title: 'Ким додати ' + v + '?',
+                            items: [{ title: 'Друг', v: 'friend' }, { title: 'Адмін', v: 'admin' }],
+                            onSelect: function (x) {
+                                jm('users?id=' + encodeURIComponent(v) + '&role=' + x.v, function (r) {
+                                    Lampa.Noty.show(r && r.msg === x.v ? 'Додано: ' + v + ' — ' + (x.v === 'admin' ? 'адмін' : 'друг') : 'Не вдалося додати');
+                                    adminMenu();
+                                });
+                            },
+                            onBack: adminMenu
+                        });
+                    });
                     if (it.v === 'req') return list('Запити на доступ', d.requests, 'request');
                     if (it.v === 'fr') return list('Друзі', d.friends, 'friend');
                     list('Адміни', d.admins, 'admin');
