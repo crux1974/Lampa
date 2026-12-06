@@ -67,7 +67,9 @@
     /* ---------- ключ — у запити до свого сервера (за ним Lampac бере Filmix саме цього пристрою) ---------- */
     function ours(url) {
         if (url.indexOf('/fxproxy/') >= 0) return false;
-        if (url.indexOf('/lite/') >= 0 || url.indexOf('/jm/kgfilmix') >= 0) return true;   // і з домашньої адреси, коли сервер інший
+        // онлайн-джерела, їх список і пошук торентів — завжди з ID пристрою (і з домашньої адреси, коли сервер інший):
+        // за ним сервер вирішує, чи пускати (Доступ: адміни / друзі)
+        if (/\/lite\/|\/lifeevents|\/jm\/kgfilmix|\/api\/v2\.0\//.test(url)) return true;
         if (/^\//.test(url) && !/^\/\//.test(url)) return true;
         try { return url.indexOf(location.origin + '/') === 0; } catch (e) { return false; }
     }
