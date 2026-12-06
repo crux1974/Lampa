@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12061215';
+    var SUI_VERSION = '3.0.12061234';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8764,6 +8764,60 @@
         var pos = data.timeline && data.timeline.time ? Math.round(data.timeline.time * 1000) : 0;
         kgApp().play(c === 'ask' ? '' : c.slice(4), url, (data.title || '').replace(/<[^>]+>/g, '').trim(), pos);
     }
+    /* ---------------- Just+ Player (Android): повний плейлист з назвою, фоном, якостями, субтитрами ---------------- */
+    function hasJust() { try { return !!(kgApp() && KgApp.hasJust && KgApp.hasJust()); } catch (e) { return false; } }
+    function tmdbImg(p, size) {
+        if (!p) return '';
+        if (/^https?:/.test(p)) return p;
+        try { if (Lampa.TMDB && Lampa.TMDB.image) return absUrl(Lampa.TMDB.image('t/p/' + size + p)); } catch (e) { }
+        return 'https://image.tmdb.org/t/p/' + size + p;
+    }
+    function justItem(d, card) {
+        var play = function (u) { return absUrl(Lampa.Torserver ? Lampa.Torserver.toPlayUrl(u) : u); };
+        var it = { uri: play(d.url), episode_title: String(d.title || '').replace(/<[^>]+>/g, '').trim() };
+        if (d.thumbnail) it.thumbnail = absUrl(d.thumbnail);
+        if (d.season) it.season = +d.season;
+        if (d.episode) it.episode = +d.episode;
+        if (card && card.imdb_id) it.imdb_id = card.imdb_id;
+        if (card && card.id) it.tmdb_id = String(card.id);
+        if (d.timeline && d.timeline.time > 30) it.position_sec = Math.round(d.timeline.time);
+        if (d.quality && typeof d.quality === 'object') {
+            it.qualities = Object.keys(d.quality).filter(function (k) { return typeof d.quality[k] === 'string'; })
+                .map(function (k) { return { label: k, uri: play(d.quality[k]) }; });
+        }
+        if (Array.isArray(d.subtitles)) {
+            it.subtitles = d.subtitles.filter(function (s) { return s && s.url; })
+                .map(function (s) { return { uri: absUrl(s.url), label: s.label || s.language || 'Субтитри', language: s.language || '' }; });
+        }
+        return it;
+    }
+    function runJust(data) {
+        var card = null;
+        try { var a = Lampa.Activity.active(); card = a && (a.card || (a.object && a.object.card)); } catch (e) { }
+        card = card || data.card || {};
+        var list = Array.isArray(data.playlist) && data.playlist.length ? data.playlist : [data];
+        var items = list.map(function (p) { return justItem(p === data ? data : $.extend({}, p, p.url === data.url ? { timeline: data.timeline } : {}), card); });
+        var start = 0;
+        list.forEach(function (p, i) { if (p.url === data.url) start = i; });
+        var o = {
+            title: (card.title || card.name || '').trim() || items[start].episode_title,
+            background: tmdbImg(card.backdrop_path, 'w1280'),
+            start_index: start, items: items
+        };
+        if (data.headers && typeof data.headers === 'object') o.headers = data.headers;
+        NB.justList = list;
+        try { KgApp.playJust(JSON.stringify(o)); } catch (e) { Lampa.Noty.show('Just+ Player не запустився'); }
+    }
+    /* Just+ повернув позицію — записуємо в історію перегляду Lampa */
+    window.__kgJustResult = function (r) {
+        try {
+            var list = NB.justList || [], p = list[r.index || 0];
+            if (!p || !p.timeline || !r.duration) return;
+            var tl = p.timeline;
+            tl.time = r.position; tl.duration = r.duration; tl.percent = Math.min(100, Math.round(r.position / r.duration * 100));
+            if (Lampa.Timeline && Lampa.Timeline.update) Lampa.Timeline.update(tl);
+        } catch (e) { }
+    };
     function playersHook() {
         var PL = Lampa.Player;
         if (!PL || PL.__kgp) return;
@@ -8771,6 +8825,7 @@
         var orig = PL.play;
         PL.play = function (data) {
             try {
+                if (Lampa.Storage.get('kg_player', 'kaganets') === 'justplus' && hasJust()) return runJust(data);
                 var sys = Lampa.Storage.get('kg_player', 'kaganets') === 'system' && hasSystem();
                 NB.player = sys ? 'system' : 'kaganets';
                 NB.data = data;
@@ -8811,9 +8866,11 @@
     function playersStart() {
         playersHook();
         var c = Lampa.Storage.get('kg_player', '') + '';
-        if (c && c !== 'kaganets' && c !== 'system') Lampa.Storage.set('kg_player', 'kaganets');
+        if (c && c !== 'kaganets' && c !== 'system' && c !== 'justplus') Lampa.Storage.set('kg_player', 'kaganets');
         if (hasSystem()) {
-            Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_player', type: 'select', values: { kaganets: 'Каганець', system: 'Системний' }, 'default': 'kaganets' }, field: { name: 'Плеєр', description: 'Каганець — на весь екран без чорних смуг. Системний — плеєр ' + (Lampa.Platform.is('webos') ? 'телевізора LG' : Lampa.Platform.is('tizen') ? 'телевізора Samsung' : 'Android (вибір встановленої програми)') } });
+            var vals = { kaganets: 'Каганець', system: 'Системний' };
+            if (hasJust()) vals.justplus = 'Just+ Player';
+            Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_player', type: 'select', values: vals, 'default': 'kaganets' }, field: { name: 'Плеєр', description: 'Каганець — на весь екран без чорних смуг. Системний — плеєр ' + (Lampa.Platform.is('webos') ? 'телевізора LG' : Lampa.Platform.is('tizen') ? 'телевізора Samsung' : 'Android (вибір встановленої програми)') + (hasJust() ? '. Just+ Player — фон і назва фільму, серії, якості, субтитри, звук AC3/DTS' : '') } });
         }
         // «Плеєр» — нагору розділу; старі «Тип плеєра» Лампи ховаємо
         Lampa.Settings.listener.follow('open', function (e) {

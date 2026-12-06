@@ -9,6 +9,7 @@ import android.speech.RecognitionListener;
 import android.speech.SpeechRecognizer;
 import android.content.pm.PackageManager;
 import org.json.JSONObject;
+import org.json.JSONArray;
 import java.util.ArrayList;
 import android.graphics.Color;
 import android.os.Build;
@@ -42,10 +43,13 @@ public class MainActivity extends Activity {
     static final String[] PRESETS = { DEFAULT_URL, HOME_URL, "https://92-5-178-165.sslip.io", "http://lampa.mx" };
     static final String[] PRESET_NAMES = { "Автоматично (вдома — роутер, поза домом — сервер)", "Вдома через роутер (з TorrServer)", "Сервер https", "lampa.mx" };
     WebView web;
-    static final int VOICE_REQ = 4711, MIC_REQ = 4712;
+    static final int VOICE_REQ = 4711, MIC_REQ = 4712, JUST_REQ = 4713;
+    static final String JUST_PKG = "com.justplus.player";
     SpeechRecognizer rec;
     float maxRms = -100;
     String pendingLang = null;
+
+    static void putS(Bundle b, String k, String v) { if (v != null && v.length() > 0 && !"null".equals(v)) b.putString(k, v); }
 
     void js(String code) { if (web != null) web.evaluateJavascript(code, null); }
 
@@ -109,6 +113,22 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == JUST_REQ) {
+            /* Just+ Player повернув, де зупинились — передаємо в Lampa (історія перегляду) */
+            try {
+                JSONObject r = new JSONObject();
+                if (data != null && data.getExtras() != null) {
+                    Bundle e = data.getExtras();
+                    r.put("uri", e.getString("uri", ""));
+                    r.put("index", e.getInt("index", 0));
+                    r.put("position", e.containsKey("position_ms") ? e.getLong("position_ms") / 1000.0 : e.getInt("position_sec", 0));
+                    r.put("duration", e.containsKey("duration_ms") ? e.getLong("duration_ms") / 1000.0 : e.getInt("duration_sec", 0));
+                    r.put("end_by", e.getString("end_by", ""));
+                }
+                js("window.__kgJustResult&&window.__kgJustResult(" + r.toString() + ")");
+            } catch (Exception x) { }
+            return;
+        }
         if (req != VOICE_REQ || web == null) return;
         String t = "";
         if (res == RESULT_OK && data != null) {
@@ -146,7 +166,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         // Lampa блокує торренти в «чужих» Android-оболонках (вікно «встановіть APK»).
         // Прибираємо слово Android з User-Agent — тоді Lampa грає торренти вбудованим плеєром, як у браузері.
-        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.5.4 KaganetsUA");
+        s.setUserAgentString(s.getUserAgentString().replaceAll("(?i)android", "Linux") + " AlcopacUA/1.5.5 KaganetsUA");
         CookieManager.getInstance().setAcceptCookie(true);
         if (Build.VERSION.SDK_INT >= 21) CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
@@ -198,6 +218,69 @@ public class MainActivity extends Activity {
                         else startActivity(Intent.createChooser(i, "Відкрити в плеєрі"));
                     } catch (Exception e) {
                         Toast.makeText(MainActivity.this, "Плеєр не запустився", Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+            /* Just+ Player (com.justplus.player): плейлист з назвою, фоном, якостями, субтитрами, серіями */
+            @JavascriptInterface public boolean hasJust() {
+                try { getPackageManager().getPackageInfo(JUST_PKG, 0); return true; } catch (Exception e) { return false; }
+            }
+            @JavascriptInterface public void playJust(final String json) {
+                runOnUiThread(() -> {
+                    try {
+                        JSONObject o = new JSONObject(json);
+                        Bundle pl = new Bundle();
+                        putS(pl, "title", o.optString("title"));
+                        putS(pl, "logo", o.optString("logo"));
+                        putS(pl, "background", o.optString("background"));
+                        pl.putInt("start_index", o.optInt("start_index", 0));
+                        JSONObject hd = o.optJSONObject("headers");
+                        if (hd != null) {
+                            ArrayList<String> h = new ArrayList<>();
+                            java.util.Iterator<String> it = hd.keys();
+                            while (it.hasNext()) { String k = it.next(); h.add(k); h.add(hd.optString(k)); }
+                            pl.putStringArray("headers", h.toArray(new String[0]));
+                        }
+                        JSONArray items = o.optJSONArray("items");
+                        Bundle[] bs = new Bundle[items == null ? 0 : items.length()];
+                        for (int i = 0; i < bs.length; i++) {
+                            JSONObject it = items.getJSONObject(i);
+                            Bundle b = new Bundle();
+                            putS(b, "uri", it.optString("uri"));
+                            putS(b, "episode_title", it.optString("episode_title"));
+                            putS(b, "thumbnail", it.optString("thumbnail"));
+                            putS(b, "imdb_id", it.optString("imdb_id"));
+                            putS(b, "tmdb_id", it.optString("tmdb_id"));
+                            if (it.optInt("season", 0) > 0) b.putInt("season", it.optInt("season"));
+                            if (it.optInt("episode", 0) > 0) b.putInt("episode", it.optInt("episode"));
+                            if (it.optInt("position_sec", 0) > 0) b.putInt("position_sec", it.optInt("position_sec"));
+                            JSONArray q = it.optJSONArray("qualities");
+                            if (q != null && q.length() > 0) {
+                                Bundle[] qb = new Bundle[q.length()];
+                                for (int k = 0; k < qb.length; k++) {
+                                    JSONObject x = q.getJSONObject(k); qb[k] = new Bundle();
+                                    putS(qb[k], "label", x.optString("label")); putS(qb[k], "uri", x.optString("uri"));
+                                }
+                                b.putParcelableArray("qualities", qb);
+                            }
+                            JSONArray sb = it.optJSONArray("subtitles");
+                            if (sb != null && sb.length() > 0) {
+                                Bundle[] ss = new Bundle[sb.length()];
+                                for (int k = 0; k < ss.length; k++) {
+                                    JSONObject x = sb.getJSONObject(k); ss[k] = new Bundle();
+                                    putS(ss[k], "uri", x.optString("uri")); putS(ss[k], "label", x.optString("label")); putS(ss[k], "language", x.optString("language"));
+                                }
+                                b.putParcelableArray("subtitles", ss);
+                            }
+                            bs[i] = b;
+                        }
+                        pl.putParcelableArray("items", bs);
+                        Intent i = new Intent(Intent.ACTION_VIEW);
+                        i.setComponent(new android.content.ComponentName(JUST_PKG, "com.brouken.player.PlayerActivity"));
+                        i.putExtra("playlist", pl);
+                        startActivityForResult(i, JUST_REQ);
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "Just+ Player не запустився", Toast.LENGTH_LONG).show();
                     }
                 });
             }
