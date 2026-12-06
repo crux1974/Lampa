@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12061224';
+    var SUI_VERSION = '3.0.12061215';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8764,11 +8764,6 @@
         var pos = data.timeline && data.timeline.time ? Math.round(data.timeline.time * 1000) : 0;
         kgApp().play(c === 'ask' ? '' : c.slice(4), url, (data.title || '').replace(/<[^>]+>/g, '').trim(), pos);
     }
-    function isHdr(d) {
-        var s = [d.title, d.path, d.name, d.url, d.quality ? JSON.stringify(d.quality) : ''].join(' ');
-        try { s = decodeURIComponent(s); } catch (x) { }
-        return /(^|[^a-z0-9])(hdr10\+?|hdr|dolby[ ._-]?vision|dovi|dv)([^a-z0-9]|$)/i.test(s);
-    }
     function playersHook() {
         var PL = Lampa.Player;
         if (!PL || PL.__kgp) return;
@@ -8779,9 +8774,7 @@
                 var sys = Lampa.Storage.get('kg_player', 'kaganets') === 'system' && hasSystem();
                 NB.player = sys ? 'system' : 'kaganets';
                 NB.data = data;
-                /* LG: HDR / Dolby Vision — у системний плеєр телевізора (повний HDR і власний зум), решта — Каганець */
-                if (!sys && Lampa.Platform.is('webos') && isHdr(data)) { data.launch_player = 'webos'; Lampa.Noty.show('HDR — відкриваю в плеєрі LG'); }
-                else if (!sys) data.launch_player = 'inner';
+                if (!sys) data.launch_player = 'inner';
                 else if (Lampa.Platform.is('webos')) data.launch_player = 'webos';
                 else if (Lampa.Platform.is('tizen')) data.launch_player = 'tizen';
                 else if (kgApp()) return runExternal('ask', data);
