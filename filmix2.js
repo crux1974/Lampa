@@ -335,17 +335,31 @@
             var b = $(e.body), me = b.find('[data-component="kg_access"]'), first = b.find('.settings-folder').first();
             if (me.length && first.length && me[0] !== first[0]) me.insertBefore(first);
         });
-        // чужий на закритому сервері — одразу пояснюємо, що робити
-        setTimeout(function () {
-            jm('whoami', function (r) {
-                if (!r || r.allowed) return;
-                Lampa.Modal.open({
-                    title: 'Немає доступу',
-                    html: $('<div style="padding:1em;line-height:1.6">Цей сервер Каганця лише для своїх.<br>Запит адміну вже надіслано — коли він дозволить, перезапустіть Каганець.<br><br>ID пристрою: <b>' + r.id + '</b></div>'),
-                    size: 'medium', onBack: function () { Lampa.Modal.close(); try { Lampa.Controller.toggle('content'); } catch (e) { } }
-                });
-            });
-        }, 6000);
+        // чужий на закритому сервері: екран «Немає доступу» на весь Каганець, доки адмін не дозволить
+        var gate = null, gateT = null;
+        var unblock = function () {
+            if (!gate) return;
+            clearInterval(gateT); gate.remove(); gate = null;
+            try { Lampa.Controller.toggle('content'); } catch (e) { }
+            Lampa.Noty.show('Доступ дозволено — приємного перегляду');
+        };
+        var block = function (r) {
+            if (gate) return;
+            gate = $('<div style="position:fixed;inset:0;z-index:99999;background:#0b0f17;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;font-size:1.6em;line-height:1.7;padding:2em">' +
+                '<div><div style="font-size:2.4em">🔒</div><div style="font-size:1.4em;font-weight:700;margin:.3em 0">Немає доступу</div>' +
+                '<div style="opacity:.85">Цей Каганець — лише для своїх.<br>Запит адміну вже надіслано. Щойно він дозволить — екран зникне сам.</div>' +
+                '<div style="margin-top:1em;opacity:.6">ID пристрою: <b>' + r.id + '</b></div></div></div>');
+            $('body').append(gate);
+            try {
+                Lampa.Controller.add('kg_gate', { toggle: function () { }, back: function () { }, up: function () { }, down: function () { }, left: function () { }, right: function () { }, enter: function () { } });
+                Lampa.Controller.toggle('kg_gate');
+            } catch (e) { }
+            gateT = setInterval(function () {
+                jm('whoami', function (x) { if (x && x.allowed) unblock(); else try { Lampa.Controller.toggle('kg_gate'); } catch (e) { } });
+            }, 8000);
+        };
+        var check = function () { jm('whoami', function (r) { if (r && !r.allowed) block(r); }); };
+        setTimeout(check, 1500);
     }
     function start() {
         settle();
