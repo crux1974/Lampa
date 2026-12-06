@@ -3,19 +3,24 @@
 #  - телевізор бачить захищену адресу → браузер дає Lampa мікрофон (голосовий пошук);
 #  - TorrServer доступний як https://kaganets.pp.ua:8091 (той самий домашній TorrServer 8090).
 # Поза домом kaganets.pp.ua, як і раніше, веде на сервер.
-# Запуск: команду з токеном видає lampac/homecert.sh на сервері.
+# Запуск: sh home-https.sh <6-значний код з lampac/homecert.sh>
 TOKEN="$1"
 SRVIP=92.5.178.165
 D=/etc/nginx/kg
 CONF=/etc/nginx/conf.d/kaganets-home.conf
 TS_HTTPS=8091
 echo "home-https $(date)"
-[ ${#TOKEN} -ge 32 ] || { echo "ПОМИЛКА: немає токена — візьміть повну команду з сервера"; exit 1; }
-
-# 1) сертифікат з сервера (напряму за IP, через VPN)
 mkdir -p $D; chmod 700 $D
+# 1) сертифікат з сервера (напряму за IP, через VPN). Перший раз — за 6-значним кодом, далі — за збереженим токеном
+case "$TOKEN" in
+  [0-9][0-9][0-9][0-9][0-9][0-9])
+    J=$(curl -fsS -m 20 --resolve kaganets.pp.ua:443:$SRVIP "https://kaganets.pp.ua/jm/homecert?c=$TOKEN") || { echo "ПОМИЛКА: код неправильний або застарів — запустіть команду на сервері ще раз"; exit 1; }
+    TOKEN=$(echo "$J" | jsonfilter -e '@.token') ;;
+  *)
+    J=$(curl -fsS -m 20 --resolve kaganets.pp.ua:443:$SRVIP "https://kaganets.pp.ua/jm/homecert?k=$TOKEN") || { echo "ПОМИЛКА: сервер не віддав сертифікат"; exit 1; } ;;
+esac
+[ ${#TOKEN} -ge 32 ] || { echo "ПОМИЛКА: сервер не віддав токен"; exit 1; }
 echo "$TOKEN" > $D/token; chmod 600 $D/token
-J=$(curl -fsS -m 20 --resolve kaganets.pp.ua:443:$SRVIP "https://kaganets.pp.ua/jm/homecert?k=$TOKEN") || { echo "ПОМИЛКА: сервер не віддав сертифікат"; exit 1; }
 echo "$J" | jsonfilter -e '@.crt' > $D/crt.new
 echo "$J" | jsonfilter -e '@.key' > $D/key.new
 grep -q "BEGIN CERTIFICATE" $D/crt.new && grep -q "PRIVATE KEY" $D/key.new || { echo "ПОМИЛКА: сертифікат пошкоджений"; rm -f $D/*.new; exit 1; }
