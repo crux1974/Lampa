@@ -992,7 +992,7 @@ def homecert_get(params, ip):
             c, exp = open(cf).read().split()
         except Exception:
             c, exp = "", "0"
-        if len(code) == 6 and float(exp) > now and hmac.compare_digest(c, code):
+        if len(code) == 6 and float(exp) > now and hmac.compare_digest(c.encode(), code.encode()):
             try:
                 os.remove(cf)
             except Exception:
@@ -1000,7 +1000,7 @@ def homecert_get(params, ip):
             return 200, {"ok": True, "token": tok, "crt": crt, "key": key}
         fails.append(now)
         return 403, {"ok": False}
-    if len(tok) < 32 or not hmac.compare_digest(tok, got):
+    if len(tok) < 32 or not hmac.compare_digest(tok.encode(), got.encode("utf-8", "replace")):
         fails.append(now)
         return 403, {"ok": False}
     return 200, {"ok": True, "crt": crt, "key": key}

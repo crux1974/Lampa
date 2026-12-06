@@ -5,6 +5,8 @@
 # Поза домом kaganets.pp.ua, як і раніше, веде на сервер.
 # Запуск: sh home-https.sh <6-значний код з lampac/homecert.sh>
 TOKEN="$1"
+# коротке значення — це код: лишаємо самі цифри (на випадок зайвих літер чи пробілів після вставки)
+[ ${#TOKEN} -lt 20 ] && TOKEN=$(printf '%s' "$TOKEN" | tr -cd '0-9')
 SRVIP=92.5.178.165
 D=/etc/nginx/kg
 CONF=/etc/nginx/conf.d/kaganets-home.conf
