@@ -198,7 +198,7 @@ def req_ask(i, ua, name, mail):
         return False
     name = NAME_RE.sub("", name or "").strip()[:40]
     mail = (mail or "").strip()[:120]
-    if not name or not MAIL_RE.match(mail):
+    if not name or (mail and not MAIL_RE.match(mail)):
         return False
     with _seen_lock:
         r = _jread(REQS)
