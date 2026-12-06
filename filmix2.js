@@ -277,7 +277,7 @@
                 if (!arr.length) { Lampa.Noty.show('Порожньо'); return adminMenu(); }
                 Lampa.Select.show({
                     title: title,
-                    items: arr.map(function (c) { return { title: who(c) + (c.id === d.me ? ' (цей пристрій)' : ''), subtitle: (c.t ? 'був ' + ago(c.t) + ' · ' : '') + 'ID ' + c.id, c: c }; }),
+                    items: arr.map(function (c) { return { title: who(c) + (c.id === d.me ? ' (цей пристрій)' : ''), subtitle: (c.mail ? c.mail + ' · ' : '') + (c.t ? (kind === 'request' ? 'надіслав ' : 'був ') + ago(c.t) + ' · ' : '') + 'ID ' + c.id, c: c }; }),
                     onSelect: function (it) { personMenu(it.c, kind, adminMenu); },
                     onBack: adminMenu
                 });
@@ -347,17 +347,66 @@
         };
         var block = function (r) {
             if (gate) return;
-            gate = $('<div style="position:fixed;inset:0;z-index:99999;background:#0b0f17;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;font-size:1.6em;line-height:1.7;padding:2em">' +
-                '<div><div style="font-size:2.4em">🔒</div><div style="font-size:1.4em;font-weight:700;margin:.3em 0">Немає доступу</div>' +
-                '<div style="opacity:.85">Цей Каганець — лише для своїх.<br>Запит адміну вже надіслано. Щойно він дозволить — екран зникне сам.</div>' +
-                '<div style="margin-top:1em;opacity:.6">ID пристрою: <b>' + r.id + '</b></div></div></div>');
+            var form = { name: '', mail: '' }, sent = false;
+            var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+            var row = 'display:block;margin:.5em auto;width:70%;padding:.6em 1em;border-radius:.4em;background:rgba(255,255,255,.08);text-align:left';
+            gate = $('<div style="position:fixed;inset:0;z-index:99999;background:#0b0f17;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;font-size:1.5em;line-height:1.6;padding:1.5em"><div style="width:100%"></div></div>');
+            var box = gate.children();
+            var paint = function () {
+                if (sent) {
+                    box.html('<div style="font-size:2.4em">🔒</div><div style="font-size:1.4em;font-weight:700;margin:.3em 0">Запит надіслано</div>' +
+                        '<div style="opacity:.85">Дякуємо, ' + esc(form.name) + '!<br>Щойно адмін дозволить — екран зникне сам.</div>' +
+                        '<div style="margin-top:1em;opacity:.6">ID пристрою: <b>' + r.id + '</b></div>');
+                    return;
+                }
+                box.html('<div style="font-size:2.4em">🔒</div><div style="font-size:1.4em;font-weight:700;margin:.2em 0">Немає доступу</div>' +
+                    '<div style="opacity:.85;margin-bottom:.6em">Цей Каганець — лише для своїх. Напишіть своє ім’я і надішліть запит адміну.</div>' +
+                    '<div class="selector kg-g" data-f="name" style="' + row + '">Ім’я: <b>' + (form.name ? esc(form.name) : '<span style="opacity:.5">натисніть, щоб ввести</span>') + '</b></div>' +
+                    '<div class="selector kg-g" data-f="send" style="' + row + ';text-align:center;background:#2f6fde;font-weight:700">Надіслати адміну</div>' +
+                    '<div class="kg-err" style="color:#ff8a8a;min-height:1.6em"></div>' +
+                    '<div style="opacity:.5;font-size:.8em">ID пристрою: ' + r.id + '</div>');
+                box.find('.kg-g').on('hover:enter click', function () { act($(this).data('f')); });
+                focus();
+            };
+            var focus = function (f) {
+                try {
+                    Lampa.Controller.collectionSet(box);
+                    var el = f ? box.find('[data-f="' + f + '"]')[0] : box.find('.kg-g')[0];
+                    Lampa.Controller.collectionFocus(el, box);
+                } catch (e) { }
+            };
+            var step = function (d) {
+                var els = box.find('.kg-g'), cur = els.index(els.filter('.focus'));
+                var n = Math.max(0, Math.min(els.length - 1, (cur < 0 ? 0 : cur) + d));
+                if (els[n]) focus($(els[n]).data('f'));
+            };
+            var act = function (f) {
+                var err = box.find('.kg-err');
+                if (f === 'name' || f === 'mail') {
+                    return Lampa.Input.edit({ title: 'Ваше ім’я', value: form[f], free: true, nosave: true }, function (v) {
+                        form[f] = String(v || '').trim();
+                        try { Lampa.Controller.toggle('kg_gate'); } catch (e) { }
+                        paint(); focus(f);
+                    });
+                }
+                if (!form.name) return err.text('Введіть ім’я');
+                err.text('Надсилаю…');
+                jm('askaccess?name=' + encodeURIComponent(form.name), function (x) {
+                    if (x && x.ok) { sent = true; paint(); } else err.text('Не вдалося надіслати — спробуйте ще раз');
+                });
+            };
             $('body').append(gate);
             try {
-                Lampa.Controller.add('kg_gate', { toggle: function () { }, back: function () { }, up: function () { }, down: function () { }, left: function () { }, right: function () { }, enter: function () { } });
+                Lampa.Controller.add('kg_gate', {
+                    toggle: function () { focus(); },
+                    up: function () { step(-1); }, down: function () { step(1); },
+                    left: function () { }, right: function () { }, back: function () { }
+                });
                 Lampa.Controller.toggle('kg_gate');
             } catch (e) { }
+            paint();
             gateT = setInterval(function () {
-                jm('whoami', function (x) { if (x && x.allowed) unblock(); else try { Lampa.Controller.toggle('kg_gate'); } catch (e) { } });
+                jm('whoami', function (x) { if (x && x.allowed) unblock(); });
             }, 8000);
         };
         var check = function () { jm('whoami', function (r) { if (r && !r.allowed) block(r); }); };

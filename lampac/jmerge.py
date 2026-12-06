@@ -181,11 +181,60 @@ def seen_mark(i, ua, request=False):
         _jwrite(SEEN, d)
         if request:
             r = _jread(REQS)
-            r[i] = {"dev": device_label(ua), "t": now}
+            old = r.get(i) or {}
+            r[i] = dict(old, dev=device_label(ua), t=now)
             if len(r) > 50:
                 for k in sorted(r, key=lambda k: r[k].get("t", 0))[:len(r) - 50]:
                     r.pop(k, None)
             _jwrite(REQS, r)
+
+
+MAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,120}\.[^@\s]{2,20}$")
+
+
+def req_ask(i, ua, name, mail):
+    """Чужий сам пише ім'я й пошту і надсилає запит адміну."""
+    if not i or not ID_RE.match(i):
+        return False
+    name = NAME_RE.sub("", name or "").strip()[:40]
+    mail = (mail or "").strip()[:120]
+    if not name or (mail and not MAIL_RE.match(mail)):
+        return False
+    with _seen_lock:
+        r = _jread(REQS)
+        r[i] = {"dev": device_label(ua), "t": int(time.time()), "name": name, "mail": mail}
+        if len(r) > 50:
+            for k in sorted(r, key=lambda k: r[k].get("t", 0))[:len(r) - 50]:
+                r.pop(k, None)
+        _jwrite(REQS, r)
+    notify_admin("Каганець: запит на доступ — " + name,
+                 "Новий запит на доступ до Каганця.\n\nІм'я: %s\nПошта: %s\nПристрій: %s\nID: %s\n\n"
+                 "Дозволити: Каганець → Налаштування → Доступ → Керувати доступом → Запити на доступ." % (name, mail, device_label(ua), i))
+    return True
+
+
+NOTIFY = os.environ.get("NOTIFY", "/var/lib/jmerge/notify.json")
+
+
+def notify_admin(subject, body):
+    """Лист адміну (Gmail: пароль застосунку). Налаштування — lampac/notify.sh."""
+    def send():
+        try:
+            import smtplib
+            from email.message import EmailMessage
+            c = _jread(NOTIFY)
+            if not c.get("user") or not c.get("pass"):
+                return
+            m = EmailMessage()
+            m["From"], m["To"], m["Subject"] = c["user"], c.get("to") or c["user"], subject
+            m.set_content(body)
+            with smtplib.SMTP(c.get("host", "smtp.gmail.com"), int(c.get("port", 587)), timeout=20) as srv:
+                srv.starttls()
+                srv.login(c["user"], c["pass"])
+                srv.send_message(m)
+        except Exception:
+            pass
+    threading.Thread(target=send, daemon=True).start()
 
 
 def req_drop(i):
@@ -1151,7 +1200,7 @@ def gate_ok(uri, ua):
     if me and (me in own or me in friends_list()):
         return True
     try:
-        seen_mark(me, ua, request=True)
+        seen_mark(me, ua)
     except Exception:
         pass
     return False
@@ -1263,6 +1312,9 @@ class Handler(BaseHTTPRequestHandler):
                     fr.append(who)
                 save_owners(own)
                 save_friends(fr)
+                rq = _jread(REQS).get(who) or {}
+                if to != "guest" and rq.get("name") and not names_read().get(who):
+                    names_set(who, rq["name"])
                 req_drop(who)
                 if to == "guest":
                     names_set(who, "")
@@ -1306,7 +1358,7 @@ class Handler(BaseHTTPRequestHandler):
         known = bool(me) and (me in own or me in friends_list())
         locked = is_locked()
         try:
-            seen_mark(me, self.headers.get("User-Agent"), request=(locked and not known))
+            seen_mark(me, self.headers.get("User-Agent"))   # запит адміну — лише коли людина сама надішле ім'я й пошту
         except Exception:
             pass
         role = "admin" if me in own else "friend" if known else "guest"
@@ -1385,6 +1437,10 @@ class Handler(BaseHTTPRequestHandler):
             uri = self.headers.get("X-Forwarded-Uri") or ""
             ok = gate_ok(uri, self.headers.get("User-Agent"))
             return self.reply(200 if ok else 403, b"ok" if ok else "Немає доступу: попросіть адміна Каганця додати цей пристрій".encode("utf-8"), "text/plain; charset=utf-8")
+        if self.path.startswith("/jm/askaccess"):
+            me = (params.get("box_mac") or [""])[0].strip().lower()
+            ok = req_ask(me, self.headers.get("User-Agent"), (params.get("name") or [""])[0], (params.get("mail") or [""])[0])
+            return self.reply(200, json.dumps({"ok": ok}).encode("utf-8"), "application/json; charset=utf-8")
         if self.path.startswith("/jm/claim"):
             ip = (self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP") or self.client_address[0]).split(",")[0].strip()
             code, data = claim_admin(params, ip)
