@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12052048';
+    var SUI_VERSION = '3.0.12061056';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4422,6 +4422,25 @@
         });
         [200, 600].forEach(function (ms) { setTimeout(function () { var x = $('input:visible').last(); if (x.length) try { x[0].focus(); x[0].click(); } catch (e) { } }, ms); });
     }
+    /* Діагностика мікрофона на ТВ: коли браузер відмовляє, показуємо чому (одним рядком) */
+    (function () {
+        try {
+            if (!onTV()) return;
+            var SR = window.webkitSpeechRecognition || window.SpeechRecognition;
+            if (!SR || SR.__kgDiag) return;
+            var W = function () {
+                var r = new SR();
+                r.addEventListener('error', function (e) {
+                    var why = (e && e.error) || '?';
+                    Lampa.Noty.show('🎤 ' + why + ' · ' + location.protocol.replace(':', '') + ' · захищена: ' + (window.isSecureContext ? 'так' : 'ні') + ' · ' + location.host);
+                });
+                return r;
+            };
+            W.prototype = SR.prototype; W.__kgDiag = true;
+            if (window.webkitSpeechRecognition) window.webkitSpeechRecognition = W;
+            if (window.SpeechRecognition) window.SpeechRecognition = W;
+        } catch (e) { }
+    })();
     window.__kgTvVoice = function (cb) { tvVoice(cb); };
     window.__kgBigTv = function () { return bigTv(); };
     function appVoice() { try { return !!(window.KgApp && KgApp.voice && (!KgApp.canVoice || KgApp.canVoice())); } catch (x) { return false; } }
