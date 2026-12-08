@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12081752';
+    var SUI_VERSION = '3.0.12081759';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -6742,7 +6742,13 @@
         // і серії (знизу) — наші мітки не дублюємо і ставимо в правий верхній кут
         var obs = suiTheme() === 'obsidian';
         var OBS_POS = { country: 1, audio: 2, info: 3 };
-        if (obs) { has.type = has.vote = has.quality = has.year = has.ep = false; }
+        if (obs) {
+            // тема сама малює ці мітки; показуємо наші, лише якщо місце вибрано вручну (верх чи середина)
+            ['type', 'vote', 'quality', 'year', 'ep'].forEach(function (k) {
+                var ch = Lampa.Storage.get(ID + '_pos_set_' + k, false), p = Lampa.Storage.get(ID + '_pos_' + k, '') + '';
+                if (!((ch === true || ch === 'true') && OBS_ALLOWED.indexOf(p) >= 0)) has[k] = false;
+            });
+        }
 
         for (var i = 0; i < LAYOUT_KINDS.length; i++) {
             var kind = LAYOUT_KINDS[i];
