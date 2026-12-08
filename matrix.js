@@ -56,6 +56,7 @@
         H + '.sui-dt{font-family:' + MONO + '!important;color:' + GM + '!important;border-left:3px solid ' + G + ';border-radius:0!important;background:rgba(0,15,5,.65)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}',
         H + '.sui-dt__h{color:' + G + ';text-shadow:0 0 .4em rgba(0,255,102,.6)}',
         H + '.sui-dt__n{color:' + GS + ';opacity:1!important}',
+        H + '.sui-dt.sui-dt-meta{border-left:0!important;background:none!important}',
         H + '.items-line__title{font-family:' + MONO + ';color:' + G + '!important}'
     ].join('\n');
 

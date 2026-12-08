@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12081647';
+    var SUI_VERSION = '3.0.12081649';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3973,9 +3973,16 @@
             if (!on(k)) return;
             rows += '<div class="sui-dt__c"><div class="sui-dt__n">' + esc(n) + '</div><div class="sui-dt__b">' + esc(b) + '</div></div>';
         });
-        if (rows) html += '<div class="sui-dt__i">' + rows + '</div>';
+        var metaBtns = S('dt_meta', 'buttons') === 'buttons';
+        if (rows && !metaBtns) html += '<div class="sui-dt__i">' + rows + '</div>';
         html += '</div>';
         var box = $(html);
+        root.find('.sui-dt-meta').remove();
+        if (rows && metaBtns) {
+            // дата релізу, бюджет і країни — рядком під кнопками
+            var bt = root.find('.full-start-new__buttons').first();
+            if (bt.length) $('<div class="sui-dt sui-dt-meta"><div class="sui-dt__i">' + rows + '</div></div>').insertAfter(bt);
+        }
         if (pos === 'col') {
             var right = root.find('.full-start-new__right').first();
             var btns = right.children('.full-start-new__buttons').first();
@@ -4011,7 +4018,9 @@
             '.sui-dt__h{font-size:1.25em;font-weight:700;margin-bottom:.4em}' +
             '.sui-dt__t' + (ln === 'all' ? '{}' : '{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:' + ln + ';overflow:hidden}') +
             '.sui-dt__i{display:flex;flex-wrap:wrap;gap:.4em 1.8em;margin-top:.7em}' +
-            '.sui-dt__n{opacity:.6;font-size:.85em}.sui-dt__b{font-weight:600}';
+            '.sui-dt__n{opacity:.6;font-size:.85em}.sui-dt__b{font-weight:600}' +
+            '.sui-dt.sui-dt-meta{position:static!important;transform:none!important;width:auto!important;background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:0!important;padding:0!important;margin:.7em 0 0!important;text-shadow:0 1px 4px rgba(0,0,0,.9)}' +
+            '.sui-dt-meta .sui-dt__i{margin-top:0}';
         if (pos === 'col') return css + '.sui-dt{width:' + (w === 'auto' ? '100%' : w) + ';max-width:100%;margin:.6em 0}';
         var P2 = {
             tl: 'top:' + y + ';left:' + x, tc: 'top:' + y + ';left:50%;transform:translateX(-50%)', tr: 'top:' + y + ';right:' + x,
@@ -4875,6 +4884,7 @@
         sel(MINFO, 'dt_bg', 'Підкладка', '', { dark: 'Темна', glass: 'Скло (розмиття)', none: 'Без підкладки' }, 'dark');
         trg(MINFO, 'dt_title', 'Заголовок «Детально»', '', true);
         trg(MINFO, 'dt_text', 'Опис', '', true);
+        sel(MINFO, 'dt_meta', 'Дата релізу, бюджет, країни', 'Де показувати ці рядки', { buttons: 'Під кнопками (Онлайн…)', panel: 'У блоці «Детально»' }, 'buttons');
         trg(MINFO, 'dt_date', 'Дата релізу', '', true);
         trg(MINFO, 'dt_budget', 'Бюджет', '', true);
         trg(MINFO, 'dt_country', 'Країни', '', true);
