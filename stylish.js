@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12081303';
+    var SUI_VERSION = '3.0.12081330';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3299,6 +3299,37 @@
     PARENT['stylish_ui_ai'] = 'stylish_ui';
     PARENT['stylish_ui_rates'] = 'stylish_ui_look';
     PARENT[LOGO] = LOOK; PARENT[XT] = LOOK; PARENT[BTNS] = LOOK; PARENT[STUD] = LOOK; PARENT[UAT] = LOOK;
+    var MINFO = 'stylish_ui_movieinfo';
+    PARENT[MINFO] = LOOK;
+    // Інформація про фільм: блоки правої колонки повної картки, їх порядок і показ
+    var MI_BLOCKS = [
+        { k: 'head', n: 'Рік і країна', sel: '.full-start-new__head' },
+        { k: 'title', n: 'Назва / лого', sel: '.full-start-new__title' },
+        { k: 'studios', n: 'Лого студій', sel: '.sui-studios' },
+        { k: 'tagline', n: 'Слоган', sel: '.full-start-new__tagline' },
+        { k: 'rates', n: 'Рейтинги, вік і статус', sel: '.sui-rates,.full-start-new__rate-line' },
+        { k: 'uat', n: 'Значки UA (Uator)', sel: '.sui-uat' },
+        { k: 'details', n: 'Тривалість і жанри', sel: '.full-start-new__details' },
+        { k: 'react', n: 'Реакції', sel: '.full-start-new__reactions' },
+        { k: 'btns', n: 'Кнопки', sel: '.full-start-new__buttons' }
+    ];
+    function miCss() {
+        if (S('mi_on', false) !== true || styleIs('appletv') || styleIs('cardify')) return '';
+        var R = '.full-start-new__right', css = '';
+        var al = S('mi_align', 'left'), ai = { left: 'flex-start', center: 'center', right: 'flex-end' }[al] || 'flex-start';
+        var gap = S('mi_gap', '0.4em'), w = S('mi_width', 'auto'), pos = S('mi_pos', 'left');
+        css += R + '{display:flex!important;flex-direction:column!important;align-items:' + ai + '!important;text-align:' + al + '!important;gap:' + gap + '}';
+        css += R + '>*{margin-left:0;margin-right:0}' + R + '>.kg-mx-sys{order:-1}';
+        if (w !== 'auto') css += R + '{width:' + w + '!important;max-width:' + w + '!important;flex:0 0 auto!important}';
+        css += '.full-start-new__body{justify-content:' + ({ left: 'flex-start', center: 'center', right: 'flex-end' }[pos] || 'flex-start') + '!important}';
+        if (al !== 'left') css += R + ' .full-start-new__rate-line,' + R + ' .full-start-new__buttons,' + R + ' .sui-studios,' + R + ' .sui-rates,' + R + ' .full-start-new__reactions,' + R + ' .full-start-new__details>div>div{justify-content:' + ai + '!important}';
+        MI_BLOCKS.forEach(function (b, i) {
+            var v = String(S('mi_' + b.k, String(i + 1)));
+            var sel = b.sel.split(',').map(function (x) { return R + '>' + x; }).join(',');
+            css += v === 'hide' ? sel + '{display:none!important}' : sel + '{order:' + (parseInt(v, 10) || i + 1) + '}';
+        });
+        return css;
+    }
 
     function on(key) { return S(key, true) !== false; }
     function landscape() { return window.innerWidth >= window.innerHeight; }
@@ -3402,6 +3433,7 @@
         if (design === 'minimal') css += '.card .card__title,.card .card__age{display:none!important}';
         css += rateCss();
         css += crownCss();
+        css += miCss();
         el.textContent = css;
     }
 
@@ -4670,7 +4702,7 @@
     /* ======================================================================
      * МЕНЮ
      * ==================================================================== */
-    function open(id) { [RTS, LOGO, XT, BTNS, STUD, UAT, 'stylish_ui_ai', 'stylish_ui_styles', 'stylish_ui_style_urls'].forEach(function (c) { Lampa.Template.add('settings_' + c, '<div></div>'); }); Lampa.Settings.create(id, { onBack: function () { Lampa.Settings.create(PARENT[id] || SUI); } }); }
+    function open(id) { [RTS, LOGO, XT, BTNS, STUD, UAT, MINFO, 'stylish_ui_ai', 'stylish_ui_styles', 'stylish_ui_style_urls'].forEach(function (c) { Lampa.Template.add('settings_' + c, '<div></div>'); }); Lampa.Settings.create(id, { onBack: function () { Lampa.Settings.create(PARENT[id] || SUI); } }); }
     window.SUI_open = open;
 
     function sel(comp, key, title, desc, values, def) {
@@ -4727,9 +4759,29 @@
             btn(LOOK, 'go_logo', 'Лого / Постер (Smart)', 'Заміна тексту назви на картинку', function () { open(LOGO); });
         } else ttl(LOOK, 'look_hidden_atv', 'Лого й студії малює «Стиль Apple TV» (розділ 3)');
         trg(LOOK, 'crown_4k', 'VIP-корона для 4K', 'Золота корона біля балансерів і джерел з якістю 4K', true);
+        btn(LOOK, 'go_minfo', 'Інформація про фільм', 'Що показувати на сторінці фільму, в якому порядку і де', function () { open(MINFO); });
         btn(LOOK, 'go_btns', 'Кнопки карток', 'Зовнішній вигляд кнопок дій', function () { open(BTNS); });
         if (!styleIs('appletv')) btn(LOOK, 'go_studios', 'Лого студій', 'Відображення виробничих компаній', function () { open(STUD); });
         btn(LOOK, 'go_uator', 'Uator', 'Налаштування маркерів UA контенту', function () { open(UAT); });
+
+        Lampa.Template.add('settings_' + MINFO, '<div></div>');
+        ttl(MINFO, 'mi_head', 'Інформація про фільм');
+        if (styleIs('appletv') || styleIs('cardify')) ttl(MINFO, 'mi_hidden', 'Зараз розміщення задає активний стиль (розділ 3) — ці налаштування не діють');
+        trg(MINFO, 'mi_on', 'Власне розміщення', 'Увімкніть, щоб змінити порядок і вигляд блоків на сторінці фільму', false);
+        sel(MINFO, 'mi_pos', 'Де стоїть блок інформації', 'Положення на екрані', { left: 'Зліва', center: 'По центру', right: 'Справа' }, 'left');
+        sel(MINFO, 'mi_align', 'Вирівнювання тексту', '', { left: 'Зліва', center: 'По центру', right: 'Справа' }, 'left');
+        sel(MINFO, 'mi_width', 'Ширина блоку', '', WIDTHS, 'auto');
+        sel(MINFO, 'mi_gap', 'Відстань між рядками', '', sizes(['0px', '0.2em', '0.4em', '0.6em', '0.8em', '1em', '1.5em']), '0.4em');
+        ttl(MINFO, 'mi_order_head', 'Порядок блоків (1 — найвище)');
+        var ORD = { hide: 'Сховати' }; for (var oi = 1; oi <= MI_BLOCKS.length; oi++) ORD[String(oi)] = String(oi);
+        MI_BLOCKS.forEach(function (b, i) { sel(MINFO, 'mi_' + b.k, b.n, '', ORD, String(i + 1)); });
+        btn(MINFO, 'mi_reset', 'Скинути як було', 'Стандартний порядок і вигляд', function () {
+            setS('mi_on', false); setS('mi_pos', 'left'); setS('mi_align', 'left'); setS('mi_width', 'auto'); setS('mi_gap', '0.4em');
+            MI_BLOCKS.forEach(function (b, i) { setS('mi_' + b.k, String(i + 1)); });
+            lookCss();
+            Lampa.Noty.show('Розміщення скинуто');
+            open(MINFO);
+        });
 
         ttl(LOGO, 'logo_head', 'Лого / Постер (Smart)');
         trg(LOGO, 'logo', 'Увімкнути плагін', 'Відображати графічну назву', true);
