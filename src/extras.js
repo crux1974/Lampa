@@ -1248,8 +1248,32 @@
         [0, 1500, 5000].forEach(function (t) { setTimeout(function () { try { reorgMenu(); } catch (e) { } }, t); });
     }
 
+
+    /* Постери з подвійним шляхом TMDB (…/t/p/w300//t/p/w342/xxx.jpg — джерело вже дало повну адресу): лагодимо адресу */
+    function fixImgSrc(u) {
+        if (!u || u.indexOf('/t/p/') < 0) return '';
+        var f = u.replace(/\/t\/p\/w\d+\/+(?=t\/p\/)/, '/').replace(/([^:])\/\/+t\/p\//, '$1/t/p/');
+        // вкладена повна адреса: …/t/p/w300/https://image.tmdb.org/t/p/w342/xxx.jpg
+        var m = /\/t\/p\/w\d+\/+(https?:\/\/.+)$/.exec(u); if (m) f = m[1];
+        return f !== u ? f : '';
+    }
+    function posterFixStart() {
+        window.addEventListener('error', function (e) {
+            var im = e.target;
+            if (!im || im.tagName !== 'IMG' || im.__kgFix) return;
+            var f = fixImgSrc(im.getAttribute('src') || im.src);
+            if (!f) return;
+            im.__kgFix = 1;
+            // після власного обробника Lampa (він ставить «зламаний» значок)
+            setTimeout(function () { im.src = f; var c = im.closest ? im.closest('.card') : null; if (c) c.classList.remove('card--no-image'); }, 30);
+        }, true);
+        // і ті, що вже зламались до старту
+        [].forEach.call(document.querySelectorAll('img'), function (im) { var f = fixImgSrc(im.getAttribute('src') || ''); if (f && !im.__kgFix) { im.__kgFix = 1; im.src = f; } });
+    }
+
     function start() {
         homeTorr();
+        try { posterFixStart(); } catch (e) { }
         injectCss();
         settings();
         try { if (window.__suiMemClear) window.__suiMemClear(); } catch (e) { }
