@@ -469,7 +469,7 @@
         (suiTheme() === 'obsidian' ? ['tr', 'tc', 'tl', 'mr', 'ml'] : ['tr', 'br', 'tc', 'bc', 'tl', 'bl']).forEach(function (p) { posValues[p] = t('ls_pos_' + p); });
         posValues.off = t('ls_pos_off');
 
-        LAYOUT_KINDS.forEach(function (kind) {
+        (suiTheme() === 'obsidian' ? ['type', 'country', 'audio'] : LAYOUT_KINDS).forEach(function (kind) {
             Lampa.SettingsApi.addParam({
                 component: LID,
                 param: { name: ID + '_pos_' + kind, type: 'select', values: posValues, 'default': STYLE_LAYOUT.panel[kind][0] },
@@ -1672,13 +1672,8 @@
         // і серії (знизу) — наші мітки не дублюємо і ставимо в правий верхній кут
         var obs = suiTheme() === 'obsidian';
         var OBS_POS = { country: 1, audio: 2, info: 3 };
-        if (obs) {
-            // тема сама малює ці мітки; показуємо наші, лише якщо місце вибрано вручну (верх чи середина)
-            ['type', 'vote', 'quality', 'year', 'ep'].forEach(function (k) {
-                var ch = Lampa.Storage.get(ID + '_pos_set_' + k, false), p = Lampa.Storage.get(ID + '_pos_' + k, '') + '';
-                if (!((ch === true || ch === 'true') && OBS_ALLOWED.indexOf(p) >= 0)) has[k] = false;
-            });
-        }
+        // з Obsidian лишаємо тільки тип (Фільм/Серіал/TV), країну і звукові доріжки — решту тема показує сама
+        if (obs) { has.vote = has.quality = has.year = has.ep = has.info = false; }
 
         for (var i = 0; i < LAYOUT_KINDS.length; i++) {
             var kind = LAYOUT_KINDS[i];
@@ -1688,7 +1683,7 @@
                 // вибране вручну місце зверху чи посередині — лишаємо; інакше — справа вгорі
                 var chosen = Lampa.Storage.get(ID + '_pos_set_' + kind, false);
                 var okPos = (chosen === true || chosen === 'true') && (l.pos === 'off' || OBS_ALLOWED.indexOf(l.pos) >= 0);
-                l = { pos: okPos ? l.pos : 'tr', ord: OBS_POS[kind] || 9 };
+                l = { pos: okPos ? l.pos : (kind === 'type' ? 'tl' : 'tr'), ord: OBS_POS[kind] || 9 };
             }
             if (!slots[l.pos]) continue; // приховано
             slots[l.pos].push({ kind: kind, ord: l.ord, idx: i });
