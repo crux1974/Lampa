@@ -77,6 +77,8 @@
         ls_pos_tl:           'Зліва зверху',
         ls_pos_bl:           'Зліва знизу',
         ls_pos_off:          'Приховати',
+        ls_pos_ml:           'Зліва по центру',
+        ls_pos_mr:           'Справа по центру',
         ls_ord:              'порядок',
         ls_el_type:          'Тип (фільм / серіал / TV)',
         ls_el_vote:          'Рейтинг',
@@ -398,7 +400,9 @@
     /* ------------------------------------------------------------------ */
 
     var LAYOUT_KINDS = ['type', 'vote', 'quality', 'year', 'country', 'audio', 'ep', 'info'];
-    var POSITIONS = ['tl', 'tc', 'tr', 'bl', 'bc', 'br'];
+    var POSITIONS = ['tl', 'tc', 'tr', 'bl', 'bc', 'br', 'ml', 'mr'];
+    // з темою Obsidian низ постера зайнятий її планкою — дозволяємо лише верх і середину
+    var OBS_ALLOWED = ['tl', 'tc', 'tr', 'ml', 'mr'];
 
     /* Розташування за замовчуванням для кожного стилю: [місце, порядок] */
     var STYLE_LAYOUT = {
@@ -462,14 +466,14 @@
 
         // розміщення на постері — у порядку: справа зверху, справа знизу, по центру зверху, по центру знизу, зліва зверху, зліва знизу
         var posValues = {};
-        ['tr', 'br', 'tc', 'bc', 'tl', 'bl'].forEach(function (p) { posValues[p] = t('ls_pos_' + p); });
+        (suiTheme() === 'obsidian' ? ['tr', 'tc', 'tl', 'mr', 'ml'] : ['tr', 'br', 'tc', 'bc', 'tl', 'bl']).forEach(function (p) { posValues[p] = t('ls_pos_' + p); });
         posValues.off = t('ls_pos_off');
 
         LAYOUT_KINDS.forEach(function (kind) {
             Lampa.SettingsApi.addParam({
                 component: LID,
                 param: { name: ID + '_pos_' + kind, type: 'select', values: posValues, 'default': STYLE_LAYOUT.panel[kind][0] },
-                field: { name: t('ls_el_' + kind), description: t('ls_layout_hint') },
+                field: { name: t('ls_el_' + kind), description: suiTheme() === 'obsidian' ? 'З темою Obsidian — лише верх або середина постера, щоб не закривати її нижню планку' : t('ls_layout_hint') },
                 onChange: function () {
                     // користувач вибрав місце сам — запам'ятовуємо
                     Lampa.Storage.set(ID + '_pos_set_' + kind, true);
@@ -575,6 +579,8 @@
         '.ls-pos--bl{bottom:.5em;left:.5em;align-items:flex-start}',
         '.ls-pos--bc{bottom:.5em;left:50%;-webkit-transform:translateX(-50%);transform:translateX(-50%);align-items:center;max-width:40%}',
         '.ls-pos--br{bottom:.5em;right:.5em;align-items:flex-end}',
+        '.ls-pos--ml{top:50%;left:.5em;-webkit-transform:translateY(-50%);transform:translateY(-50%);align-items:flex-start}',
+        '.ls-pos--mr{top:50%;right:.5em;-webkit-transform:translateY(-50%);transform:translateY(-50%);align-items:flex-end}',
         '.ls-pos .ls-b{position:static;max-width:none}',
 
         /* ряди зверху і знизу: якщо не вміщається — переноситься, а не накладається */
@@ -1660,7 +1666,7 @@
             info: !!m.info
         };
 
-        var slots = { tl: [], tc: [], tr: [], bl: [], bc: [], br: [] };
+        var slots = { tl: [], tc: [], tr: [], bl: [], bc: [], br: [], ml: [], mr: [] };
 
         // Тема Obsidian сама малює тип серіалу (зліва вгорі), рейтинг, якість, рік
         // і серії (знизу) — наші мітки не дублюємо і ставимо в правий верхній кут
@@ -1671,7 +1677,13 @@
         for (var i = 0; i < LAYOUT_KINDS.length; i++) {
             var kind = LAYOUT_KINDS[i];
             if (!has[kind]) continue;
-            var l = obs ? { pos: 'tr', ord: OBS_POS[kind] || 9 } : layoutOf(kind);
+            var l = layoutOf(kind);
+            if (obs) {
+                // вибране вручну місце зверху чи посередині — лишаємо; інакше — справа вгорі
+                var chosen = Lampa.Storage.get(ID + '_pos_set_' + kind, false);
+                var okPos = (chosen === true || chosen === 'true') && (l.pos === 'off' || OBS_ALLOWED.indexOf(l.pos) >= 0);
+                l = { pos: okPos ? l.pos : 'tr', ord: OBS_POS[kind] || 9 };
+            }
             if (!slots[l.pos]) continue; // приховано
             slots[l.pos].push({ kind: kind, ord: l.ord, idx: i });
         }
@@ -1781,6 +1793,16 @@
 
             if (box.childNodes.length) wrap.appendChild(box);
         });
+
+        // середина постера: зліва / справа
+        ['ml', 'mr'].forEach(function (p) {
+            if (!slots[p] || !slots[p].length) return;
+            var col = el('div', 'ls-pos ls-pos--' + p);
+            slots[p].forEach(function (sl) {
+                unit(sl.kind, m, p).forEach(function (n) { if (!n) return; n.classList.add('ls-u'); col.appendChild(n); });
+            });
+            wrap.appendChild(col);
+        });
     }
 
     function renderPanel(wrap, m) {
@@ -1801,6 +1823,12 @@
                 box.appendChild(sec);
             });
             wrap.appendChild(box);
+        });
+        ['ml', 'mr'].forEach(function (p) {
+            if (!slots[p] || !slots[p].length) return;
+            var col = el('div', 'ls-pos ls-pos--' + p);
+            fill(col, slots[p], minimalUnit, m, p);
+            wrap.appendChild(col);
         });
     }
 
