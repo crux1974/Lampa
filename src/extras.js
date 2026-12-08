@@ -1143,6 +1143,111 @@
         } catch (e) { }
     }
 
+
+    /* ======================================================================
+     * Меню «Стильного інтерфейсу» за категоріями: кожен пункт — поруч зі своєю темою.
+     * Пункти не переписуються, лише переставляються між розділами (значення налаштувань ті самі).
+     * ==================================================================== */
+    var RG = {
+        'stylish_ui': ['stylish_ui_head', 'stylish_ui_open_look', 'sui_go_posters', 'suix_go', 'stylish_ui_open_styles', 'sui_go_ai', 'sui3_go', 'stylish_ui_open_info'],
+        'stylish_ui_look': ['#Сторінка фільму',
+            '#Назва', 'sui_go_logo', 'interface_mod_new_title_mode_v1', 'interface_mod_new_title_size', 'sui_slogan',
+            '#Рейтинги, вік і статус', 'sui_go_rates', 'interface_mod_new_show_status', 'interface_mod_new_show_age', 'interface_mod_new_colored_age',
+            '#Розміщення', 'sui_go_minfo', 'sui_full_poster', 'lampa_style_full_poster', 'lampa_style_full_bg',
+            '#Кнопки, студії, Uator', 'sui_go_btns', 'lampa_style_full_round', 'sui3_play_focus', 'sui_go_studios', 'sui_go_uator',
+            '#Інфопанель і сяйво', 'interface_mod_new_info_panel', 'interface_mod_new_mono_mode', 'sui3_amb', 'sui3_amb_power'],
+        'lampa_style': ['lampa_style_version', 'lampa_style_enabled', 'lampa_style_accent', 'lampa_style_badges', 'lampa_style_style', 'lampa_style_tablo_anim', 'lampa_style_contrast',
+            'lampa_style_layout_open', 'lampa_style_font', 'lampa_style_country_view', 'lampa_style_series',
+            '#Звукові доріжки', 'lampa_style_audio', 'lampa_style_audio_view', 'lampa_style_audio_src', 'lampa_style_audio_fallback', 'lampa_style_pl_dub', 'lampa_style_audio_test',
+            'sui_bot_head', 'sui_bot_panel', 'sui_bot_style', 'sui_card_design', 'sui_bot_size', 'sui_bot_rate_pos', 'sui_bot_badges_head', 'sui_bot_year', 'sui_bot_season', 'sui_bot_rating', 'sui_native_vote',
+            '#Ще для постерів', 'interface_mod_new_colored_bookmarks', 'suix_uk_posters'],
+        'stylish_ui_extras': ['#Торенти й онлайн',
+            'suix_h2', 'suix_bdg_on', 'suix_bdg_flags', 'suix_bdg_set', 'suix_bdg_size', 'suix_bdg_max', 'suix_bdg_url',
+            '#Кольори в списку торентів', 'interface_mod_new_tor_frame', 'interface_mod_new_tor_bitrate', 'interface_mod_new_tor_seeds',
+            '#Озвучка', 'lampa_style_pl_priority', 'sui3_voices_on', 'sui3_voices',
+            '#Онлайн', 'sui_crown_4k'],
+        'stylish_ui_ai': ['sui_ai_head', 'sui_ai_go', 'sui_ai_first', 'sui_back_search', 'sui_ai_key', 'sui_ai_phone', 'sui_ai_test', 'sui_ai_kbd', 'sui_ai_model', 'sui_ai_clear',
+            '#Назви й особи', 'suix_uk_titles', 'suix_actors_menu'],
+        'stylish_ui_special': ['#Шапка й меню',
+            '#Годинник', 'lampa_style_clock',
+            'suix_h1', 'suix_hol_style', 'suix_hol_lead', 'suix_hol_force',
+            '#Пошук у шапці', 'sui_ai_lens', 'sui_ai_lens_voice',
+            'sui3_h3', 'sui3_eps', 'sui3_eps_now'],
+        'stylish_ui_info': ['#Пристрій і обслуговування',
+            'sui3_dev_btn', 'interface_mod_new_tmdb_api_key',
+            '#Кеш', 'sui_mem_clear', 'lampa_style_clear']
+    };
+    // підписи головного меню і заголовки розділів
+    var RG_NAMES = {
+        stylish_ui_open_look: ['1. Сторінка фільму', 'Назва й лого, рейтинги, розміщення, кнопки, студії, Uator, сяйво'],
+        sui_go_posters: ['2. Постери', 'Мітки на постерах, доріжки, нижня панель, серіали'],
+        suix_go: ['3. Торенти й онлайн', 'Бейджі й прапори озвучки, кольори списку, моя озвучка, польська'],
+        stylish_ui_open_styles: ['4. Стилі', null],
+        sui_go_ai: ['5. Пошук', 'Розумний пошук, ключ Gemini, клавіатура, українські назви, особи'],
+        sui3_go: ['6. Шапка й меню', 'Годинник, святкова іконка, лінза й мікрофон, нові серії'],
+        stylish_ui_open_info: ['7. Пристрій і обслуговування', 'Свій стиль на пристрої, ключ TMDB, очищення кешу']
+    };
+    function rgTitle(comp, text) {
+        var name = 'sui_rg_' + comp + '_' + text.replace(/[^a-zA-Zа-яіїєґА-ЯІЇЄҐ0-9]+/g, '_');
+        return { component: comp, param: { name: name, type: 'title' }, field: { name: text }, __kgRg: 1 };
+    }
+    var rgTitles = {};
+    function reorgMenu() {
+        var all; try { all = Lampa.SettingsApi.allParams(); } catch (e) { return; }
+        if (!all) return;
+        var comps = Object.keys(RG), pool = {}, seen = [];
+        comps.forEach(function (c) {
+            (all[c] || []).forEach(function (p) {
+                if (!p || !p.param || p.__kgRg) return;
+                if (!p.__kgOrig) p.__kgOrig = c;
+                if (!pool[p.param.name]) { pool[p.param.name] = p; seen.push(p); }
+            });
+        });
+        if (!seen.length) return;
+        var used = {}, out = {};
+        comps.forEach(function (c) {
+            out[c] = [];
+            RG[c].forEach(function (k) {
+                if (k.charAt(0) === '#') {
+                    var key = c + k; if (!rgTitles[key]) rgTitles[key] = rgTitle(c, k.slice(1));
+                    out[c].push(rgTitles[key]); return;
+                }
+                var p = pool[k]; if (!p || used[k]) return;
+                used[k] = 1; p.component = c; out[c].push(p);
+            });
+        });
+        // нові чи невідомі пункти лишаються у своєму розділі, в кінці
+        seen.forEach(function (p) { if (used[p.param.name]) return; var c = p.__kgOrig; p.component = c; out[c].push(p); used[p.param.name] = 1; });
+        // заголовок, після якого немає жодного пункту, не показуємо
+        comps.forEach(function (c) {
+            var l = out[c], res = [];
+            for (var i = 0; i < l.length; i++) {
+                // заголовок без жодного пункту під ним не показуємо (крім першого — назви розділу)
+                if (l[i].param.type === 'title' && i > 0) {
+                    var next = l[i + 1];
+                    if (!next || next.param.type === 'title') continue;
+                }
+                res.push(l[i]);
+            }
+            all[c] = res;
+        });
+        (all.stylish_ui || []).forEach(function (p) {
+            var n = RG_NAMES[p.param.name]; if (!n) return;
+            p.field = p.field || {}; p.field.name = n[0]; if (n[1] !== null) p.field.description = n[1];
+        });
+    }
+    function reorgStart() {
+        try {
+            var orig = Lampa.Settings.create;
+            if (orig && !orig.__kgRg) {
+                Lampa.Settings.create = function () { try { reorgMenu(); } catch (e) { } return orig.apply(this, arguments); };
+                Lampa.Settings.create.__kgRg = 1;
+            }
+            Lampa.Settings.listener.follow('open', function () { try { reorgMenu(); } catch (e) { } });
+        } catch (e) { }
+        [0, 1500, 5000].forEach(function (t) { setTimeout(function () { try { reorgMenu(); } catch (e) { } }, t); });
+    }
+
     function start() {
         homeTorr();
         injectCss();
@@ -1157,6 +1262,7 @@
         setTimeout(function () { try { aiKeySync(); } catch (e) { } }, 4000);
         setTimeout(holRender, 1500);
         setInterval(holRender, 30 * 60 * 1000);
+        reorgStart();
     }
 
     if (window.appready) start();
