@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12081651';
+    var SUI_VERSION = '3.0.12081658';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3311,7 +3311,7 @@
         { k: 'uat', n: 'Значки UA (Uator)', sel: '.sui-uat' },
         { k: 'details', n: 'Тривалість і жанри', sel: '.full-start-new__details' },
         { k: 'react', n: 'Реакції', sel: '.full-start-new__reactions' },
-        { k: 'descr', n: 'Детально (коли воно в колонці)', sel: '.sui-dt' },
+        { k: 'descr', n: 'Детально (коли воно в колонці)', sel: '.sui-dt:not(.sui-dt-meta)' },
         { k: 'btns', n: 'Кнопки', sel: '.full-start-new__buttons' }
     ];
     function miCss() {
@@ -3329,6 +3329,9 @@
             var sel = b.sel.split(',').map(function (x) { return R + '>' + x; }).join(',');
             css += v === 'hide' ? sel + '{display:none!important}' : sel + '{order:' + (parseInt(v, 10) || i + 1) + '}';
         });
+        // дата/країни з «Детально» завжди одразу під кнопками
+        var bo = parseInt(S('mi_btns', '10'), 10) || 10;
+        css += R + '>.sui-dt-meta{order:' + (S('mi_btns', '10') === 'hide' ? 99 : bo) + '}';
         return css;
     }
 
