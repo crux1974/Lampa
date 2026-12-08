@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12081343';
+    var SUI_VERSION = '3.0.12081352';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3322,7 +3322,13 @@
         css += R + '{display:flex!important;flex-direction:column!important;align-items:' + ai + '!important;text-align:' + al + '!important;gap:' + gap + '}';
         css += R + '>*{margin-left:0;margin-right:0}' + R + '>.kg-mx-sys{order:-1}';
         if (w !== 'auto') css += R + '{width:' + w + '!important;max-width:' + w + '!important;flex:0 0 auto!important}';
-        css += '.full-start-new__body{justify-content:' + ({ left: 'flex-start', center: 'center', right: 'flex-end' }[pos] || 'flex-start') + '!important}';
+        // положення блоку: 9 точок (зліва/центр/справа × зверху/центр/знизу); старі «left/center/right» — лише по горизонталі
+        var LEG = { left: 'bl', center: 'bc', right: 'br' }, p9 = LEG[pos] || pos;
+        var HZ = { l: 'flex-start', c: 'center', r: 'flex-end' }, VT = { t: 'flex-start', c: 'center', b: 'flex-end' };
+        var v = p9.charAt(0), h = p9.charAt(1);
+        css += '.full-start-new__body{justify-content:' + (HZ[h] || 'flex-start') + '!important}';
+        if (h !== 'l') css += R + '{flex-grow:0!important}';
+        if (!LEG[pos]) css += '.full-start-new__body{align-items:' + (VT[v] || 'flex-end') + '!important;min-height:calc(100vh - 10em)}';
         if (al !== 'left') css += R + ' .full-start-new__rate-line,' + R + ' .full-start-new__buttons,' + R + ' .sui-studios,' + R + ' .sui-rates,' + R + ' .full-start-new__reactions,' + R + ' .full-start-new__details>div>div{justify-content:' + ai + '!important}';
         MI_BLOCKS.forEach(function (b, i) {
             var v = String(S('mi_' + b.k, String(i + 1)));
@@ -4843,7 +4849,11 @@
         ttl(MINFO, 'mi_head', 'Інформація про фільм');
         if (styleIs('appletv') || styleIs('cardify')) ttl(MINFO, 'mi_hidden', 'Зараз розміщення задає активний стиль (розділ 3) — ці налаштування не діють');
         trg(MINFO, 'mi_on', 'Власне розміщення', 'Увімкніть, щоб змінити порядок і вигляд блоків на сторінці фільму', false);
-        sel(MINFO, 'mi_pos', 'Де стоїть блок інформації', 'Положення на екрані', { left: 'Зліва', center: 'По центру', right: 'Справа' }, 'left');
+        sel(MINFO, 'mi_pos', 'Де стоїть блок інформації', 'Положення на екрані', {
+            left: 'Зліва (як у Lampa)', tl: 'Зліва зверху', cl: 'Зліва по центру', bl: 'Зліва знизу',
+            tc: 'По центру зверху', cc: 'По центру', bc: 'По центру знизу',
+            tr: 'Справа зверху', cr: 'Справа по центру', br: 'Справа знизу'
+        }, 'left');
         sel(MINFO, 'mi_align', 'Вирівнювання тексту', '', { left: 'Зліва', center: 'По центру', right: 'Справа' }, 'left');
         sel(MINFO, 'mi_width', 'Ширина блоку', '', WIDTHS, 'auto');
         sel(MINFO, 'mi_gap', 'Відстань між рядками', '', sizes(['0px', '0.2em', '0.4em', '0.6em', '0.8em', '1em', '1.5em']), '0.4em');
