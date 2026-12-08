@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12081639';
+    var SUI_VERSION = '3.0.12081651';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3960,7 +3960,9 @@
         }
         var esc = function (t) { return String(t || '').replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
         var html = '<div class="sui-dt sui-dt--' + pos + ' sui-dt--bg-' + S('dt_bg', 'dark') + '">';
-        if (on('dt_title')) html += '<div class="sui-dt__h">Детально</div>';
+        var metaBtns = S('dt_meta', 'buttons') === 'buttons';
+        // заголовок «Детально» іде разом із датою/країнами під кнопки
+        if (on('dt_title') && !metaBtns) html += '<div class="sui-dt__h">Детально</div>';
         var txt = $.trim(orig.find('.full-descr__text').first().text());
         if (on('dt_text') && txt) html += '<div class="sui-dt__t">' + esc(txt) + '</div>';
         var rows = '';
@@ -3973,9 +3975,15 @@
             if (!on(k)) return;
             rows += '<div class="sui-dt__c"><div class="sui-dt__n">' + esc(n) + '</div><div class="sui-dt__b">' + esc(b) + '</div></div>';
         });
-        if (rows) html += '<div class="sui-dt__i">' + rows + '</div>';
+        if (rows && !metaBtns) html += '<div class="sui-dt__i">' + rows + '</div>';
         html += '</div>';
         var box = $(html);
+        root.find('.sui-dt-meta').remove();
+        if (rows && metaBtns) {
+            // дата релізу, бюджет і країни — рядком під кнопками
+            var bt = root.find('.full-start-new__buttons').first();
+            if (bt.length) $('<div class="sui-dt sui-dt-meta">' + (on('dt_title') ? '<div class="sui-dt__h">Детально</div>' : '') + '<div class="sui-dt__i">' + rows + '</div></div>').insertAfter(bt);
+        }
         if (pos === 'col') {
             var right = root.find('.full-start-new__right').first();
             var btns = right.children('.full-start-new__buttons').first();
@@ -3984,6 +3992,13 @@
             var hero = root.find('.full-start-new').first();
             if (!hero.length) return;
             hero.append(box);
+            if (pos.charAt(0) === 't') {
+                var top0 = root.find('.full-start-new__right').first();
+                try {
+                    var hr = hero[0].getBoundingClientRect(), rr = (top0.length ? top0 : hero)[0].getBoundingClientRect();
+                    box[0].style.top = 'calc(' + Math.max(0, Math.round(rr.top - hr.top)) + 'px + ' + S('dt_y', '0px') + ')';
+                } catch (e) { }
+            }
         }
         if (on('dt_hide')) {
             var line = orig.closest('.items-line');
@@ -3995,7 +4010,7 @@
     function dtCss() {
         var pos = S('dt_pos', 'bottom');
         if (pos === 'bottom' || styleIs('appletv') || styleIs('cardify')) return '';
-        var x = S('dt_x', '3em'), y = S('dt_y', '6em'), w = S('dt_w', '35vw'), fs = S('dt_size', '1em'), ln = String(S('dt_lines', '6'));
+        var x = S('dt_x', '3em'), y = S('dt_y', '0px'), w = S('dt_w', '35vw'), fs = S('dt_size', '1em'), ln = String(S('dt_lines', '6'));
         var css = '.full-start-new{position:relative}.sui-dt-orig-hide{display:none!important}' +
             '.sui-dt{font-size:' + fs + ';line-height:1.45;color:rgba(255,255,255,.88);box-sizing:border-box;z-index:4}' +
             '.sui-dt--bg-dark{background:rgba(0,0,0,.55);padding:1em 1.2em;border-radius:.8em}' +
@@ -4004,7 +4019,9 @@
             '.sui-dt__h{font-size:1.25em;font-weight:700;margin-bottom:.4em}' +
             '.sui-dt__t' + (ln === 'all' ? '{}' : '{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:' + ln + ';overflow:hidden}') +
             '.sui-dt__i{display:flex;flex-wrap:wrap;gap:.4em 1.8em;margin-top:.7em}' +
-            '.sui-dt__n{opacity:.6;font-size:.85em}.sui-dt__b{font-weight:600}';
+            '.sui-dt__n{opacity:.6;font-size:.85em}.sui-dt__b{font-weight:600}' +
+            '.sui-dt.sui-dt-meta{position:static!important;transform:none!important;width:auto!important;background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:0!important;padding:0!important;margin:.7em 0 0!important;text-shadow:0 1px 4px rgba(0,0,0,.9)}' +
+            '.sui-dt-meta .sui-dt__i{margin-top:0}';
         if (pos === 'col') return css + '.sui-dt{width:' + (w === 'auto' ? '100%' : w) + ';max-width:100%;margin:.6em 0}';
         var P2 = {
             tl: 'top:' + y + ';left:' + x, tc: 'top:' + y + ';left:50%;transform:translateX(-50%)', tr: 'top:' + y + ';right:' + x,
@@ -4062,6 +4079,7 @@
         document.documentElement.className += ' sui-style-' + st.id;
         try { if (document.body) document.body.classList.add('sui-style-' + st.id); } catch (e) { }
         var url = effectiveUrl(st);
+        if (/crux1974\.github\.io/.test(url)) url += (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + Math.floor(Date.now() / 6e5);
         window.__sui_style_url = url;
         try {
             var sc = document.createElement('script');
@@ -4860,13 +4878,14 @@
             bl: 'Зліва знизу', bc: 'По центру знизу', br: 'Справа знизу'
         }, 'bottom');
         sel(MINFO, 'dt_x', 'Відступ від краю (збоку)', '', MLEFT, '3em');
-        sel(MINFO, 'dt_y', 'Відступ від краю (зверху / знизу)', '', sizes(['0px', '1em', '2em', '3em', '4em', '6em', '8em', '10em', '5vh', '10vh', '15vh', '20vh', '30vh']), '6em');
+        sel(MINFO, 'dt_y', 'Відступ від краю (зверху / знизу)', '', sizes(['0px', '1em', '2em', '3em', '4em', '6em', '8em', '10em', '5vh', '10vh', '15vh', '20vh', '30vh']), '0px');
         sel(MINFO, 'dt_w', 'Ширина', '', sizes(['auto', '20vw', '25vw', '30vw', '35vw', '40vw', '45vw', '50vw', '60vw', '70vw', '90vw']), '35vw');
         sel(MINFO, 'dt_size', 'Розмір тексту', '', sizes(['0.7em', '0.8em', '0.9em', '1em', '1.1em', '1.2em', '1.4em']), '1em');
         sel(MINFO, 'dt_lines', 'Рядків опису', 'Решту можна прочитати внизу сторінки', { '3': '3', '4': '4', '6': '6', '8': '8', '12': '12', all: 'Увесь текст' }, '6');
         sel(MINFO, 'dt_bg', 'Підкладка', '', { dark: 'Темна', glass: 'Скло (розмиття)', none: 'Без підкладки' }, 'dark');
         trg(MINFO, 'dt_title', 'Заголовок «Детально»', '', true);
         trg(MINFO, 'dt_text', 'Опис', '', true);
+        sel(MINFO, 'dt_meta', 'Дата релізу, бюджет, країни', 'Де показувати ці рядки', { buttons: 'Під кнопками (Онлайн…)', panel: 'У блоці «Детально»' }, 'buttons');
         trg(MINFO, 'dt_date', 'Дата релізу', '', true);
         trg(MINFO, 'dt_budget', 'Бюджет', '', true);
         trg(MINFO, 'dt_country', 'Країни', '', true);
