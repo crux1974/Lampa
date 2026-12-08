@@ -53,6 +53,9 @@
         H + '.full-descr__text{font-family:' + MONO + ';color:#79c991!important;border-left:3px solid ' + G + ';padding-left:1em}',
         H + '.full-descr__tag{border-radius:0!important;font-family:' + MONO + '}',
         H + '.full-descr__tag.focus{background:' + G + '!important;color:#001a08!important}',
+        H + '.sui-dt{font-family:' + MONO + '!important;color:' + GM + '!important;border-left:3px solid ' + G + ';border-radius:0!important;background:rgba(0,15,5,.65)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}',
+        H + '.sui-dt__h{color:' + G + ';text-shadow:0 0 .4em rgba(0,255,102,.6)}',
+        H + '.sui-dt__n{color:' + GS + ';opacity:1!important}',
         H + '.items-line__title{font-family:' + MONO + ';color:' + G + '!important}'
     ].join('\n');
 

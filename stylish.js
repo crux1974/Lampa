@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12081330';
+    var SUI_VERSION = '3.0.12081343';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3311,6 +3311,7 @@
         { k: 'uat', n: 'Значки UA (Uator)', sel: '.sui-uat' },
         { k: 'details', n: 'Тривалість і жанри', sel: '.full-start-new__details' },
         { k: 'react', n: 'Реакції', sel: '.full-start-new__reactions' },
+        { k: 'descr', n: 'Детально (коли воно в колонці)', sel: '.sui-dt' },
         { k: 'btns', n: 'Кнопки', sel: '.full-start-new__buttons' }
     ];
     function miCss() {
@@ -3434,6 +3435,7 @@
         css += rateCss();
         css += crownCss();
         css += miCss();
+        css += dtCss();
         el.textContent = css;
     }
 
@@ -3939,6 +3941,78 @@
         }).observe(document.body, { childList: true, subtree: true });
     }
 
+    /* ---- «Детально» (опис, дата релізу, бюджет, країни): перенесення в будь-яке місце сторінки ---- */
+    var dtLast = null;
+    function applyDt(root, tries) {
+        if (!root || !root.length) return;
+        dtLast = root;
+        root.find('.sui-dt').remove();
+        root.find('.sui-dt-orig-hide').removeClass('sui-dt-orig-hide');
+        root.find('.sui-dt-sel').addClass('selector').removeClass('sui-dt-sel');
+        var pos = S('dt_pos', 'bottom');
+        if (pos === 'bottom' || styleIs('appletv')) return;
+        var orig = root.find('.full-descr').first();
+        if (!orig.length) {
+            // блок «Детально» Lampa домальовує трохи пізніше
+            if ((tries || 0) < 12) setTimeout(function () { if (dtLast === root) applyDt(root, (tries || 0) + 1); }, 400);
+            return;
+        }
+        var esc = function (t) { return String(t || '').replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+        var html = '<div class="sui-dt sui-dt--' + pos + ' sui-dt--bg-' + S('dt_bg', 'dark') + '">';
+        if (on('dt_title')) html += '<div class="sui-dt__h">Детально</div>';
+        var txt = $.trim(orig.find('.full-descr__text').first().text());
+        if (on('dt_text') && txt) html += '<div class="sui-dt__t">' + esc(txt) + '</div>';
+        var rows = '';
+        orig.find('.full-descr__info').each(function () {
+            var el = $(this);
+            if (el.hasClass('hide') || el.css('display') === 'none') return;
+            var n = $.trim(el.find('.full-descr__info-name').text()), b = $.trim(el.find('.full-descr__info-body').text());
+            if (!b) return;
+            var k = el.hasClass('full--budget') ? 'dt_budget' : el.hasClass('full--countries') ? 'dt_country' : 'dt_date';
+            if (!on(k)) return;
+            rows += '<div class="sui-dt__c"><div class="sui-dt__n">' + esc(n) + '</div><div class="sui-dt__b">' + esc(b) + '</div></div>';
+        });
+        if (rows) html += '<div class="sui-dt__i">' + rows + '</div>';
+        html += '</div>';
+        var box = $(html);
+        if (pos === 'col') {
+            var right = root.find('.full-start-new__right').first();
+            var btns = right.children('.full-start-new__buttons').first();
+            if (btns.length) box.insertBefore(btns); else right.append(box);
+        } else {
+            var hero = root.find('.full-start-new').first();
+            if (!hero.length) return;
+            hero.append(box);
+        }
+        if (on('dt_hide')) {
+            var line = orig.closest('.items-line');
+            (line.length ? line : orig).addClass('sui-dt-orig-hide');
+            // прихований опис не має ловити фокус пульта
+            (line.length ? line : orig).find('.selector').addClass('sui-dt-sel').removeClass('selector');
+        }
+    }
+    function dtCss() {
+        var pos = S('dt_pos', 'bottom');
+        if (pos === 'bottom') return '';
+        var x = S('dt_x', '3em'), y = S('dt_y', '6em'), w = S('dt_w', '35vw'), fs = S('dt_size', '1em'), ln = String(S('dt_lines', '6'));
+        var css = '.full-start-new{position:relative}.sui-dt-orig-hide{display:none!important}' +
+            '.sui-dt{font-size:' + fs + ';line-height:1.45;color:rgba(255,255,255,.88);box-sizing:border-box;z-index:4}' +
+            '.sui-dt--bg-dark{background:rgba(0,0,0,.55);padding:1em 1.2em;border-radius:.8em}' +
+            '.sui-dt--bg-glass{background:rgba(255,255,255,.1);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.18);padding:1em 1.2em;border-radius:.8em}' +
+            '.sui-dt--bg-none{text-shadow:0 1px 4px rgba(0,0,0,.9)}' +
+            '.sui-dt__h{font-size:1.25em;font-weight:700;margin-bottom:.4em}' +
+            '.sui-dt__t' + (ln === 'all' ? '{}' : '{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:' + ln + ';overflow:hidden}') +
+            '.sui-dt__i{display:flex;flex-wrap:wrap;gap:.4em 1.8em;margin-top:.7em}' +
+            '.sui-dt__n{opacity:.6;font-size:.85em}.sui-dt__b{font-weight:600}';
+        if (pos === 'col') return css + '.sui-dt{width:' + (w === 'auto' ? '100%' : w) + ';max-width:100%;margin:.6em 0}';
+        var P2 = {
+            tl: 'top:' + y + ';left:' + x, tc: 'top:' + y + ';left:50%;transform:translateX(-50%)', tr: 'top:' + y + ';right:' + x,
+            cl: 'top:50%;left:' + x + ';transform:translateY(-50%)', cr: 'top:50%;right:' + x + ';transform:translateY(-50%)',
+            bl: 'bottom:' + y + ';left:' + x, bc: 'bottom:' + y + ';left:50%;transform:translateX(-50%)', br: 'bottom:' + y + ';right:' + x
+        };
+        return css + '.sui-dt{position:absolute;width:' + (w === 'auto' ? '35vw' : w) + ';' + (P2[pos] || P2.tr) + '}';
+    }
+
     function onFullLook(e) {
         var m = e.data && e.data.movie;
         if (!m || !m.id) return;
@@ -3946,6 +4020,7 @@
         applyLogo(root, m);
         applyUatorFull(root, m);
         applyXTitle(root);
+        try { applyDt(root); } catch (er) { }
         try { applyRateLogos(root); } catch (e) { }
         [1500, 4000].forEach(function (t) { setTimeout(function () { try { applyRateLogos(root); } catch (e) { } }, t); });
         if (on('studios')) tmdbFull(m, function (d) { applyStudios(root, m, d); });
@@ -4775,9 +4850,30 @@
         ttl(MINFO, 'mi_order_head', 'Порядок блоків (1 — найвище)');
         var ORD = { hide: 'Сховати' }; for (var oi = 1; oi <= MI_BLOCKS.length; oi++) ORD[String(oi)] = String(oi);
         MI_BLOCKS.forEach(function (b, i) { sel(MINFO, 'mi_' + b.k, b.n, '', ORD, String(i + 1)); });
+        ttl(MINFO, 'dt_head', 'Детально (опис, дата, бюджет, країни)');
+        sel(MINFO, 'dt_pos', 'Де показувати «Детально»', 'Перенести блок на перший екран у будь-яке місце', {
+            bottom: 'Внизу сторінки (стандартно)', col: 'У колонці інформації (над кнопками)',
+            tl: 'Зліва зверху', tc: 'По центру зверху', tr: 'Справа зверху',
+            cl: 'Зліва по центру', cr: 'Справа по центру',
+            bl: 'Зліва знизу', bc: 'По центру знизу', br: 'Справа знизу'
+        }, 'bottom');
+        sel(MINFO, 'dt_x', 'Відступ від краю (збоку)', '', MLEFT, '3em');
+        sel(MINFO, 'dt_y', 'Відступ від краю (зверху / знизу)', '', sizes(['0px', '1em', '2em', '3em', '4em', '6em', '8em', '10em', '5vh', '10vh', '15vh', '20vh', '30vh']), '6em');
+        sel(MINFO, 'dt_w', 'Ширина', '', sizes(['auto', '20vw', '25vw', '30vw', '35vw', '40vw', '45vw', '50vw', '60vw', '70vw', '90vw']), '35vw');
+        sel(MINFO, 'dt_size', 'Розмір тексту', '', sizes(['0.7em', '0.8em', '0.9em', '1em', '1.1em', '1.2em', '1.4em']), '1em');
+        sel(MINFO, 'dt_lines', 'Рядків опису', 'Решту можна прочитати внизу сторінки', { '3': '3', '4': '4', '6': '6', '8': '8', '12': '12', all: 'Увесь текст' }, '6');
+        sel(MINFO, 'dt_bg', 'Підкладка', '', { dark: 'Темна', glass: 'Скло (розмиття)', none: 'Без підкладки' }, 'dark');
+        trg(MINFO, 'dt_title', 'Заголовок «Детально»', '', true);
+        trg(MINFO, 'dt_text', 'Опис', '', true);
+        trg(MINFO, 'dt_date', 'Дата релізу', '', true);
+        trg(MINFO, 'dt_budget', 'Бюджет', '', true);
+        trg(MINFO, 'dt_country', 'Країни', '', true);
+        trg(MINFO, 'dt_hide', 'Прибрати знизу після перенесення', 'Щоб опис не повторювався', true);
+
         btn(MINFO, 'mi_reset', 'Скинути як було', 'Стандартний порядок і вигляд', function () {
             setS('mi_on', false); setS('mi_pos', 'left'); setS('mi_align', 'left'); setS('mi_width', 'auto'); setS('mi_gap', '0.4em');
             MI_BLOCKS.forEach(function (b, i) { setS('mi_' + b.k, String(i + 1)); });
+            setS('dt_pos', 'bottom');
             lookCss();
             Lampa.Noty.show('Розміщення скинуто');
             open(MINFO);
@@ -4920,6 +5016,7 @@
             var n = String(e.name || '');
             if (n.indexOf(P) !== 0) return;
             lookCss();
+            if (/^sui_dt_/.test(n) && dtLast) { try { applyDt(dtLast); } catch (er) { } }
             if (/^sui_(bot_|native_vote|uator)/.test(n)) refreshCards();
             if (n === 'sui_ai_lens') aiLens();
         });
