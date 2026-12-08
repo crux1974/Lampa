@@ -1,6 +1,6 @@
 /* Заставка «Каганець UA» (стиль іконки, «Пушка» без рамки):
- * сталеві 3D-літери КАГАНЕЦЬ з розжареними краями → три кулі (розпечені дірки) → ядро розносить літери в 3D,
- * вони збираються → загоряється вогняна «U» і електрична «A», іскри, «Підготовка…».
+ * сталеві 3D-літери КАГАНЕЦЬ з розжареними краями → три постріли (трасер, дірка, дим): влучені літери відлітають,
+ * потім розлітається решта і всі збираються → загоряється вогняна «U» і електрична «A», іскри, «Підготовка…».
  * Ховається, коли Lampa готова і анімація відіграла (не довше 20 с). Вимкнути: localStorage.kg_splash_off = '1'. */
 (function () {
     'use strict';
@@ -10,6 +10,7 @@
     window.KG3_NOFRAME = window.KG3_NOFRAME !== false;
     // Полегшена версія для телевізорів і приставок: той самий вигляд, без важких тіней/3D, менше іскор — щоб ішло плавно
     var UA = navigator.userAgent || '', LITE = /Web0S|webOS|Tizen|SMART-TV|SmartTV|NetCast|BRAVIA|AFT|Android TV/i.test(UA) || (/Android/i.test(UA) && !/Mobile/i.test(UA));
+    try { if (localStorage.getItem('kg_splash_auto_lite') === '1') LITE = true; } catch (e) { }
     try { var lo = localStorage.getItem('kg_splash_lite'); if (lo === '1') LITE = true; if (lo === '0') LITE = false; } catch (e) { }
 
     // Кутасті «металеві» гліфи (висота 100), з шипами вгорі/внизу
@@ -55,7 +56,7 @@
         '.kg3-stage{position:absolute;left:50%;top:44%;width:100vmin;height:64vmin;margin:-32vmin 0 0 -50vmin;-webkit-perspective:900px;perspective:900px}',
         '.kg3-tilt{position:absolute;left:0;top:0;right:0;bottom:0;-webkit-transform-style:preserve-3d;transform-style:preserve-3d}',
         '.kg3-plate{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}',
-        '.kg3-title{position:absolute;left:0;right:0;top:13%;text-align:center;white-space:nowrap;font-size:16vmin;line-height:1}',
+        '.kg3-title{position:absolute;left:0;right:0;top:13%;overflow:visible;text-align:center;white-space:nowrap;font-size:18vmin;line-height:1}',
         '.kg3-l{display:inline-block;vertical-align:bottom;margin:0 -.045em;-webkit-filter:drop-shadow(0 .06em .06em rgba(0,0,0,.9));filter:drop-shadow(0 .06em .06em rgba(0,0,0,.9))}',
         '.kg3-l.lit .kg3-glow{opacity:1}.kg3-l.lit .kg3-edge{opacity:.95}',
         '.kg3-l.lit{-webkit-filter:drop-shadow(0 0 .1em rgba(255,110,20,.9)) drop-shadow(0 .06em .06em rgba(0,0,0,.9));filter:drop-shadow(0 0 .1em rgba(255,110,20,.9)) drop-shadow(0 .06em .06em rgba(0,0,0,.9))}',
@@ -69,9 +70,17 @@
         '.kg3-st{position:absolute;left:0;right:0;top:calc(44% + 35vmin);text-align:center;color:#e9ecf1;font:500 3vmin/1.3 Roboto,"Segoe UI",Arial,sans-serif;opacity:0}',
         '.kg3-bar{position:absolute;left:32%;right:32%;top:calc(44% + 41vmin);height:.5vmin;min-height:3px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden;opacity:0}',
         '.kg3-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff7a1a,#ffd23a 60%,#3aa0ff)}',
-        '.kg3-hole{position:absolute;width:14vmin;height:14vmin;margin:-7vmin 0 0 -7vmin;pointer-events:none}',
+        '.kg3-hole{position:absolute;width:18vmin;height:18vmin;margin:-9vmin 0 0 -9vmin;pointer-events:none}',
         '.kg3-ball{position:absolute;width:7vmin;height:7vmin;margin:-3.5vmin 0 0 -3.5vmin;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9aa1aa,#2a2d33 45%,#050506 75%)}',
         '.kg3-fb{position:absolute;width:34vmin;height:34vmin;margin:-17vmin 0 0 -17vmin;border-radius:50%;background:radial-gradient(circle,#fff 0 10%,#ffe27a 22%,#ff8c00 40%,rgba(200,40,0,.7) 58%,transparent 72%);pointer-events:none}',
+        '.kg3-l,.kg3-h,.kg3-sp,.kg3-smk,.kg3-wave,.kg3-tr,.kg3-mz{will-change:transform,opacity;-webkit-backface-visibility:hidden;backface-visibility:hidden}',
+        '#kg-splash.kg-lite .kg3-smk{display:none}',
+        '.kg3-tr{position:absolute;height:.45vmin;min-height:2px;transform-origin:0 50%;border-radius:2px;background:linear-gradient(90deg,rgba(255,200,120,0),#fff3c8 70%,#ffd27a);box-shadow:0 0 1vmin #ffb040;pointer-events:none}',
+        '.kg3-mz{position:absolute;width:16vmin;height:10vmin;margin:-5vmin 0 0 -8vmin;border-radius:50%;background:radial-gradient(ellipse,#fff 0 12%,#ffe27a 25%,#ff8c00 45%,rgba(255,60,0,.4) 60%,transparent 72%);pointer-events:none}',
+        '.kg3-smk{position:absolute;width:9vmin;height:9vmin;margin:-4.5vmin 0 0 -4.5vmin;border-radius:50%;background:radial-gradient(circle,rgba(150,150,160,.45),rgba(90,90,100,.2) 45%,transparent 70%);pointer-events:none}',
+        '.kg3-wave{position:absolute;width:20vmin;height:20vmin;margin:-10vmin 0 0 -10vmin;border-radius:50%;border:.8vmin solid rgba(255,190,90,.9);box-shadow:0 0 3vmin rgba(255,120,20,.8),inset 0 0 2vmin rgba(255,160,60,.6);pointer-events:none}',
+        '.kg3-glint{position:absolute;top:0;bottom:0;width:18%;background:linear-gradient(100deg,transparent,rgba(255,220,160,.55),transparent);mix-blend-mode:screen;pointer-events:none}',
+        '#kg-splash.kg-lite .kg3-tr,#kg-splash.kg-lite .kg3-wave{box-shadow:none}',
         '.kg3-flash{position:absolute;left:0;top:0;right:0;bottom:0;background:#fff;pointer-events:none}',
         '#kg-splash.kg-lite .kg3-l,#kg-splash.kg-lite .kg3-l.lit,#kg-splash.kg-lite .kg3-h.on.u,#kg-splash.kg-lite .kg3-h.on.a,#kg-splash.kg-lite .kg3-glow,#kg-splash.kg-lite .kg3-hole circle,#kg-splash.kg-lite .kg3-zap path{-webkit-filter:none!important;filter:none!important}',
         '#kg-splash.kg-lite .kg3-sp{box-shadow:none;background:#ffcf6a}',
@@ -122,14 +131,19 @@
     }
     function pos(n) { var r = n.getBoundingClientRect(), s = root.getBoundingClientRect(); return [r.left - s.left + r.width / 2, r.top - s.top + r.height / 2, r.width, r.height]; }
 
+    var SPN = 0;
     function sparks(x, y, n, spread, up) {
+        if (!root) return;
         if (LITE) n = Math.ceil(n / 3);
+        n = Math.min(n, (LITE ? 40 : 140) - SPN);
         for (var i = 0; i < n; i++) (function () {
+            SPN++;
             var p = document.createElement('i'); p.className = 'kg3-sp'; p.style.left = x + 'px'; p.style.top = y + 'px'; root.appendChild(p);
             var a = R(0, 6.283), v = R(.3, 1) * spread, dx = Math.cos(a) * v, dy = Math.sin(a) * v - (up || 0), g = R(60, 160), T = R(500, 1100);
             done(A(p, [{ opacity: 1, transform: 'translate(0,0) scale(1)' },
                 { opacity: 1, transform: 'translate(' + (dx * .6).toFixed(0) + 'px,' + (dy * .6 + g * .3).toFixed(0) + 'px) scale(.9)', offset: .5 },
                 { opacity: 0, transform: 'translate(' + dx.toFixed(0) + 'px,' + (dy + g).toFixed(0) + 'px) scale(.4)' }], { duration: T, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'both' }), p);
+            setTimeout(function () { SPN--; }, T + 50);
         })();
     }
     function cornerSparks() {
@@ -238,33 +252,93 @@
         setTimeout(function () { rm(h); }, 2700);
         sparks(x, y, 18, 100, 30); shake(5);
     }
+    // постріл: спалах дула за правим краєм, трасер до цілі, дірка, дим, віддача літери
+    function shot(x, y, letter) {
+        var r = root.getBoundingClientRect(), mx = r.width + 10, my = y + R(-r.height * .25, r.height * .1);
+        var mz = document.createElement('i'); mz.className = 'kg3-mz'; mz.style.left = (mx - 20) + 'px'; mz.style.top = my + 'px'; root.appendChild(mz);
+        done(A(mz, [{ opacity: 1, transform: 'scale(.6)' }, { opacity: 0, transform: 'scale(1.3)' }], { duration: 140, fill: 'both' }), mz);
+        var dx = x - mx, dy = y - my, len = Math.sqrt(dx * dx + dy * dy), ang = Math.atan2(dy, dx) * 180 / Math.PI;
+        var tr = document.createElement('i'); tr.className = 'kg3-tr'; tr.style.left = mx + 'px'; tr.style.top = my + 'px'; tr.style.width = len + 'px';
+        tr.style.transform = 'rotate(' + ang.toFixed(1) + 'deg) scaleX(0)'; root.appendChild(tr);
+        done(A(tr, [{ transform: 'rotate(' + ang.toFixed(1) + 'deg) scaleX(0)', opacity: 1 }, { transform: 'rotate(' + ang.toFixed(1) + 'deg) scaleX(1)', opacity: 1, offset: .55 }, { transform: 'rotate(' + ang.toFixed(1) + 'deg) scaleX(1)', opacity: 0 }], { duration: 160, fill: 'both' }), tr);
+        setTimeout(function () {
+            if (!root) return;
+            hole(x, y);
+            var sm = document.createElement('i'); sm.className = 'kg3-smk'; sm.style.left = x + 'px'; sm.style.top = y + 'px'; root.appendChild(sm);
+            done(A(sm, [{ opacity: 0, transform: 'translate(0,0) scale(.4)' }, { opacity: 1, transform: 'translate(0,-2vmin) scale(1)', offset: .25 }, { opacity: 0, transform: 'translate(' + R(-3, 3).toFixed(1) + 'vmin,-12vmin) scale(2.2)' }], { duration: 1600, easing: 'ease-out', fill: 'both' }), sm);
+            if (letter) fly(letter, 1.4);
+        }, 90);
+    }
+    // літера відлітає від удару: обертання, віддалення; лишається там до повернення
+    function fly(l, k) {
+        if (l.__out) return; l.__out = true;
+        var dx = R(-1, 1) * 38 * k - 18, dy = R(-1, .6) * 30 * k, rz = R(-1, 1) * 420, tz = R(150, 450);
+        l.__to = LITE ? 'translate(' + dx.toFixed(0) + 'vw,' + dy.toFixed(0) + 'vh) rotate(' + rz.toFixed(0) + 'deg) scale(' + (1 + tz / 600).toFixed(2) + ')'
+            : 'translate3d(' + dx.toFixed(0) + 'vw,' + dy.toFixed(0) + 'vh,' + tz.toFixed(0) + 'px) rotateZ(' + rz.toFixed(0) + 'deg) rotateX(' + R(-160, 160).toFixed(0) + 'deg)';
+        l.__a = A(l, LITE ? [{ transform: 'none' }, { transform: l.__to }] : [{ transform: 'none', filter: 'brightness(2.4)' }, { transform: l.__to, filter: 'brightness(1)' }], { duration: 900, easing: 'cubic-bezier(.15,.8,.3,1)', fill: 'forwards' });
+        var b = pos(l); sparks(b[0], b[1], 14, 140, 30);
+    }
+    function back(l, d) {
+        if (!l.__out) return; l.__out = false;
+        setTimeout(function () {
+            if (!root) return;
+            if (l.__a) try { l.__a.cancel(); } catch (e) { }
+            A(l, [{ transform: l.__to }, { transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'both' });
+            setTimeout(function () { if (!root) return; var b = pos(l); sparks(b[0], b[1] + b[3] * .4, 8, 70, 20); }, 640);
+        }, d);
+    }
+    // стежимо за плавністю весь час заставки: якщо пристрій не встигає (кадри довші за ~25 мс), вмикаємо полегшений режим
+    function probe() {
+        if (LITE || !window.requestAnimationFrame) return;
+        var last = 0, slow = 0, win = [];
+        requestAnimationFrame(function f(t) {
+            if (!root || LITE) return;
+            if (last) { var d = t - last; win.push(d); if (win.length > 20) win.shift();
+                var avg = win.reduce(function (a, b) { return a + b; }, 0) / win.length;
+                if (d > 45) slow++;
+                if ((win.length >= 12 && avg > 24) || slow >= 3) { LITE = true; root.className += ' kg-lite'; try { localStorage.setItem('kg_splash_auto_lite', '1'); } catch (e) { } return; } }
+            last = t; requestAnimationFrame(f);
+        });
+    }
     function v3() {
+        probe();
         A(stage, [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 600, fill: 'both' });
         circuits(200);
         letters.forEach(function (l, i) { setTimeout(function () { l.classList.add('lit'); }, 700 + i * 60); A(l, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 500 + i * 60, fill: 'both' }); });
         var s = stage.getBoundingClientRect(), r = root.getBoundingClientRect();
-        var pts = [[.27, .32], [.62, .24], [.45, .45]];
-        pts.forEach(function (p, i) { setTimeout(function () { hole(s.left - r.left + s.width * p[0], s.top - r.top + s.height * p[1]); }, 1500 + i * 380); });
+        // черга з п'яти пострілів по літерах: два, пауза, три
+        var hits = [1, 6, 3], when = [1400, 1800, 2200];
+        hits.forEach(function (li, i) {
+            setTimeout(function () {
+                if (!root) return;
+                var b = pos(letters[li]); shot(b[0] + R(-b[2] * .2, b[2] * .2), b[1] + R(-b[3] * .15, b[3] * .15), letters[li]);
+            }, when[i]);
+        });
+        // після третього пострілу решта літер розлітається, потім усі збираються назад
         setTimeout(function () {
-            var cx = s.left - r.left + s.width * .5, cy = s.top - r.top + s.height * .4;
-            var b = document.createElement('i'); b.className = 'kg3-ball'; root.appendChild(b);
-            var a = A(b, [{ left: (r.width + 60) + 'px', top: '-60px', transform: 'scale(.6)' }, { left: cx + 'px', top: cy + 'px', transform: 'scale(1.1)' }], { duration: 420, easing: 'ease-in', fill: 'both' });
-            var boom = function () {
-                rm(b);
-                var f = document.createElement('div'); f.className = 'kg3-flash'; root.appendChild(f); done(A(f, [{ opacity: .9 }, { opacity: 0 }], { duration: 250, fill: 'both' }), f);
-                var fb = document.createElement('i'); fb.className = 'kg3-fb'; fb.style.left = cx + 'px'; fb.style.top = cy + 'px'; root.appendChild(fb);
-                done(A(fb, [{ opacity: 1, transform: 'scale(.2)' }, { opacity: 0, transform: 'scale(1.7)' }], { duration: 700, easing: 'ease-out', fill: 'both' }), fb);
-                sparks(cx, cy, 60, 260, 60); shake(9);
-                letters.forEach(function (l) {
-                    var dx = R(-60, 60), dy = R(-50, 40), rz = R(-540, 540), rx = R(-200, 200), tz = R(100, 500);
-                    var mid = LITE ? 'translate(' + dx.toFixed(0) + 'vw,' + dy.toFixed(0) + 'vh) rotate(' + rz.toFixed(0) + 'deg) scale(' + (1 + tz / 400).toFixed(2) + ')'
-                        : 'translate3d(' + dx.toFixed(0) + 'vw,' + dy.toFixed(0) + 'vh,' + tz.toFixed(0) + 'px) rotateZ(' + rz.toFixed(0) + 'deg) rotateX(' + rx.toFixed(0) + 'deg)';
-                    A(l, [{ transform: 'none' }, { transform: mid, offset: .45, easing: 'cubic-bezier(.3,0,.2,1)' }, { transform: 'none' }], { duration: 1700, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'both' });
-                });
-            };
-            if (a) a.onfinish = boom; else boom();
-        }, 2900);
-        ignite(5000); finale(5800);
+            if (!root) return;
+            shake(10);
+            letters.forEach(function (l, i) { setTimeout(function () { fly(l, 1); }, R(0, 140)); });
+            [].slice.call(root.querySelectorAll('.kg3-hole')).forEach(function (h) { A(h, [{ opacity: 1 }, { opacity: 0, transform: 'scale(1.6)' }], { duration: 350, fill: 'both' }); });
+        }, 2700);
+        setTimeout(function () {
+            letters.forEach(function (l, i) { back(l, i * 70); });
+        }, 3500);
+        setTimeout(function () {
+            if (!root) return;
+            var tt = root.querySelector('.kg3-title'), b = pos(tt), cx = b[0], cy = b[1];
+            letters.forEach(function (l) { l.classList.add('lit'); if (!LITE) A(l, [{ filter: 'brightness(2.6) sepia(1) saturate(4) hue-rotate(-25deg)' }, { filter: 'brightness(1)' }], { duration: 900, easing: 'ease-out' }); });
+            var f = document.createElement('div'); f.className = 'kg3-flash'; root.appendChild(f); f.style.background = '#ffd9a0'; done(A(f, [{ opacity: .35 }, { opacity: 0 }], { duration: 350, fill: 'both' }), f);
+            var wv = document.createElement('i'); wv.className = 'kg3-wave'; wv.style.left = cx + 'px'; wv.style.top = cy + 'px'; root.appendChild(wv);
+            done(A(wv, [{ opacity: 1, transform: 'scale(.3)' }, { opacity: 0, transform: 'scale(7)' }], { duration: 800, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'both' }), wv);
+            sparks(cx, cy, 50, 300, 40); shake(8);
+
+            setTimeout(function () {
+                if (!root) return;
+                if (!LITE) letters.forEach(function (l, i) { A(l, [{ filter: 'brightness(1)' }, { filter: 'brightness(1.9)' }, { filter: 'brightness(1)' }], { duration: 300, delay: i * 70, easing: 'ease-in-out' }); });
+            }, 650);
+        }, 4700);
+        ignite(5400); finale(6100);
     }
 
     function close() {
@@ -275,7 +349,9 @@
     function tick() {
         if (!root) {
             if (!document.body) return setTimeout(tick, 30);
-            mount(); v3(); seqEnd = Date.now() + 8300;
+            mount();
+            if (!document.body.animate) { LITE = true; root.className += ' kg-lite'; }
+            v3(); seqEnd = Date.now() + 8600;
         }
         if (window.appready) ready = true;
         var now = Date.now();
