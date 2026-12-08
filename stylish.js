@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12081907';
+    var SUI_VERSION = '3.0.12081909';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -9287,6 +9287,7 @@
             'sui3_h3', 'sui3_eps', 'sui3_eps_now'],
         'stylish_ui_info': ['#Пристрій і обслуговування',
             'sui3_dev_btn', 'interface_mod_new_tmdb_api_key',
+            '#Стартові налаштування', 'sui_defaults_save',
             '#Кеш', 'sui_mem_clear', 'lampa_style_clear']
     };
     // підписи головного меню і заголовки розділів
@@ -9348,7 +9349,46 @@
             p.field = p.field || {}; p.field.name = n[0]; if (n[1] !== null) p.field.description = n[1];
         });
     }
+    /* Кнопка «Зробити мої налаштування стартовими» (лише адмін): зберігає вигляд цього пристрою на сервері */
+    var DEF_RE = /^(sui_|suix_|sui3_|lampa_style_|interface_mod_new_)/;
+    var DEF_SKIP = /ai_key|tmdb_api_key|_hist|ai_model_auto|^sui_img|cache|^sui_dev_|style_just|_v\d+$|^sui_mem|^sui_ai$/i;
+    function defCollect() {
+        var o = {}, n = 0;
+        for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            if (!DEF_RE.test(k) || DEF_SKIP.test(k)) continue;
+            var v = localStorage.getItem(k);
+            if (v == null || v.length > 4000) continue;
+            o[k] = v; n++;
+        }
+        return { data: o, count: n };
+    }
+    function defSave() {
+        var c = defCollect(), dev = '';
+        try { dev = localStorage.getItem('kg_fx_dev') || ''; } catch (e) { }
+        if (!c.count) return Lampa.Noty.show('Немає налаштувань для збереження');
+        var x = new XMLHttpRequest();
+        x.open('POST', '/jm/defaults', true);
+        x.setRequestHeader('Content-Type', 'application/json');
+        x.timeout = 15000;
+        x.onload = function () {
+            if (x.status === 200) Lampa.Noty.show('Готово: ' + c.count + ' налаштувань — тепер стартові для нових пристроїв');
+            else if (x.status === 403) Lampa.Noty.show('Зберігати стартові налаштування може лише адмін');
+            else Lampa.Noty.show('Не вдалося зберегти (' + x.status + ')');
+        };
+        x.onerror = x.ontimeout = function () { Lampa.Noty.show('Сервер недоступний'); };
+        x.send(JSON.stringify({ box_mac: dev, data: c.data }));
+    }
+    function defMenu() {
+        try {
+            Lampa.SettingsApi.addParam({ component: 'stylish_ui_info', param: { name: 'sui_defaults_save', type: 'button' },
+                field: { name: 'Зробити мої налаштування стартовими', description: 'Нові пристрої (твої й друзів) одразу стартують з таким виглядом. Ключі не передаються. Лише для адміна' },
+                onChange: defSave });
+        } catch (e) { }
+    }
+
     function reorgStart() {
+        defMenu();
         try {
             var orig = Lampa.Settings.create;
             if (orig && !orig.__kgRg) {

@@ -1,5 +1,27 @@
 /* Ранній хук: lampainit-invc.js на сервері підвантажує цей файл на самому старті.
  * Сюди можна додавати речі без змін на сервері. Зараз — заставка KAGANETS UA і українська мова даних TMDB. */
+
+/* Стартові налаштування Каганця (кнопка «Зробити мої налаштування стартовими» у Стильному інтерфейсі).
+ * Новий пристрій бере їх із сервера; уже змінене на пристрої не чіпаємо. Вимкнути: localStorage.kg_defaults_off = '1' */
+(function () {
+    try { if (localStorage.getItem('kg_defaults_off') === '1') return; } catch (e) { return; }
+    var x = new XMLHttpRequest();
+    try { x.open('GET', '/jm/defaults?t=' + Date.now(), true); } catch (e) { return; }
+    x.timeout = 8000;
+    x.onload = function () {
+        try {
+            var r = JSON.parse(x.responseText || '{}'), d = r.data || {};
+            if (!r.ver || localStorage.getItem('kg_defaults_ver') === r.ver) return;
+            var first = !localStorage.getItem('kg_defaults_ver'), n = 0;
+            for (var k in d) if (Object.prototype.hasOwnProperty.call(d, k) && localStorage.getItem(k) === null) { localStorage.setItem(k, d[k]); n++; }
+            localStorage.setItem('kg_defaults_ver', r.ver);
+            // перший запуск на новому пристрої: один перезапуск, щоб усе підхопилося
+            if (first && n > 0 && !sessionStorage.getItem('kg_defaults_rl')) { sessionStorage.setItem('kg_defaults_rl', '1'); setTimeout(function () { location.reload(); }, 300); }
+        } catch (e) { }
+    };
+    x.send();
+})();
+
 /* Усі фільми й серіали — українською (дані TMDB у всіх категоріях).
  * Вимкнути на пристрої: localStorage.kg_uk_off = '1' */
 (function () {
