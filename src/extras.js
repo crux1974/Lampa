@@ -317,7 +317,8 @@
                 var codes = voiceLangs(node, title);
                 list.forEach(function (r) { if (!isLangRule(r)) return; r.re.lastIndex = 0; if (r.re.test(title)) { var c = emojiCode(r.name) || 'MULTI'; if (codes.indexOf(c) < 0) codes.push(c); } });
                 var fr = flagRow(codes);
-                if (fr) { var first = row.firstChild; while (fr.firstChild) row.insertBefore(fr.firstChild, first); }
+                // прапори — після значків якості
+                if (fr) while (fr.firstChild) row.appendChild(fr.firstChild);
             }
             if (row.children.length) t.parentNode.insertBefore(row, t.nextSibling);
         });
@@ -1117,7 +1118,7 @@
         add({ component: SX, param: { name: P + 'actors_menu', type: 'trigger', 'default': true }, field: { name: 'Розширені «Особи»', description: 'Особи в меню: пошук (текст, голос, AI), популярні, режисери, усі за абеткою, мої підписки. Діє після перезапуску' } });
         add({ component: SX, param: { name: P + 'h2', type: 'title' }, field: { name: 'Бейджі в торентах' } });
         add({ component: SX, param: { name: P + 'bdg_on', type: 'trigger', 'default': true }, field: { name: 'Показувати бейджі', description: 'Значки 4K, HDR, Dolby Vision, Atmos, кодек, джерело — під назвою роздачі' }, onChange: rescan });
-        add({ component: SX, param: { name: P + 'bdg_flags', type: 'trigger', 'default': true }, field: { name: 'Прапори озвучки', description: 'Чисті прапори мов озвучки (без написів) першими в рядку бейджів' }, onChange: rescan });
+        add({ component: SX, param: { name: P + 'bdg_flags', type: 'trigger', 'default': true }, field: { name: 'Прапори озвучки', description: 'Чисті прапори мов озвучки (без написів) після значків якості' }, onChange: rescan });
         var sv = {};
         SETS.forEach(function (s) { sv[s[0]] = s[1]; });
         add({ component: SX, param: { name: P + 'bdg_set', type: 'select', values: sv, 'default': 'min_mixed' }, field: { name: 'Набір бейджів', description: 'Відкрий список торентів, щоб побачити вигляд' }, onChange: rescan });
