@@ -77,6 +77,7 @@ def save_friends(ids):
 
 NAMES = os.environ.get("NAMES", "/var/lib/jmerge/names.json")
 AIKEY = os.environ.get("AIKEY", "/var/lib/jmerge/aikey")
+DEFAULTS = os.environ.get("DEFAULTS", "/var/lib/jmerge/defaults.json")
 
 
 def aikey_get():
@@ -1422,6 +1423,26 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(400, b'{"ok":false}', "application/json")
             code, res = fxtv_login(data)
             return self.reply(code, json.dumps(res, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+        if self.path.split("?", 1)[0] in ("/jm/defaults", "/jm/defaults/"):
+            # стартові налаштування Каганця: зберігати може лише адмін
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                if n > 200000:
+                    return self.reply(413, b'{"ok":false}', "application/json")
+                data = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            except Exception:
+                return self.reply(400, b'{"ok":false}', "application/json")
+            me = str(data.get("box_mac") or "").strip().lower()
+            own = owners_list()
+            if not me or (own and me not in own):
+                return self.reply(403, b'{"ok":false}', "application/json")
+            vals = data.get("data")
+            if not isinstance(vals, dict):
+                return self.reply(400, b'{"ok":false}', "application/json")
+            clean = {str(k)[:80]: str(v)[:4000] for k, v in list(vals.items())[:600]}
+            ver = str(int(time.time()))
+            _jwrite(DEFAULTS, {"ver": ver, "data": clean})
+            return self.reply(200, json.dumps({"ok": True, "ver": ver, "count": len(clean)}).encode("utf-8"), "application/json; charset=utf-8")
         if not self.path.startswith("/jm/aikey"):
             return self.reply(404, b"not found", "text/plain")
         try:
@@ -1464,6 +1485,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.users_api(params)
         if self.path.startswith("/jm/aikey"):
             return self.aikey_api(params)
+        if self.path.startswith("/jm/defaults"):
+            d = _jread(DEFAULTS)
+            return self.reply(200, json.dumps({"ok": True, "ver": d.get("ver", ""), "data": d.get("data", {})}, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
         if self.path.startswith("/fxproxy/"):
             return self.fxproxy()
         if self.path.startswith("/jm/kgfilmix"):
