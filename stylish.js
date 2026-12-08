@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12081723';
+    var SUI_VERSION = '3.0.12081739';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3783,7 +3783,24 @@
         if (pos === 'br' || pos === 'tr') {
             var body = root.find('.full-start-new__body, .full-start__body').first();
             if (!body.length) pos = 'rate';
-            else { body.css('position', 'relative'); box.removeClass('sui-glass is-lite').addClass('sui-uat--abs sui-uat--' + pos).css('margin-left', 0); body.append(box); }
+            else {
+                body.css('position', 'relative'); box.removeClass('sui-glass is-lite').addClass('sui-uat--abs sui-uat--' + pos).css('margin-left', 0); body.append(box);
+                // «Справа знизу» — на одному рівні з кнопками (Онлайн, Торренти…)
+                if (pos === 'br') {
+                    var btnRow = root.find('.full-start-new__buttons, .full-start__buttons').first();
+                    var align = function () {
+                        try {
+                            if (!btnRow.length || !box[0].offsetHeight) return;
+                            var br = body[0].getBoundingClientRect(), bb = btnRow[0].getBoundingClientRect();
+                            if (!bb.height) return;
+                            var top = bb.top - br.top + (bb.height - box[0].offsetHeight) / 2;
+                            box.css({ top: Math.round(top) + 'px', bottom: 'auto' });
+                        } catch (e) { }
+                    };
+                    box.data('suiAlign', align);
+                    [0, 300, 1200, 3000].forEach(function (t) { setTimeout(align, t); });
+                }
+            }
         }
         if (pos === 'buttons') {
             var bar = root.find('.full-start-new__buttons, .full-start__buttons').first();
@@ -3793,7 +3810,7 @@
             if (!landscape()) { var t = titleEl(root); if (t.length) t.after(box); else line.after(box); }
             else if (line.length) line.after(box); else root.find('.full-start__info').append(box);
         }
-        uatorData(m, function (r) { box.html(uatorHtml(r, false)); });
+        uatorData(m, function (r) { box.html(uatorHtml(r, false)); var al = box.data('suiAlign'); if (al) { al(); setTimeout(al, 400); } });
     }
     function uatorCard(el) {
         // 3.0: на постерах Uator не малюємо — доріжки показує «5. Постери й серіали»; Uator лишається в картці фільму
@@ -4952,7 +4969,7 @@
         sel(UAT, 'ua_sat', 'Насиченість', '', SATP, '100%');
         sel(UAT, 'ua_size', 'Розмір значків', '', SIZES, '1.1em');
         sel(UAT, 'ua_look', 'Вигляд значків', '', { ymod: 'Як у ymod', 'new': 'Іконки (кольорові)', classic: 'Класичний' }, 'ymod');
-        sel(UAT, 'ua_pos', 'Розміщення', 'Де показувати значки на сторінці фільму', { auto: 'Авто (Cardify — справа знизу, інші — лівий блок)', br: 'Справа знизу', status: 'В рядку зі статусом', tr: 'Справа зверху', rate: 'Лівий блок (під рейтингами)', buttons: 'Під кнопками' }, 'auto');
+        sel(UAT, 'ua_pos', 'Розміщення', 'Де показувати значки на сторінці фільму', { auto: 'Авто (Cardify — справа знизу, інші — лівий блок)', br: 'Справа, на рівні кнопок', status: 'В рядку зі статусом', tr: 'Справа зверху', rate: 'Лівий блок (під рейтингами)', buttons: 'Під кнопками' }, 'auto');
 
 
         // ---- 3. Стилі: вибір одним натисканням ----
