@@ -482,6 +482,12 @@
         'Изменение названия источника в меню': 'Змінити назву джерела в меню',
         'Введите название': 'Введіть назву', 'Мультфильм': 'Мультфільм', 'Сериал': 'Серіал', 'Фильм': 'Фільм'
     };
+    var UK_NAMES = {
+        'Первый канал': 'Перший канал', 'Россия 1': 'Росія 1', 'Кинопоиск HD': 'Кінопошук HD', 'Кинопоиск': 'Кінопошук',
+        'Пятница!': "П'ятниця!", 'Пятница': "П'ятниця", 'Киностудия Горького': 'Кіностудія Горького',
+        'Дирекция кино': 'Дирекція кіно', 'Воронежская анимационная студия': 'Воронезька анімаційна студія',
+        'Мельница': 'Млин', 'Водород': 'Водень', 'Централ Партнершип': 'Централ Партнершип', 'Паровоз': 'Паровоз'
+    };
     function ukLines() {
         var els = document.querySelectorAll('.items-line__title, .head__title, .settings-param__name, .settings-param__descr, .settings-folder__name, .menu__text, .selectbox-item__title, .selectbox__title, .activity__title, .head__action-title');
         for (var i = 0; i < els.length; i++) {
@@ -489,6 +495,11 @@
             if (el.children.length) continue;
             var t = el.textContent.trim(), n = UK_LINES[t];
             if (!n && /^Фильмы \d/.test(t)) n = t.replace('Фильмы', 'Фільми').replace(/ года$/, ' року');
+            if (!n && el.classList.contains('items-line__title')) {
+                // назви каналів і студій у рядах SURS
+                var r2 = t; for (var nm in UK_NAMES) if (r2.indexOf(nm) >= 0) r2 = r2.split(nm).join(UK_NAMES[nm]);
+                if (r2 !== t) n = r2;
+            }
             if (n) el.textContent = n;
         }
         // поле введення назви джерела
@@ -525,13 +536,13 @@
                 if (!d.id || isNaN(+d.id)) return;
                 var ns = (Lampa.Storage.get('numparser_source_name', 'NUMParser') + '').toLowerCase();
                 var tm = /^\/[A-Za-z0-9]+\.(jpg|png|webp)$|image\.tmdb\.org|\/t\/p\//.test((d.poster_path || d.backdrop_path || '') + '');
-                if (d.source && !/^(tmdb|cub|l?num|numparser)/i.test(d.source) && (d.source + '').toLowerCase() !== ns && !tm) return;
+                if (d.source && !/^(tmdb|cub|l?num|numparser|surs)/i.test(d.source) && (d.source + '').toLowerCase() !== ns && !tm) return;
                 id = d.id; shown = d.title || d.name;
                 type = d.media_type === 'tv' || d.media_type === 'movie' ? d.media_type
                     : (+d.number_of_seasons > 0 || d.first_air_date || d.original_name || (d.name && !d.title && !d.original_title && !d.release_date)) ? 'tv' : 'movie';
             }
             var el = card.querySelector('.card__title') || leaf(card, shown);
-            var numSrc = d.source && (/^l?num|numparser/i.test(d.source) || (d.source + '').toLowerCase() === ns);
+            var numSrc = d.source && (/^l?num|numparser|surs/i.test(d.source) || (d.source + '').toLowerCase() === ns);
             if (!el || (!isRu(el.textContent) && !(numSrc && !d.card_id && on('uk_posters', true)))) return;
             var de = d.overview && isRu(d.overview) ? (card.querySelector('.card__descr, .card__description') || leaf(card, d.overview)) : null;
             ukGet(type, id, function (r) {
