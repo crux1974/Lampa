@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12081343';
+    var SUI_VERSION = '3.0.12081639';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3950,7 +3950,8 @@
         root.find('.sui-dt-orig-hide').removeClass('sui-dt-orig-hide');
         root.find('.sui-dt-sel').addClass('selector').removeClass('sui-dt-sel');
         var pos = S('dt_pos', 'bottom');
-        if (pos === 'bottom' || styleIs('appletv')) return;
+        // Cardify і Apple TV показують опис по-своєму — не дублюємо
+        if (pos === 'bottom' || styleIs('appletv') || styleIs('cardify')) return;
         var orig = root.find('.full-descr').first();
         if (!orig.length) {
             // блок «Детально» Lampa домальовує трохи пізніше
@@ -3993,7 +3994,7 @@
     }
     function dtCss() {
         var pos = S('dt_pos', 'bottom');
-        if (pos === 'bottom') return '';
+        if (pos === 'bottom' || styleIs('appletv') || styleIs('cardify')) return '';
         var x = S('dt_x', '3em'), y = S('dt_y', '6em'), w = S('dt_w', '35vw'), fs = S('dt_size', '1em'), ln = String(S('dt_lines', '6'));
         var css = '.full-start-new{position:relative}.sui-dt-orig-hide{display:none!important}' +
             '.sui-dt{font-size:' + fs + ';line-height:1.45;color:rgba(255,255,255,.88);box-sizing:border-box;z-index:4}' +
@@ -4851,6 +4852,7 @@
         var ORD = { hide: 'Сховати' }; for (var oi = 1; oi <= MI_BLOCKS.length; oi++) ORD[String(oi)] = String(oi);
         MI_BLOCKS.forEach(function (b, i) { sel(MINFO, 'mi_' + b.k, b.n, '', ORD, String(i + 1)); });
         ttl(MINFO, 'dt_head', 'Детально (опис, дата, бюджет, країни)');
+        if (styleIs('cardify') || styleIs('appletv')) ttl(MINFO, 'dt_hidden', 'Зі стилем Cardify / Apple TV опис показує сам стиль — перенесення вимкнене, щоб не дублювалось');
         sel(MINFO, 'dt_pos', 'Де показувати «Детально»', 'Перенести блок на перший екран у будь-яке місце', {
             bottom: 'Внизу сторінки (стандартно)', col: 'У колонці інформації (над кнопками)',
             tl: 'Зліва зверху', tc: 'По центру зверху', tr: 'Справа зверху',
