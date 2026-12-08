@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12081649';
+    var SUI_VERSION = '3.0.12081651';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3960,7 +3960,9 @@
         }
         var esc = function (t) { return String(t || '').replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
         var html = '<div class="sui-dt sui-dt--' + pos + ' sui-dt--bg-' + S('dt_bg', 'dark') + '">';
-        if (on('dt_title')) html += '<div class="sui-dt__h">Детально</div>';
+        var metaBtns = S('dt_meta', 'buttons') === 'buttons';
+        // заголовок «Детально» іде разом із датою/країнами під кнопки
+        if (on('dt_title') && !metaBtns) html += '<div class="sui-dt__h">Детально</div>';
         var txt = $.trim(orig.find('.full-descr__text').first().text());
         if (on('dt_text') && txt) html += '<div class="sui-dt__t">' + esc(txt) + '</div>';
         var rows = '';
@@ -3973,7 +3975,6 @@
             if (!on(k)) return;
             rows += '<div class="sui-dt__c"><div class="sui-dt__n">' + esc(n) + '</div><div class="sui-dt__b">' + esc(b) + '</div></div>';
         });
-        var metaBtns = S('dt_meta', 'buttons') === 'buttons';
         if (rows && !metaBtns) html += '<div class="sui-dt__i">' + rows + '</div>';
         html += '</div>';
         var box = $(html);
@@ -3981,7 +3982,7 @@
         if (rows && metaBtns) {
             // дата релізу, бюджет і країни — рядком під кнопками
             var bt = root.find('.full-start-new__buttons').first();
-            if (bt.length) $('<div class="sui-dt sui-dt-meta"><div class="sui-dt__i">' + rows + '</div></div>').insertAfter(bt);
+            if (bt.length) $('<div class="sui-dt sui-dt-meta">' + (on('dt_title') ? '<div class="sui-dt__h">Детально</div>' : '') + '<div class="sui-dt__i">' + rows + '</div></div>').insertAfter(bt);
         }
         if (pos === 'col') {
             var right = root.find('.full-start-new__right').first();
