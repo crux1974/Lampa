@@ -160,7 +160,7 @@
             var root = e.object && e.object.activity ? e.object.activity.render() : document.querySelector('.activity--active');
             if (root && root.jquery) root = root[0];
             if (!root) return;
-            addSys(root, (e.data && e.data.movie) || {});
+            // рядок «> kaganets://… з'єднання встановлено» прибрано на прохання власника
             startRain(root);
         } catch (err) { console.log('kg-matrix', err); }
     }
