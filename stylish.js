@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12081900';
+    var SUI_VERSION = '3.0.12081907';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8580,17 +8580,24 @@
         'Мультсериалы': 'Мультсеріали', 'Мультфильмы': 'Мультфільми', 'Новые русские фильмы': 'Нові російські фільми',
         'Новые фильмы': 'Нові фільми', 'Русские сериалы': 'Російські серіали', 'Русские фильмы': 'Російські фільми',
         'Сериалы': 'Серіали', 'Топ фильмы': 'Топ фільми', 'Фильмы': 'Фільми',
-        'Название источника': 'Назва джерела', 'Порог просмотра': 'Поріг перегляду', 'Скрыть просмотренные': 'Приховати переглянуте'
+        'Название источника': 'Назва джерела', 'Порог просмотра': 'Поріг перегляду', 'Скрыть просмотренные': 'Приховати переглянуте',
+        'Скрывать просмотренные фильмы и сериалы': 'Приховувати переглянуті фільми й серіали',
+        'Минимальный процент просмотра для скрытия контента': 'Мінімальний відсоток перегляду, щоб приховати',
+        'Изменение названия источника в меню': 'Змінити назву джерела в меню',
+        'Введите название': 'Введіть назву', 'Мультфильм': 'Мультфільм', 'Сериал': 'Серіал', 'Фильм': 'Фільм'
     };
     function ukLines() {
-        var els = document.querySelectorAll('.items-line__title, .head__title, .settings-param__name, .settings-folder__name, .menu__text, .selectbox-item__title');
+        var els = document.querySelectorAll('.items-line__title, .head__title, .settings-param__name, .settings-param__descr, .settings-folder__name, .menu__text, .selectbox-item__title, .selectbox__title, .activity__title, .head__action-title');
         for (var i = 0; i < els.length; i++) {
             var el = els[i];
             if (el.children.length) continue;
             var t = el.textContent.trim(), n = UK_LINES[t];
-            if (!n && /^Фильмы \d/.test(t)) n = t.replace('Фильмы', 'Фільми');
+            if (!n && /^Фильмы \d/.test(t)) n = t.replace('Фильмы', 'Фільми').replace(/ года$/, ' року');
             if (n) el.textContent = n;
         }
+        // поле введення назви джерела
+        var inp = document.querySelectorAll('input[placeholder="Введите название"]');
+        for (var q = 0; q < inp.length; q++) inp[q].setAttribute('placeholder', 'Введіть назву');
     }
     function ukScan() {
         if (!on('uk_titles', true)) return;
@@ -8628,7 +8635,8 @@
                     : (+d.number_of_seasons > 0 || d.first_air_date || d.original_name || (d.name && !d.title && !d.original_title && !d.release_date)) ? 'tv' : 'movie';
             }
             var el = card.querySelector('.card__title') || leaf(card, shown);
-            if (!el || !isRu(el.textContent)) return;
+            var numSrc = d.source && (/^l?num|numparser/i.test(d.source) || (d.source + '').toLowerCase() === ns);
+            if (!el || (!isRu(el.textContent) && !(numSrc && !d.card_id && on('uk_posters', true)))) return;
             var de = d.overview && isRu(d.overview) ? (card.querySelector('.card__descr, .card__description') || leaf(card, d.overview)) : null;
             ukGet(type, id, function (r) {
                 if (!r) return;
