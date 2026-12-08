@@ -257,6 +257,8 @@
         // кирилична назва з російського трекера (rutor, nnmclub, kinozal, rutracker) — російська озвучка
         else if (/[а-яё]/i.test(title) && !/[іїєґ]/i.test(title) && /rutor|nnm|kinozal|rutracker|selezen|megapeer|bitru/i.test(node.textContent || '')) add('RU');
         if (/[\s|\[(_.,\/-](eng|english|original|orig)[\s|\])_.,\/-]|оригинал|оригінал/i.test(t)) add('GB');
+        // польська: PL / Pol / Polish / Lektor / Napisy / польські літери
+        if (/[\s|\[(_.,\/-](pl|pol|polish|polski|plsub|pldub)[\s|\])_.,\/-]|lektor|napisy|dubbing[\s._-]*pl|польськ|польск/i.test(t) || /[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(title)) add('PL');
         // західна роздача без кирилиці й без позначок мови — зазвичай англійська доріжка
         if (!out.length && !/[а-яёіїєґ]/i.test(title)) add('GB');
         return out;
@@ -315,7 +317,9 @@
             if (on('bdg_flags', true)) {
                 // прапори озвучок з правил набору + власне визначення
                 var codes = voiceLangs(node, title);
-                list.forEach(function (r) { if (!isLangRule(r)) return; r.re.lastIndex = 0; if (r.re.test(title)) { var c = emojiCode(r.name) || 'MULTI'; if (codes.indexOf(c) < 0) codes.push(c); } });
+                list.forEach(function (r) { if (!isLangRule(r)) return; var c = emojiCode(r.name) || 'MULTI'; if (c === 'RU') return; r.re.lastIndex = 0; if (r.re.test(title) && codes.indexOf(c) < 0) codes.push(c); });
+                // польська озвучка — червона планка і зірочка
+                node.classList.toggle('sui-plvoice', codes.indexOf('PL') >= 0);
                 var fr = flagRow(codes);
                 // прапори — після значків якості
                 if (fr) while (fr.firstChild) row.appendChild(fr.firstChild);
@@ -371,6 +375,9 @@
         '.sui-tbdg>img{height:1.5em;width:auto;display:block}',
         '.sui-flagw{display:inline-block;height:1.15em;width:1.72em;border-radius:.18em;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 1px 3px rgba(0,0,0,.6);flex-shrink:0}',
         '.sui-flagw .sui-flag{display:block;width:100%;height:100%}',
+        '.torrent-item.sui-plvoice{box-shadow:inset .35em 0 0 #e3122d !important}',
+        '.torrent-item.sui-plvoice .torrent-item__title::before{content:"★ ";color:#e3122d}',
+        '.torrent-item.sui-plvoice.sui-myvoice .torrent-item__title::before{content:"★ ";color:#e3122d}',
         '.sui-tbdg--s .sui-flagw{height:.95em;width:1.42em}.sui-tbdg--l .sui-flagw{height:1.5em;width:2.25em}',
         '.sui-tbdg--s>img{height:1.15em}.sui-tbdg--l>img{height:2em}',
         '.sui-tbdg__t{display:inline-block;padding:.1em .45em;border-radius:.35em;border:1px solid rgba(255,255,255,.5);font-size:.8em;font-weight:700;line-height:1.3;color:#fff;background:rgba(255,255,255,.08)}'
