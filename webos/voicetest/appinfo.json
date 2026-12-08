@@ -1,0 +1,15 @@
+{
+    "id": "com.crux1974.voicetest",
+    "version": "0.1.0",
+    "vendor": "crux1974",
+    "type": "web",
+    "main": "index.html",
+    "title": "Каганець — тест голосу",
+    "icon": "icon.png",
+    "largeIcon": "largeIcon.png",
+    "bgColor": "#000000",
+    "iconColor": "#00a844",
+    "resolution": "1920x1080",
+    "disableBackHistoryAPI": true,
+    "requiredPermissions": []
+}

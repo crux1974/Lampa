@@ -1,5 +1,5 @@
-import os, io, json, tarfile, time, shutil
-APP='app'; info=json.load(open(f'{APP}/appinfo.json'))
+import os, io, json, tarfile, time, shutil, sys
+APP=sys.argv[1] if len(sys.argv)>1 else 'app'; info=json.load(open(f'{APP}/appinfo.json'))
 aid, ver = info['id'], info['version']
 now=int(time.time())
 def tgz(files):  # files: list of (arcname, bytes or None for dir)
