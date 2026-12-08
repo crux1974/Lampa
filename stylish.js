@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12081802';
+    var SUI_VERSION = '3.0.12081810';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -6741,7 +6741,7 @@
         // Тема Obsidian сама малює тип серіалу (зліва вгорі), рейтинг, якість, рік
         // і серії (знизу) — наші мітки не дублюємо і ставимо в правий верхній кут
         var obs = suiTheme() === 'obsidian';
-        var OBS_POS = { country: 1, audio: 2, info: 3 };
+        var OBS_POS = { type: 0, country: 1, audio: 2, info: 3 };
         // з Obsidian лишаємо тільки тип (Фільм/Серіал/TV), країну і звукові доріжки — решту тема показує сама
         if (obs) { has.vote = has.quality = has.year = has.ep = has.info = false; }
 
@@ -6753,7 +6753,8 @@
                 // вибране вручну місце зверху чи посередині — лишаємо; інакше — справа вгорі
                 var chosen = Lampa.Storage.get(ID + '_pos_set_' + kind, false);
                 var okPos = (chosen === true || chosen === 'true') && (l.pos === 'off' || OBS_ALLOWED.indexOf(l.pos) >= 0);
-                l = { pos: okPos ? l.pos : (kind === 'type' ? 'tl' : 'tr'), ord: OBS_POS[kind] || 9 };
+                // за замовчуванням: зліва вгорі — тип, під ним звукові доріжки; справа вгорі — країна
+                l = { pos: okPos ? l.pos : (kind === 'type' || kind === 'audio' ? 'tl' : 'tr'), ord: OBS_POS[kind] != null ? OBS_POS[kind] : 9 };
             }
             if (!slots[l.pos]) continue; // приховано
             slots[l.pos].push({ kind: kind, ord: l.ord, idx: i });
