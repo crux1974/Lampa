@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12081658';
+    var SUI_VERSION = '3.0.12081712';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8258,10 +8258,79 @@
         x.send();
     }
 
+    /* ---- Прапори озвучок: свої чисті прапори без написів (замість картинок із «RU», «UA» тощо) ---- */
+    function fsv(inner, vb) { return '<svg class="sui-flag" viewBox="' + (vb || '0 0 30 20') + '" preserveAspectRatio="none">' + inner + '</svg>'; }
+    function stripes(cols, vert) {
+        var n = cols.length, o = '';
+        cols.forEach(function (c, i) { o += vert ? '<rect x="' + (30 / n * i).toFixed(2) + '" width="' + (30 / n + .1).toFixed(2) + '" height="20" fill="' + c + '"/>' : '<rect y="' + (20 / n * i).toFixed(2) + '" width="30" height="' + (20 / n + .1).toFixed(2) + '" fill="' + c + '"/>'; });
+        return o;
+    }
+    var FLAGS = {
+        UA: fsv(stripes(['#0057B7', '#FFD700'])),
+        RU: fsv(stripes(['#fff', '#0039A6', '#D52B1E'])),
+        GB: fsv('<rect width="60" height="30" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" stroke="#C8102E" stroke-width="2"/><path d="M30,0V30M0,15H60" stroke="#fff" stroke-width="10"/><path d="M30,0V30M0,15H60" stroke="#C8102E" stroke-width="6"/>', '0 0 60 30'),
+        PL: fsv(stripes(['#fff', '#DC143C'])),
+        DE: fsv(stripes(['#000', '#DD0000', '#FFCE00'])),
+        FR: fsv(stripes(['#0055A4', '#fff', '#EF4135'], 1)),
+        IT: fsv(stripes(['#009246', '#fff', '#CE2B37'], 1)),
+        ES: fsv('<rect width="30" height="20" fill="#AA151B"/><rect y="5" width="30" height="10" fill="#F1BF00"/>'),
+        PT: fsv('<rect width="30" height="20" fill="#DA291C"/><rect width="12" height="20" fill="#046A38"/><circle cx="12" cy="10" r="3.6" fill="#FFE900"/>'),
+        BR: fsv('<rect width="30" height="20" fill="#009C3B"/><path d="M15 2.5L27.5 10 15 17.5 2.5 10z" fill="#FFDF00"/><circle cx="15" cy="10" r="4.2" fill="#002776"/>'),
+        TR: fsv('<rect width="30" height="20" fill="#E30A17"/><circle cx="11" cy="10" r="5" fill="#fff"/><circle cx="12.3" cy="10" r="4" fill="#E30A17"/><circle cx="17" cy="10" r="1.6" fill="#fff"/>'),
+        JP: fsv('<rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#BC002D"/>'),
+        KR: fsv('<rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="5" fill="#003478"/><path d="M10 10a5 5 0 0 1 10 0z" fill="#C60C30"/>'),
+        CN: fsv('<rect width="30" height="20" fill="#DE2910"/><path d="M6 3l1.2 3.6H11L8 8.8l1.1 3.6L6 10.2 2.9 12.4 4 8.8 1 6.6h3.8z" fill="#FFDE00"/>'),
+        IN: fsv(stripes(['#FF9933', '#fff', '#138808']) + '<circle cx="15" cy="10" r="2.4" fill="none" stroke="#000080" stroke-width=".7"/>'),
+        SA: fsv('<rect width="30" height="20" fill="#006C35"/><rect x="8" y="12" width="14" height="1.2" fill="#fff"/>'),
+        GR: fsv(stripes(['#0D5EAF', '#fff', '#0D5EAF', '#fff', '#0D5EAF', '#fff', '#0D5EAF', '#fff', '#0D5EAF']) + '<rect width="11" height="11.2" fill="#0D5EAF"/><rect x="4.3" width="2.4" height="11.2" fill="#fff"/><rect y="4.4" width="11" height="2.4" fill="#fff"/>'),
+        ID: fsv(stripes(['#CE1126', '#fff'])),
+        TH: fsv(stripes(['#A51931', '#F4F5F8', '#2D2A4A', '#2D2A4A', '#F4F5F8', '#A51931'])),
+        VN: fsv('<rect width="30" height="20" fill="#DA251D"/><path d="M15 4l1.6 4.8h5l-4 3 1.5 4.8-4.1-3-4.1 3 1.5-4.8-4-3h5z" fill="#FFFF00"/>'),
+        MULTI: fsv('<rect width="30" height="20" rx="3" fill="#1d2a3a"/><circle cx="15" cy="10" r="6.5" fill="none" stroke="#8fd3ff" stroke-width="1.3"/><ellipse cx="15" cy="10" rx="3" ry="6.5" fill="none" stroke="#8fd3ff" stroke-width="1.1"/><path d="M8.5 10h13" stroke="#8fd3ff" stroke-width="1.1"/>')
+    };
+    var FLAG_NAME = { UA: 'Українська', RU: 'Російська', GB: 'Англійська', PL: 'Польська', DE: 'Німецька', FR: 'Французька', IT: 'Італійська', ES: 'Іспанська', PT: 'Португальська', BR: 'Португальська (Бразилія)', TR: 'Турецька', JP: 'Японська', KR: 'Корейська', CN: 'Китайська', IN: 'Хінді', SA: 'Арабська', GR: 'Грецька', ID: 'Індонезійська', TH: 'Тайська', VN: "В'єтнамська", MULTI: 'Кілька мов' };
+    // 🇺🇦 → UA (емодзі-прапор із назви правила набору)
+    function emojiCode(name) {
+        var cps = []; for (var i = 0; i < name.length; i++) { var c = name.charCodeAt(i); if (c >= 0xD800 && c <= 0xDBFF) { var c2 = name.charCodeAt(++i); c = (c - 0xD800) * 0x400 + (c2 - 0xDC00) + 0x10000; } if (c >= 0x1F1E6 && c <= 0x1F1FF) cps.push(String.fromCharCode(c - 0x1F1E6 + 65)); }
+        if (cps.length === 2) return cps.join('');
+        if (/🌐/.test(name) || /^multi$/i.test(name)) return 'MULTI';
+        return '';
+    }
+    function isLangRule(r) { return !!emojiCode(r.name) || /^latino$/i.test(r.name); }
+    // мови озвучки з назви роздачі та з доріжок, які показує Lampa
+    function voiceLangs(node, title) {
+        var t = ' ' + title + ' ', out = [];
+        function add(c) { if (out.indexOf(c) < 0) out.push(c); }
+        var audio = node.querySelectorAll('.torrent-item__ffprobe .m-audio');
+        for (var i = 0; i < audio.length; i++) {
+            var a = (audio[i].textContent || '').toLowerCase();
+            if (/^\s*(ukr|uk)\b|укр/.test(a)) add('UA'); else if (/^\s*(rus|ru)\b|рус/.test(a)) add('RU'); else if (/^\s*(eng|en)\b|англ/.test(a)) add('GB');
+            else if (/^\s*pol\b/.test(a)) add('PL'); else if (/^\s*(ger|deu)\b/.test(a)) add('DE'); else if (/^\s*(fre|fra)\b/.test(a)) add('FR'); else if (/^\s*(jpn|jap)\b/.test(a)) add('JP');
+        }
+        if (/[\s|\[(_.,\/-](ukr|ua|ukrainian)[\s|\])_.,\/-]|укр|україн/i.test(t)) add('UA');
+        // українські літери в назві роздачі — теж українська
+        if (/[іїєґІЇЄҐ]/.test(title)) add('UA');
+        if (/[\s|\[(_.,\/-](rus|russian)[\s|\])_.,\/-]|рус|дубляж|\|\s*(d|p|mvo|dvo|avo|vo)\s*\|/i.test(t)) add('RU');
+        // кирилична назва з російського трекера (rutor, nnmclub, kinozal, rutracker) — російська озвучка
+        else if (/[а-яё]/i.test(title) && !/[іїєґ]/i.test(title) && /rutor|nnm|kinozal|rutracker|selezen|megapeer|bitru/i.test(node.textContent || '')) add('RU');
+        if (/[\s|\[(_.,\/-](eng|english|original|orig)[\s|\])_.,\/-]|оригинал|оригінал/i.test(t)) add('GB');
+        // західна роздача без кирилиці й без позначок мови — зазвичай англійська доріжка
+        if (!out.length && !/[а-яёіїєґ]/i.test(title)) add('GB');
+        return out;
+    }
+    function flagRow(codes) {
+        if (!codes.length) return null;
+        var row = document.createElement('div');
+        row.className = 'sui-flags sui-flags--' + S('bdg_size', 'm');
+        codes.forEach(function (c) { if (!FLAGS[c]) return; var s = document.createElement('span'); s.className = 'sui-flagw'; s.title = FLAG_NAME[c] || c; s.innerHTML = FLAGS[c]; row.appendChild(s); });
+        return row.children.length ? row : null;
+    }
+
     function badgeRow(title, list) {
         var max = parseInt(S('bdg_max', '8'), 10) || 8, seen = {}, out = [];
         for (var i = 0; i < list.length && out.length < max; i++) {
             var r = list[i];
+            if (isLangRule(r)) continue;
             r.re.lastIndex = 0;
             if (!r.re.test(title)) continue;
             var key = r.img || ('t:' + r.name);
@@ -8298,8 +8367,16 @@
         loadRules(function (list) {
             if (!list.length) return;
             var old = node.querySelector('.sui-tbdg'); if (old) old.parentNode.removeChild(old);
-            var row = badgeRow(title, list);
-            if (row) t.parentNode.insertBefore(row, t.nextSibling);
+            var row = badgeRow(title, list) || document.createElement('div');
+            if (!row.className) row.className = 'sui-tbdg sui-tbdg--' + S('bdg_size', 'm');
+            if (on('bdg_flags', true)) {
+                // прапори озвучок з правил набору + власне визначення
+                var codes = voiceLangs(node, title);
+                list.forEach(function (r) { if (!isLangRule(r)) return; r.re.lastIndex = 0; if (r.re.test(title)) { var c = emojiCode(r.name) || 'MULTI'; if (codes.indexOf(c) < 0) codes.push(c); } });
+                var fr = flagRow(codes);
+                if (fr) { var first = row.firstChild; while (fr.firstChild) row.insertBefore(fr.firstChild, first); }
+            }
+            if (row.children.length) t.parentNode.insertBefore(row, t.nextSibling);
         });
     }
     function scan(root) {
@@ -8348,6 +8425,9 @@
         '@keyframes suiHolBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-.18em) scale(1.08)}}',
         '.sui-tbdg{display:flex;flex-wrap:wrap;align-items:center;gap:.35em;margin:.35em 0 .2em}',
         '.sui-tbdg>img{height:1.5em;width:auto;display:block}',
+        '.sui-flagw{display:inline-block;height:1.15em;width:1.72em;border-radius:.18em;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 1px 3px rgba(0,0,0,.6);flex-shrink:0}',
+        '.sui-flagw .sui-flag{display:block;width:100%;height:100%}',
+        '.sui-tbdg--s .sui-flagw{height:.95em;width:1.42em}.sui-tbdg--l .sui-flagw{height:1.5em;width:2.25em}',
         '.sui-tbdg--s>img{height:1.15em}.sui-tbdg--l>img{height:2em}',
         '.sui-tbdg__t{display:inline-block;padding:.1em .45em;border-radius:.35em;border:1px solid rgba(255,255,255,.5);font-size:.8em;font-weight:700;line-height:1.3;color:#fff;background:rgba(255,255,255,.08)}'
     ].join('\n');
@@ -9094,6 +9174,7 @@
         add({ component: SX, param: { name: P + 'actors_menu', type: 'trigger', 'default': true }, field: { name: 'Розширені «Особи»', description: 'Особи в меню: пошук (текст, голос, AI), популярні, режисери, усі за абеткою, мої підписки. Діє після перезапуску' } });
         add({ component: SX, param: { name: P + 'h2', type: 'title' }, field: { name: 'Бейджі в торентах' } });
         add({ component: SX, param: { name: P + 'bdg_on', type: 'trigger', 'default': true }, field: { name: 'Показувати бейджі', description: 'Значки 4K, HDR, Dolby Vision, Atmos, кодек, джерело — під назвою роздачі' }, onChange: rescan });
+        add({ component: SX, param: { name: P + 'bdg_flags', type: 'trigger', 'default': true }, field: { name: 'Прапори озвучки', description: 'Чисті прапори мов озвучки (без написів) першими в рядку бейджів' }, onChange: rescan });
         var sv = {};
         SETS.forEach(function (s) { sv[s[0]] = s[1]; });
         add({ component: SX, param: { name: P + 'bdg_set', type: 'select', values: sv, 'default': 'min_mixed' }, field: { name: 'Набір бейджів', description: 'Відкрий список торентів, щоб побачити вигляд' }, onChange: rescan });
