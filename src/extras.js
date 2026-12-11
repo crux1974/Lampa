@@ -1424,6 +1424,86 @@
         [].forEach.call(document.querySelectorAll('img'), function (im) { var f = fixImgSrc(im.getAttribute('src') || ''); if (f && !im.__kgFix) { im.__kgFix = 1; im.src = f; } });
     }
 
+
+    /* ---------------- LG: пошук з телефона (kaganets.pp.ua/jm/say) ----------------
+       Мікрофон пульта LG для сторонніх застосунків закритий. Фразу кажуть на телефоні —
+       телевізор забирає її з сервера (код живе 30 днів) і сам відкриває пошук. */
+    var SAY = { code: '', cb: null, pend: '', modal: null, t: null };
+    function sayLG() { try { if (Lampa.Platform.is('webos')) return true; } catch (e) { } return /Web0S|webOS/i.test(navigator.userAgent || ''); }
+    function sayXhr(url, f) {
+        var x = new XMLHttpRequest(); x.open('GET', url, true); x.timeout = 15000;
+        x.onload = function () { var d = {}; try { d = JSON.parse(x.responseText); } catch (e) { } f(d); };
+        x.onerror = x.ontimeout = function () { f(null); }; x.send();
+    }
+    function sayUrl() { return 'kaganets.pp.ua/jm/say'; }
+    function sayPair(cb) {
+        sayXhr('/jm/saypair', function (r) {
+            if (r && r.code) { SAY.code = r.code; try { localStorage.setItem('kg_say_code', r.code); } catch (e) { } }
+            if (cb) cb();
+        });
+    }
+    function sayInPlayer() { try { return !!(Lampa.Player.opened && Lampa.Player.opened()); } catch (e) { return false; } }
+    function sayOpen(t) {
+        t = (t + '').trim(); if (!t) return;
+        if (SAY.modal) sayClose();
+        var cb = SAY.cb; SAY.cb = null;
+        if (cb) { try { cb(t); } catch (e) { } return; }
+        if (sayInPlayer()) { SAY.pend = t; Lampa.Noty.show('📱 «' + t + '» — відкрию пошук після перегляду'); return; }
+        Lampa.Noty.show('📱 ' + t);
+        var inp = $('.search .simple-keyboard-input, .simple-keyboard-input').first();
+        if (inp.length && $('.search').is(':visible')) {
+            inp.val(t);
+            ['input', 'keyup', 'change'].forEach(function (n) { try { inp[0].dispatchEvent(new Event(n, { bubbles: true })); } catch (x) { } inp.trigger(n); });
+            return;
+        }
+        try { Lampa.Search.close(); } catch (x) { }
+        setTimeout(function () { try { Lampa.Search.open({ input: t }); } catch (x) { } }, 400);
+    }
+    function sayPoll() {
+        if (document.hidden) return;
+        if (SAY.pend && !sayInPlayer()) { var p = SAY.pend; SAY.pend = ''; sayOpen(p); }
+        if (!SAY.code) return;
+        sayXhr('/jm/sayget?code=' + SAY.code, function (d) {
+            if (!d) return;
+            if (d.gone) { SAY.code = ''; sayPair(function () { if (SAY.modal) sayShow(SAY.cb); }); return; }
+            var it = d.items || [];
+            if (it.length) sayOpen(it[it.length - 1]);
+        });
+    }
+    function sayClose() {
+        if (!SAY.modal) return;
+        SAY.modal = null;
+        try { Lampa.Modal.close(); } catch (e) { }
+        try { Lampa.Controller.toggle('content'); } catch (e) { }
+    }
+    // вікно з кодом; cb — куди віддати фразу (за замовчуванням — пошук)
+    function sayShow(cb) {
+        SAY.cb = cb || null;
+        if (!SAY.code) { sayPair(function () { if (SAY.code) sayShow(cb); else Lampa.Noty.show('Сервер не відповів — спробуйте пізніше'); }); return; }
+        var box = $('<div style="padding:1em 1.2em;text-align:center">' +
+            '<div style="text-align:left;line-height:1.6;opacity:.9">На телефоні відкрийте <b>' + sayUrl() + '</b> і введіть код:</div>' +
+            '<div style="font-size:4.2em;font-weight:900;letter-spacing:.18em;color:#ffc81e;font-family:monospace;margin:.1em 0 .3em">' + SAY.code + '</div>' +
+            '<div style="text-align:left;line-height:1.6;opacity:.9">Скажіть або напишіть, що шукати, і натисніть «Надіслати на телевізор».<br>Код запам’ятається на телефоні. Надсилати можна будь-коли — телевізор сам відкриє пошук.</div>' +
+            '<div class="selector" style="display:inline-block;margin-top:1.1em;padding:.6em 1.4em;border-radius:.6em;background:rgba(255,255,255,.12)">Закрити</div></div>');
+        if (SAY.modal) try { Lampa.Modal.close(); } catch (e) { }
+        SAY.modal = box;
+        Lampa.Modal.open({ title: '📱 Пошук з телефона', html: box, size: 'medium', onBack: function () { SAY.cb = null; sayClose(); } });
+        box.find('.selector').on('hover:enter click', function () { SAY.cb = null; sayClose(); });
+        try { Lampa.Controller.collectionSet(box); Lampa.Controller.collectionFocus(box.find('.selector')[0], box); } catch (e) { }
+    }
+    function sayStart() {
+        if (!sayLG()) return;
+        window.__kgSayShow = sayShow;
+        try { SAY.code = localStorage.getItem('kg_say_code') || ''; } catch (e) { }
+        if (!SAY.code) sayPair();
+        SAY.t = setInterval(sayPoll, 3000);
+        try {
+            Lampa.SettingsApi.addParam({ component: 'interface', param: { name: 'kg_say_phone', type: 'button' },
+                field: { name: '📱 Пошук з телефона', description: 'Голос на LG — через телефон: ' + sayUrl() + ' і код з телевізора' },
+                onChange: function () { sayShow(); } });
+        } catch (e) { }
+    }
+
     function start() {
         homeTorr();
         try { posterFixStart(); } catch (e) { }
@@ -1434,6 +1514,7 @@
         ukStart();
         try { actorsStart(); } catch (e) { }
         try { nbStart(); } catch (e) { }
+        try { sayStart(); } catch (e) { }
         try { playersStart(); } catch (e) { }
         try { dtsStart(); } catch (e) { }
         setTimeout(function () { try { aiKeySync(); } catch (e) { } }, 4000);
