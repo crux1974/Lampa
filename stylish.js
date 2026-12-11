@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12111301';
+    var SUI_VERSION = '3.0.12111311';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -9149,6 +9149,9 @@
                     NB.timers.forEach(clearTimeout);
                     NB.timers = [3000, 8000, 15000, 30000].map(function (t) { return setTimeout(nbSample, t); });
                     NB.timers.push(setTimeout(audioCheck, 6000), setTimeout(audioCheck, 12000));
+                    // LG вмикає відео поступово — повторюємо обрізку на старті, щоб не тиснути «Смуги» вручну
+                    [400, 1200, 2500, 5000, 9000].forEach(function (t) { NB.timers.push(setTimeout(function () { if (NB.v === v) nbApply(); }, t)); });
+                    if (!v.__kgplay) { v.__kgplay = 1; ['playing', 'loadeddata', 'resize'].forEach(function (ev) { v.addEventListener(ev, function () { if (NB.v === v) setTimeout(nbApply, 50); }); }); }
                 }
                 var key = v.videoWidth + 'x' + v.videoHeight + JSON.stringify(NB.bars) + window.innerWidth;
                 if (NB.applied !== key) { NB.applied = key; nbApply(); }
