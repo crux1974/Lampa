@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12111348';
+    var SUI_VERSION = '3.0.12111416';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -9544,7 +9544,7 @@
         x.onload = function () { var d = {}; try { d = JSON.parse(x.responseText); } catch (e) { } f(d); };
         x.onerror = x.ontimeout = function () { f(null); }; x.send();
     }
-    function sayUrl() { return 'kaganets.pp.ua/jm/say'; }
+    function sayUrl() { return 'crux1974.github.io/Lampa/tv'; }
     function sayPair(cb) {
         sayXhr('/jm/saypair', function (r) {
             if (r && r.code) { SAY.code = r.code; try { localStorage.setItem('kg_say_code', r.code); } catch (e) { } }
@@ -9568,15 +9568,58 @@
         try { Lampa.Search.close(); } catch (x) { }
         setTimeout(function () { try { Lampa.Search.open({ input: t }); } catch (x) { } }, 400);
     }
+    /* команди пульта з телефона: #kg:up / ok / back / play / fwd / film:Назва … */
+    function sayKey(code) {
+        ['keydown', 'keyup'].forEach(function (type) {
+            try {
+                var e = new KeyboardEvent(type, { bubbles: true, cancelable: true });
+                Object.defineProperty(e, 'keyCode', { get: function () { return code; } });
+                Object.defineProperty(e, 'which', { get: function () { return code; } });
+                window.dispatchEvent(e);
+            } catch (x) { }
+        });
+    }
+    function sayVideo() { var v = document.querySelector('.player-video__video'); return v && sayInPlayer() ? v : null; }
+    function sayFilm(t) {
+        Lampa.Noty.show('🎬 ' + t);
+        try {
+            var url = Lampa.TMDB.api('search/multi?query=' + encodeURIComponent(t) + '&language=' + (Lampa.Storage.get('language', 'uk') || 'uk') + '&api_key=' + Lampa.TMDB.key());
+            sayXhr(url, function (d) {
+                var r = ((d && d.results) || []).filter(function (x) { return x.media_type === 'movie' || x.media_type === 'tv'; })[0];
+                if (!r) { Lampa.Noty.show('Не знайшов «' + t + '» — відкриваю пошук'); SAY.cb = null; return sayOpen(t); }
+                if (sayInPlayer()) try { Lampa.Player.close(); } catch (e) { }
+                try { Lampa.Search.close(); } catch (e) { }
+                Lampa.Activity.push({ url: '', component: 'full', id: r.id, method: r.media_type === 'tv' ? 'tv' : 'movie', card: r, source: 'tmdb' });
+            });
+        } catch (e) { sayOpen(t); }
+    }
+    function sayCmd(c) {
+        var v = sayVideo(), keys = { up: 38, down: 40, left: 37, right: 39, ok: 13 };
+        if (c.indexOf('film:') === 0) return sayFilm(c.slice(5).trim());
+        if (keys[c]) {
+            if (SAY.modal) sayClose();
+            return sayKey(keys[c]);
+        }
+        if (c === 'back') { try { Lampa.Controller.back(); } catch (e) { } return; }
+        if (c === 'play') { if (v) { if (v.paused) v.play(); else v.pause(); } return; }
+        if (c === 'fwd' || c === 'rew') { if (v) { v.currentTime = Math.max(0, v.currentTime + (c === 'fwd' ? 30 : -30)); Lampa.Noty.show(c === 'fwd' ? '⏩ +30 с' : '⏪ −30 с'); } return; }
+        if (c === 'home') { if (sayInPlayer()) try { Lampa.Player.close(); } catch (e) { } try { Lampa.Activity.push({ url: '', title: Lampa.Lang.translate('title_main'), component: 'main', source: Lampa.Storage.get('source', 'cub') }); } catch (e) { } return; }
+        if (c === 'search') { try { Lampa.Search.open({ input: '' }); } catch (e) { } return; }
+    }
     function sayPoll() {
         if (document.hidden) return;
+        if (Date.now() - (SAY.busyAt || 0) < 600) return;
         if (SAY.pend && !sayInPlayer()) { var p = SAY.pend; SAY.pend = ''; sayOpen(p); }
         if (!SAY.code) return;
+        SAY.busyAt = Date.now();
         sayXhr('/jm/sayget?code=' + SAY.code, function (d) {
+            SAY.busyAt = 0;
             if (!d) return;
             if (d.gone) { SAY.code = ''; sayPair(function () { if (SAY.modal) sayShow(SAY.cb); }); return; }
-            var it = d.items || [];
-            if (it.length) sayOpen(it[it.length - 1]);
+            var it = d.items || [], text = '';
+            if (it.length) SAY.last = Date.now();
+            it.forEach(function (x) { x = (x + '').trim(); if (x.indexOf('#kg:') === 0) sayCmd(x.slice(4).trim()); else if (x) text = x; });
+            if (text) sayOpen(text);
         });
     }
     function sayClose() {
@@ -9592,7 +9635,7 @@
         var box = $('<div style="padding:1em 1.2em;text-align:center">' +
             '<div style="text-align:left;line-height:1.6;opacity:.9">На телефоні відкрийте <b>' + sayUrl() + '</b> і введіть код:</div>' +
             '<div style="font-size:4.2em;font-weight:900;letter-spacing:.18em;color:#ffc81e;font-family:monospace;margin:.1em 0 .3em">' + SAY.code + '</div>' +
-            '<div style="text-align:left;line-height:1.6;opacity:.9">Скажіть або напишіть, що шукати, і натисніть «Надіслати на телевізор».<br>Код запам’ятається на телефоні. Надсилати можна будь-коли — телевізор сам відкриє пошук.</div>' +
+            '<div style="text-align:left;line-height:1.6;opacity:.9">Там: 🔎 «Знайти», 🎬 «Відкрити фільм» і пульт (стрілки, OK, пауза, ±30 с).<br>Код запам’ятається на телефоні. Користуватися можна будь-коли.</div>' +
             '<div class="selector" style="display:inline-block;margin-top:1.1em;padding:.6em 1.4em;border-radius:.6em;background:rgba(255,255,255,.12)">Закрити</div></div>');
         if (SAY.modal) try { Lampa.Modal.close(); } catch (e) { }
         SAY.modal = box;
@@ -9605,10 +9648,11 @@
         window.__kgSayShow = sayShow;
         try { SAY.code = localStorage.getItem('kg_say_code') || ''; } catch (e) { }
         if (!SAY.code) sayPair();
-        SAY.t = setInterval(sayPoll, 3000);
+        // після команди з телефона — опитуємо часто (пульт), інакше раз на 3 с
+        (function tick() { sayPoll(); SAY.t = setTimeout(tick, Date.now() - (SAY.last || 0) < 120000 ? 500 : 3000); })();
         try {
             Lampa.SettingsApi.addParam({ component: 'interface', param: { name: 'kg_say_phone', type: 'button' },
-                field: { name: '📱 Пошук з телефона', description: 'Голос на LG — через телефон: ' + sayUrl() + ' і код з телевізора' },
+                field: { name: '📱 Телефон як пульт', description: 'Голос, пошук і пульт з телефона: ' + sayUrl() + ' і код з телевізора' },
                 onChange: function () { sayShow(); } });
         } catch (e) { }
     }

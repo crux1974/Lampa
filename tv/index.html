@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Каганець — пульт</title><meta name="theme-color" content="#14161c">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#14161c;color:#eee;display:flex;justify-content:center}
+.b{width:100%;max-width:420px;padding:18px 16px 30px}
+h1{font-size:20px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.code{display:flex;gap:8px;align-items:center;margin-bottom:14px}
+.code input{flex:1;font-size:22px;letter-spacing:.25em;text-align:center;font-family:monospace;padding:10px;border-radius:10px;border:1px solid #3a3f4b;background:#1d2029;color:#ffc81e}
+.code span{font-size:13px;opacity:.6;width:90px;line-height:1.25}
+.row{display:flex;gap:8px}
+textarea{width:100%;font-size:18px;padding:12px 14px;border-radius:10px;border:1px solid #3a3f4b;background:#1d2029;color:#fff;font-family:inherit;min-height:56px;resize:none}
+button{font-family:inherit;border:0;border-radius:12px;color:#fff;background:#2a2e39;font-size:18px;padding:14px 0;touch-action:manipulation}
+button:active{transform:scale(.96);filter:brightness(1.3)}
+.mic{width:64px;flex:none;background:#ffc81e;color:#111;font-size:28px}.mic.on{background:#e5484d;color:#fff}
+.go{flex:1;font-weight:700;background:#3b6fd8;margin-top:8px}.film{flex:1;font-weight:700;background:#2f8f55;margin-top:8px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px auto 0;max-width:300px}
+.pad button{font-size:24px;padding:18px 0}.pad .ok{background:#ffc81e;color:#111;font-weight:800;border-radius:50%;aspect-ratio:1}
+.ctl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.m{margin-top:10px;padding:10px 12px;border-radius:10px;display:none;font-size:15px}.ok2{background:#1f4d2e}.er{background:#5a2323}
+h2{font-size:14px;opacity:.6;font-weight:500;margin:18px 0 0;text-align:center}
+</style></head><body><div class="b">
+<h1>📺 Каганець — пульт</h1>
+<div class="code"><input id="code" inputmode="numeric" maxlength="6" placeholder="код"><span>код з телевізора</span></div>
+<div class="row"><textarea id="t" placeholder="Скажіть або напишіть назву…"></textarea><button class="mic" id="mic" type="button">🎤</button></div>
+<div class="row"><button class="go" data-a="find">🔎 Знайти</button><button class="film" data-a="film">🎬 Відкрити фільм</button></div>
+<div id="m" class="m"></div>
+<h2>Пульт</h2>
+<div class="pad">
+<span></span><button data-c="up">▲</button><span></span>
+<button data-c="left">◀</button><button class="ok" data-c="ok">OK</button><button data-c="right">▶</button>
+<span></span><button data-c="down">▼</button><span></span>
+</div>
+<div class="ctl"><button data-c="back">↩ Назад</button><button data-c="play">⏯ Пауза</button><button data-c="home">⌂ Головна</button>
+<button data-c="rew">⏪ 30 с</button><button data-c="search">🔎 Пошук</button><button data-c="fwd">30 с ⏩</button></div>
+</div>
+<script>
+var API='https://kaganets.pp.ua/jm/say',$=function(i){return document.getElementById(i)},m=$('m'),mt;
+try{var c=localStorage.getItem('kg_say_code');if(c)$('code').value=c}catch(e){}
+var q=new URLSearchParams(location.search);if(q.get('c'))$('code').value=q.get('c');
+function msg(ok,t){m.className='m '+(ok?'ok2':'er');m.style.display='block';m.textContent=t;clearTimeout(mt);mt=setTimeout(function(){m.style.display='none'},3000)}
+function post(text,ok){var code=$('code').value.trim();if(!code){msg(false,'Введіть код з телевізора');return}
+try{localStorage.setItem('kg_say_code',code)}catch(e){}
+fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:code,text:text})}).then(function(r){return r.json()})
+.then(function(d){if(d.ok){if(ok)msg(true,ok)}else msg(false,d.msg||'Не вдалося')}).catch(function(){msg(false,'Сервер не відповів')})}
+function phrase(a){var t=$('t').value.trim();if(!t){msg(false,'Скажіть або напишіть назву');return}
+post(a==='film'?'#kg:film:'+t:t,(a==='film'?'Відкриваю: «':'Шукаю: «')+t+'»');$('t').value=''}
+document.querySelectorAll('[data-a]').forEach(function(b){b.onclick=function(){phrase(b.getAttribute('data-a'))}});
+document.querySelectorAll('[data-c]').forEach(function(b){b.onclick=function(){if(navigator.vibrate)navigator.vibrate(15);post('#kg:'+b.getAttribute('data-c'))}});
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR)$('mic').onclick=function(){msg(false,'Голос тут недоступний — натисніть 🎤 на клавіатурі телефона');$('t').focus()};
+else $('mic').onclick=function(){var r=new SR();r.lang='uk-UA';r.interimResults=true;$('mic').classList.add('on');
+r.onresult=function(e){var t='';for(var i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;$('t').value=t};
+r.onerror=function(e){msg(false,e.error==='not-allowed'?'Дозвольте браузеру мікрофон':'Не почув — спробуйте ще')};
+r.onend=function(){$('mic').classList.remove('on')};try{r.start()}catch(e){}};
+</script></body></html>
