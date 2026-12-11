@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12111249';
+    var SUI_VERSION = '3.0.12111256';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -9027,7 +9027,7 @@
             ['t', 'b', 'l', 'r'].forEach(function (q) { if (o[q] < 0.025 || o[q] > 0.3) o[q] = 0; });
             return o;
         } catch (e) {                                       // кадр недоступний (інше джерело) — смуги самі не знайду, підказуємо кнопку
-            if (!NB.hinted && zoomMode() === 'auto' && v.videoWidth / v.videoHeight < 1.9) { NB.hinted = 1; Lampa.Noty.show('Є чорні смуги? Кнопка «Смуги» в панелі плеєра обріже їх'); }
+            if (!NB.hinted && zoomMode() === 'auto' && v.videoWidth / v.videoHeight < 1.9) { NB.hinted = 1; }
             return null;
         }
     }
@@ -9069,7 +9069,6 @@
     function nbLuna(v, tries, reset) {
         try {
             var id = v.mediaId;
-            if (!id && tries >= 19) Lampa.Noty.show('LG: немає mediaId — обрізаю збільшенням');
             if (!id) { if (tries < 20) setTimeout(function () { if (NB.v === v) nbLuna(v, tries + 1, reset); }, 500); return; }
             var vw = v.videoWidth, vh = v.videoHeight, sc = 16 / 9;
             if (!vw || !vh) return;
@@ -9089,12 +9088,11 @@
             var send = function () {
                 if (NB.v !== v) return;
                 lunaCall('luna://com.webos.media/setDisplayWindow', { mediaId: id, source: src, destination: { x: 0, y: 0, width: 1920, height: 1080 } },
-                    function () { if (!NB.lunaSaid) { NB.lunaSaid = 1; Lampa.Noty.show('LG: телевізор обрізав кадр'); } },
-                    function (r) { if (!NB.lunaSaid) { NB.lunaSaid = 1; Lampa.Noty.show('LG відмовив: ' + ((r && (r.errorText || r.errorCode)) || 'без відповіді') + ' — обрізаю збільшенням'); } });
+                    function () { NB.lunaSaid = 1; },
+                    function () { NB.lunaSaid = 1; });
             };
             // плеєр сам ще кілька разів виставляє вікно відео — повторюємо, щоб наше лишилось останнім
             [0, 700, 2000, 5000].forEach(function (t) { setTimeout(send, t); });
-            if (!reset) Lampa.Noty.show('Без смуг: обрізаю краї під екран');
         } catch (e) { }
     }
     function nbSample() {
