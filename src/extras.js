@@ -863,10 +863,11 @@
     }
     function nbMode() { return NB.player === 'system' ? 'off' : 'full'; }   // Каганець — завжди без смуг
     // «Чорні смуги»: auto — шукати самому; z185 / z239 — смуги вшиті у відео (кіно 1.85 / 2.39), обрізати; off — як є
-    var ZOOM_NAMES = { auto: 'Авто', z185: 'Обрізати смуги (1.85)', z239: 'Обрізати смуги (2.39)', off: 'Як є' };
+    var ZOOM_NAMES = { auto: 'Авто', z185: 'Обрізати смуги (1.85)', z200: 'Обрізати смуги (2.00)', z239: 'Обрізати смуги (2.39)', z276: 'Обрізати смуги (2.76)', off: 'Як є' };
+    var ZOOM_R = { z185: 1.85, z200: 2.0, z239: 2.39, z276: 2.76 };
     function zoomMode() { var z = Lampa.Storage.get('kg_zoom', 'auto') + ''; return ZOOM_NAMES[z] ? z : 'auto'; }
     function zoomBars(vw, vh) {
-        var z = zoomMode(), R = z === 'z185' ? 1.85 : z === 'z239' ? 2.39 : 0;
+        var z = zoomMode(), R = ZOOM_R[z] || 0;
         if (!R || vw / vh >= R - 0.02) return null;
         var h = vw / R, q = (1 - h / vh) / 2;
         return { t: q, b: q, l: 0, r: 0 };
@@ -983,7 +984,7 @@
         nbApply();
     }
     function zoomCycle() {
-        var order = ['auto', 'z185', 'z239', 'off'], z = order[(order.indexOf(zoomMode()) + 1) % order.length];
+        var order = ['auto', 'z185', 'z200', 'z239', 'z276', 'off'], z = order[(order.indexOf(zoomMode()) + 1) % order.length];
         Lampa.Storage.set('kg_zoom', z);
         NB.applied = ''; NB.luna = ''; NB.lunaSaid = 0;
         Lampa.Noty.show('Чорні смуги: ' + ZOOM_NAMES[z]);
