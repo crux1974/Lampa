@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12111247';
+    var SUI_VERSION = '3.0.12111249';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8969,7 +8969,24 @@
     // «Чорні смуги»: auto — шукати самому; z185 / z239 — смуги вшиті у відео (кіно 1.85 / 2.39), обрізати; off — як є
     var ZOOM_NAMES = { auto: 'Авто', z185: 'Обрізати смуги (1.85)', z200: 'Обрізати смуги (2.00)', z239: 'Обрізати смуги (2.39)', z276: 'Обрізати смуги (2.76)', off: 'Як є' };
     var ZOOM_R = { z185: 1.85, z200: 2.0, z239: 2.39, z276: 2.76 };
-    function zoomMode() { var z = Lampa.Storage.get('kg_zoom', 'auto') + ''; return ZOOM_NAMES[z] ? z : 'auto'; }
+    function zoomGlobal() { var z = Lampa.Storage.get('kg_zoom', 'auto') + ''; return ZOOM_NAMES[z] ? z : 'auto'; }
+    // фільм/серіал, що зараз грає
+    function zoomCard() {
+        try { var a = Lampa.Activity.active(), c = (NB.data && NB.data.card) || (a && (a.card || a.movie)) || null; return c && c.id ? c : null; } catch (e) { return null; }
+    }
+    function zoomKey(c) { return (c.name && !c.title ? 't' : 'm') + c.id; }
+    function zoomFilms() { var o = Lampa.Storage.get('kg_zoom_film', '{}'); if (typeof o === 'string') try { o = JSON.parse(o); } catch (e) { o = {}; } return o || {}; }
+    // Авто: вибір для цього фільму → фільми обрізаємо під 2.39, серіали — як є
+    function zoomMode() {
+        var g = zoomGlobal();
+        if (g !== 'auto') return g;
+        var c = zoomCard();
+        if (!c) return 'auto';
+        var f = zoomFilms()[zoomKey(c)];
+        if (f && ZOOM_NAMES[f]) return f;
+        var tv = !!(c.name && !c.title) || c.number_of_seasons > 0 || !!c.first_air_date;
+        return tv ? 'off' : 'z239';
+    }
     function zoomBars(vw, vh) {
         var z = zoomMode(), R = ZOOM_R[z] || 0;
         if (!R || vw / vh >= R - 0.02) return null;
@@ -9088,10 +9105,16 @@
         nbApply();
     }
     function zoomCycle() {
-        var order = ['auto', 'z185', 'z200', 'z239', 'z276', 'off'], z = order[(order.indexOf(zoomMode()) + 1) % order.length];
-        Lampa.Storage.set('kg_zoom', z);
+        var order = ['z185', 'z200', 'z239', 'z276', 'off'], cur = zoomMode(), z = order[(order.indexOf(cur) + 1) % order.length];
+        var c = zoomCard();
+        if (zoomGlobal() === 'auto' && c) {
+            // запам'ятовуємо для цього фільму / серіалу
+            var o = zoomFilms(), keys = Object.keys(o); o[zoomKey(c)] = z;
+            if (keys.length > 300) delete o[keys[0]];
+            Lampa.Storage.set('kg_zoom_film', JSON.stringify(o));
+        } else Lampa.Storage.set('kg_zoom', z);
         NB.applied = ''; NB.luna = ''; NB.lunaSaid = 0;
-        Lampa.Noty.show('Чорні смуги: ' + ZOOM_NAMES[z]);
+        Lampa.Noty.show('Чорні смуги: ' + ZOOM_NAMES[z] + (zoomGlobal() === 'auto' && c ? ' — для цього ' + (c.name && !c.title ? 'серіалу' : 'фільму') : ''));
         zoomLabel(); nbApply();
     }
     function zoomLabel() { $('.player-panel__kgzoom span').text('Смуги: ' + ZOOM_NAMES[zoomMode()].replace('Обрізати смуги ', '')); }
@@ -9240,7 +9263,7 @@
                 }, 600);
             });
         } catch (e) { }
-        Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_zoom', type: 'select', values: ZOOM_NAMES, 'default': 'auto' }, field: { name: 'Чорні смуги', description: 'Авто — Каганець шукає смуги сам. Якщо смуги вшиті у відео — «Обрізати (1.85)» або «(2.39)». Перемикати можна й кнопкою «Смуги» в плеєрі' }, onChange: function () { NB.applied = ''; NB.luna = ''; nbApply(); } });
+        Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_zoom', type: 'select', values: ZOOM_NAMES, 'default': 'auto' }, field: { name: 'Чорні смуги', description: 'Авто — фільми обрізаються під 2.39, серіали — як є; кнопка «Смуги» в плеєрі запам’ятовує вибір для кожного фільму окремо. Інше значення — для всіх відео' }, onChange: function () { NB.applied = ''; NB.luna = ''; nbApply(); } });
         if (!hasSystem()) {
             Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_player', type: 'select', values: { kaganets: 'Каганець' }, 'default': 'kaganets' }, field: { name: 'Плеєр', description: 'Каганець — вбудований плеєр без чорних смуг' + (Lampa.Platform.is('webos') ? '. Системний плеєр LG на цій прошивці не грає мережеве відео' : '') } });
         }
