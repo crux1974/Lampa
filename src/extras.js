@@ -961,6 +961,19 @@
             transform: 'none', objectFit: 'fill', maxWidth: 'none', maxHeight: 'none'
         });
         $(v).parent().css('overflow', 'hidden');
+        NB.want = { w: Math.round(nw) + 'px', h: Math.round(nh) + 'px' };
+        nbGuard(v);
+    }
+    // Лампа сама скидає розмір відео (пауза, панель, буфер) — тоді кадр з'їжджає вліво-вгору. Повертаємо обрізку.
+    function nbGuard(v) {
+        if (v.__kgguard || !window.MutationObserver) return;
+        v.__kgguard = 1;
+        var busy = 0;
+        new MutationObserver(function () {
+            if (busy || !v.__kgnb || !NB.want || NB.v !== v) return;
+            if (v.style.width === NB.want.w && v.style.height === NB.want.h) return;
+            busy = 1; setTimeout(function () { busy = 0; if (v.__kgnb && NB.v === v) nbApply(); }, 30);
+        }).observe(v, { attributes: true, attributeFilter: ['style', 'width', 'height'] });
     }
     function nbLuna(v, tries, reset) {
         try {
