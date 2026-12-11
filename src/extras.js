@@ -862,6 +862,27 @@
         return Lampa.Platform.is('webos') || Lampa.Platform.is('tizen') || Lampa.Platform.is('android') || /Android|AlcopacUA|Kaganets/i.test(ua) ? 'full' : 'off';
     }
     function nbMode() { return NB.player === 'system' ? 'off' : 'full'; }   // Каганець — завжди без смуг
+    // «Чорні смуги»: auto — шукати самому; z185 / z239 — смуги вшиті у відео (кіно 1.85 / 2.39), обрізати; off — як є
+    var ZOOM_NAMES = { auto: 'Авто', z185: 'Обрізати смуги (1.85)', z239: 'Обрізати смуги (2.39)', off: 'Як є' };
+    function zoomMode() { var z = Lampa.Storage.get('kg_zoom', 'auto') + ''; return ZOOM_NAMES[z] ? z : 'auto'; }
+    function zoomBars(vw, vh) {
+        var z = zoomMode(), R = z === 'z185' ? 1.85 : z === 'z239' ? 2.39 : 0;
+        if (!R || vw / vh >= R - 0.02) return null;
+        var h = vw / R, q = (1 - h / vh) / 2;
+        return { t: q, b: q, l: 0, r: 0 };
+    }
+    function lunaCall(uri, params, ok, fail) {
+        try {
+            if (window.webOS && webOS.service && webOS.service.request) {
+                var m = uri.replace(/^luna:\/\/[^\/]+\//, ''), svc = uri.slice(0, uri.length - m.length - 1);
+                return webOS.service.request(svc, { method: m, parameters: params, onSuccess: ok || function () { }, onFailure: fail || function () { } });
+            }
+            var b = new PalmServiceBridge();
+            NB.bridges = (NB.bridges || []).concat(b).slice(-6);
+            b.onservicecallback = function (r) { var j = {}; try { j = JSON.parse(r); } catch (e) { } (j.returnValue === false ? fail : ok || function () { })(j); };
+            b.call(uri, JSON.stringify(params));
+        } catch (e) { if (fail) fail({ errorText: String(e) }); }
+    }
     // шукаємо чорні смуги, «вшиті» в саме відео (часто в рипах 16:9 з кіно 2.39)
     function nbDetect(v) {
         try {
@@ -883,7 +904,10 @@
             var o = { t: t / H, b: b / H, l: le / W, r: r / W };
             ['t', 'b', 'l', 'r'].forEach(function (q) { if (o[q] < 0.025 || o[q] > 0.3) o[q] = 0; });
             return o;
-        } catch (e) { return null; }                        // кадр недоступний (CORS) — працюємо лише за форматом відео
+        } catch (e) {                                       // кадр недоступний (інше джерело) — смуги самі не знайду, підказуємо кнопку
+            if (!NB.hinted && zoomMode() === 'auto' && v.videoWidth / v.videoHeight < 1.9) { NB.hinted = 1; Lampa.Noty.show('Є чорні смуги? Кнопка «Смуги» в панелі плеєра обріже їх'); }
+            return null;
+        }
     }
     function nbApply() {
         var v = NB.v;
@@ -893,9 +917,15 @@
             if (v.__kgnb) { v.__kgnb = false; $(v).css({ marginLeft: '', marginTop: '', left: '', top: '', width: window.innerWidth + 'px', height: window.innerHeight + 'px', objectFit: 'contain', maxWidth: '', maxHeight: '', transform: '' }); }
             return;
         }
+        var zm = zoomMode();
+        if (zm === 'off') {
+            if (v.__kgnb) { v.__kgnb = false; $(v).css({ marginLeft: '', marginTop: '', width: window.innerWidth + 'px', height: window.innerHeight + 'px', objectFit: 'contain', maxWidth: '', maxHeight: '', transform: '' }); }
+            if (Lampa.Platform.is('webos')) nbLuna(v, 0, true);
+            return;
+        }
         v.__kgnb = true;
         var W = window.innerWidth, H = window.innerHeight, vw = v.videoWidth, vh = v.videoHeight;
-        var b = NB.bars || { t: 0, b: 0, l: 0, r: 0 };
+        var b = zoomBars(vw, vh) || NB.bars || { t: 0, b: 0, l: 0, r: 0 };
         // Телевізори: відео малює апаратний шар — CSS його кривить. Лишаємо відео як у Лампі (на весь екран),
         // а на LG просимо сам телевізор обрізати кадр під екран (luna setDisplayWindow): без смуг і без розтягування.
         if (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen')) {
@@ -914,31 +944,32 @@
         });
         $(v).parent().css('overflow', 'hidden');
     }
-    function nbLuna(v, tries) {
+    function nbLuna(v, tries, reset) {
         try {
             var id = v.mediaId;
-            if (!id) { if (tries < 20) setTimeout(function () { if (NB.v === v) nbLuna(v, tries + 1); }, 500); return; }
-            var vw = v.videoWidth, vh = v.videoHeight, sc = 16 / 9, a = vw / vh;
+            if (!id) { if (tries < 20) setTimeout(function () { if (NB.v === v) nbLuna(v, tries + 1, reset); }, 500); return; }
+            var vw = v.videoWidth, vh = v.videoHeight, sc = 16 / 9;
             if (!vw || !vh) return;
-            var key = id + ':' + vw + 'x' + vh;
+            // область кадру без смуг: з урахуванням вшитих смуг (вибір «Обрізати смуги») і широкого формату
+            var zb = reset ? null : zoomBars(vw, vh), ch = zb ? vh * (1 - zb.t - zb.b) : vh, cy = zb ? vh * zb.t : 0;
+            var key = id + ':' + vw + 'x' + vh + ':' + (reset ? 'off' : zoomMode());
             if (NB.luna === key) return;
             NB.luna = key;
-            if (a < sc + 0.05) {   // відео 16:9 або вужче: смуги (якщо є) вшиті в сам кадр — не чіпаємо
-                Lampa.Noty.show('Без смуг: відео ' + vw + '×' + vh + ' — смуги в самому відео, не обрізаю');
-                return;
+            var src;
+            if (reset || vw / ch < sc + 0.05) {
+                if (!zb && !reset) return;   // 16:9 без вибору обрізки — лишаємо як є
+                src = reset ? { x: 0, y: 0, width: vw, height: vh } : { x: Math.round((vw - ch * sc) / 2), y: Math.round(cy), width: Math.round(ch * sc), height: Math.round(ch) };
+                if (!reset && src.width > vw) { var w2 = vw, h2 = vw / sc; src = { x: 0, y: Math.round(cy + (ch - h2) / 2), width: w2, height: Math.round(h2) }; }
+            } else {
+                var w = Math.round(ch * sc); src = { x: Math.round((vw - w) / 2), y: Math.round(cy), width: w, height: Math.round(ch) };
             }
-            var w = Math.round(vh * sc), src = { x: Math.round((vw - w) / 2), y: 0, width: w, height: vh };
             var send = function () {
                 if (NB.v !== v) return;
-                webOS.service.request('luna://com.webos.media', {
-                    method: 'setDisplayWindow',
-                    parameters: { mediaId: id, source: src, destination: { x: 0, y: 0, width: 1920, height: 1080 } },
-                    onSuccess: function () { }, onFailure: function (r) { console.log('kg nobars', r && r.errorText); }
-                });
+                lunaCall('luna://com.webos.media/setDisplayWindow', { mediaId: id, source: src, destination: { x: 0, y: 0, width: 1920, height: 1080 } }, null, function (r) { console.log('kg nobars', r && r.errorText); });
             };
             // плеєр сам ще кілька разів виставляє вікно відео — повторюємо, щоб наше лишилось останнім
             [0, 700, 2000, 5000].forEach(function (t) { setTimeout(send, t); });
-            Lampa.Noty.show('Без смуг: відео ' + vw + '×' + vh + ' — обрізаю краї під екран');
+            if (!reset) Lampa.Noty.show('Без смуг: обрізаю краї під екран');
         } catch (e) { }
     }
     function nbSample() {
@@ -948,8 +979,25 @@
         NB.bars = NB.bars ? { t: Math.min(NB.bars.t, o.t), b: Math.min(NB.bars.b, o.b), l: Math.min(NB.bars.l, o.l), r: Math.min(NB.bars.r, o.r) } : o;
         nbApply();
     }
+    function zoomCycle() {
+        var order = ['auto', 'z185', 'z239', 'off'], z = order[(order.indexOf(zoomMode()) + 1) % order.length];
+        Lampa.Storage.set('kg_zoom', z);
+        NB.applied = ''; NB.luna = '';
+        Lampa.Noty.show('Чорні смуги: ' + ZOOM_NAMES[z]);
+        zoomLabel(); nbApply();
+    }
+    function zoomLabel() { $('.player-panel__kgzoom span').text('Смуги: ' + ZOOM_NAMES[zoomMode()].replace('Обрізати смуги ', '')); }
+    function zoomButton() {
+        var right = $('.player-panel__right').first();
+        if (!right.length || right.find('.player-panel__kgzoom').length) return;
+        var btn = $('<div class="button selector player-panel__kgzoom" style="width:auto;padding:0 .8em;font-size:.9em;white-space:nowrap"><span></span></div>');
+        btn.on('hover:enter click', zoomCycle);
+        right.prepend(btn); zoomLabel();
+    }
     function nbStart() {
         try {
+            Lampa.Player.listener.follow('start', function () { setTimeout(zoomButton, 300); });
+            Lampa.Player.listener.follow('ready', function () { setTimeout(zoomButton, 100); });
             Lampa.PlayerVideo.listener.follow('videosize', function () {
                 var v = document.querySelector('.player-video__video');
                 if (!v) return;
@@ -1084,6 +1132,10 @@
                 }, 600);
             });
         } catch (e) { }
+        Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_zoom', type: 'select', values: ZOOM_NAMES, 'default': 'auto' }, field: { name: 'Чорні смуги', description: 'Авто — Каганець шукає смуги сам. Якщо смуги вшиті у відео — «Обрізати (1.85)» або «(2.39)». Перемикати можна й кнопкою «Смуги» в плеєрі' }, onChange: function () { NB.applied = ''; NB.luna = ''; nbApply(); } });
+        if (!hasSystem()) {
+            Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_player', type: 'select', values: { kaganets: 'Каганець' }, 'default': 'kaganets' }, field: { name: 'Плеєр', description: 'Каганець — вбудований плеєр без чорних смуг' + (Lampa.Platform.is('webos') ? '. Системний плеєр LG на цій прошивці не грає мережеве відео' : '') } });
+        }
         if (hasSystem()) {
             var vals = { kaganets: 'Каганець', system: 'Системний' };
             if (kgApp()) vals.ask = 'Спитати один раз';
@@ -1094,6 +1146,7 @@
             if (e.name !== 'player') return;
             var body = $(e.body), first = body.find('.settings-param, .settings-param-title').first(), me = body.find('[data-name="kg_player"]');
             if (me.length && first.length && me[0] !== first[0]) me.insertBefore(first);
+            var zz = body.find('[data-name="kg_zoom"]'); if (zz.length && me.length) zz.insertAfter(me);
             body.find('[data-name="player"],[data-name="player_torrent"],[data-name="player_iptv"]').hide();
         });
     }
