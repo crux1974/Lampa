@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12111227';
+    var SUI_VERSION = '3.0.12111238';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -9034,7 +9034,7 @@
         // а на LG просимо сам телевізор обрізати кадр під екран (luna setDisplayWindow): без смуг і без розтягування.
         if (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen')) {
             if (Lampa.Platform.is('webos')) nbLuna(v, 0);
-            return;
+            if (!zoomBars(vw, vh)) return;   // без явного вибору обрізки відео лишаємо як у Лампі
         }
         var cw = vw * (1 - b.l - b.r), ch = vh * (1 - b.t - b.b);
         var kfit = Math.min(W / cw, H / ch), kfill = Math.max(W / cw, H / ch);
@@ -9051,6 +9051,7 @@
     function nbLuna(v, tries, reset) {
         try {
             var id = v.mediaId;
+            if (!id && tries >= 19) Lampa.Noty.show('LG: немає mediaId — обрізаю збільшенням');
             if (!id) { if (tries < 20) setTimeout(function () { if (NB.v === v) nbLuna(v, tries + 1, reset); }, 500); return; }
             var vw = v.videoWidth, vh = v.videoHeight, sc = 16 / 9;
             if (!vw || !vh) return;
@@ -9069,7 +9070,9 @@
             }
             var send = function () {
                 if (NB.v !== v) return;
-                lunaCall('luna://com.webos.media/setDisplayWindow', { mediaId: id, source: src, destination: { x: 0, y: 0, width: 1920, height: 1080 } }, null, function (r) { console.log('kg nobars', r && r.errorText); });
+                lunaCall('luna://com.webos.media/setDisplayWindow', { mediaId: id, source: src, destination: { x: 0, y: 0, width: 1920, height: 1080 } },
+                    function () { if (!NB.lunaSaid) { NB.lunaSaid = 1; Lampa.Noty.show('LG: телевізор обрізав кадр'); } },
+                    function (r) { if (!NB.lunaSaid) { NB.lunaSaid = 1; Lampa.Noty.show('LG відмовив: ' + ((r && (r.errorText || r.errorCode)) || 'без відповіді') + ' — обрізаю збільшенням'); } });
             };
             // плеєр сам ще кілька разів виставляє вікно відео — повторюємо, щоб наше лишилось останнім
             [0, 700, 2000, 5000].forEach(function (t) { setTimeout(send, t); });
@@ -9086,7 +9089,7 @@
     function zoomCycle() {
         var order = ['auto', 'z185', 'z239', 'off'], z = order[(order.indexOf(zoomMode()) + 1) % order.length];
         Lampa.Storage.set('kg_zoom', z);
-        NB.applied = ''; NB.luna = '';
+        NB.applied = ''; NB.luna = ''; NB.lunaSaid = 0;
         Lampa.Noty.show('Чорні смуги: ' + ZOOM_NAMES[z]);
         zoomLabel(); nbApply();
     }
