@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12121353';
+    var SUI_VERSION = '3.0.12121400';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -8436,11 +8436,24 @@
             if (row.children.length) t.parentNode.insertBefore(row, t.nextSibling);
         });
     }
+    /* LG: Dolby Vision P5 телевізор у Каганці не грає — позначка «LG ✕» і вниз списку */
+    function lgMark(node) {
+        if (node.__suiLgx) return;
+        node.__suiLgx = 1;
+        try { if (!Lampa.Platform.is('webos')) return; } catch (e) { return; }
+        var t = node.querySelector('.torrent-item__title');
+        if (!t || !DVP5.test(t.textContent || '')) return;
+        node.classList.add('sui-lgx');
+        var b = document.createElement('span'); b.className = 'sui-lgx__b'; b.textContent = 'LG ✕ DV P5';
+        t.insertBefore(b, t.firstChild);
+        var p = node.parentNode;
+        if (p) setTimeout(function () { try { if (node.parentNode === p && !node.classList.contains('focus')) p.appendChild(node); } catch (e) { } }, 0);
+    }
     function scan(root) {
         if (!root || !root.querySelectorAll) return;
-        if (root.classList && root.classList.contains('torrent-item')) markTorrent(root);
+        if (root.classList && root.classList.contains('torrent-item')) { markTorrent(root); lgMark(root); }
         var l = root.querySelectorAll('.torrent-item');
-        for (var i = 0; i < l.length; i++) markTorrent(l[i]);
+        for (var i = 0; i < l.length; i++) { markTorrent(l[i]); lgMark(l[i]); }
     }
     function watchTorrents() {
         new MutationObserver(function (ms) {
@@ -8485,6 +8498,8 @@
         '.sui-flagw{display:inline-block;height:1.15em;width:1.72em;border-radius:.18em;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 1px 3px rgba(0,0,0,.6);flex-shrink:0}',
         '.sui-flagw .sui-flag{display:block;width:100%;height:100%}',
         '.torrent-item.sui-plvoice{box-shadow:inset .35em 0 0 #e3122d !important}',
+        '.torrent-item.sui-lgx{opacity:.55}.torrent-item.sui-lgx.focus{opacity:1}',
+        '.sui-lgx__b{display:inline-block;background:#e3122d;color:#fff;font-weight:800;font-size:.75em;padding:.1em .45em;border-radius:.3em;margin-right:.5em;vertical-align:.12em}',
         '.torrent-item.sui-plvoice .torrent-item__title::before{content:"★ ";color:#e3122d}',
         '.torrent-item.sui-plvoice.sui-myvoice .torrent-item__title::before{content:"★ ";color:#e3122d}',
         '.sui-tbdg--s .sui-flagw{height:.95em;width:1.42em}.sui-tbdg--l .sui-flagw{height:1.5em;width:2.25em}',
@@ -9204,43 +9219,6 @@
         if (Date.now() - KG_TOR.at < 600000) t += ' ' + KG_TOR.t;
         return DVP5.test(t.replace(/<[^>]+>/g, ' '));
     }
-    function p5Watch() {
-        var gone = false, f = function () { if (document.hidden) gone = true; };
-        document.addEventListener('visibilitychange', f);
-        setTimeout(function () {
-            document.removeEventListener('visibilitychange', f);
-            if (!gone && !document.hidden) Lampa.Noty.show('Системний плеєр LG не відкрився — для цієї роздачі виберіть HDR або SDR версію');
-        }, 9000);
-    }
-    function p5Launch(data) {
-        var url = absUrl(Lampa.Torserver ? Lampa.Torserver.toPlayUrl(data.url) : data.url);
-        var name = ((data.path || data.title || 'video') + '').replace(/<[^>]+>/g, '').trim();
-        var pos = data.timeline && data.timeline.time ? data.timeline.time : -1;
-        var apps = ['com.webos.app.photovideo', 'com.webos.app.smartshare', 'com.webos.app.mediadiscovery'];
-        var ext = ((url.split('?')[0].match(/\.(mkv|mp4|m4v|ts|m2ts|mov|webm|avi)$/i) || [])[1] || 'mkv').toLowerCase();
-        var mime = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', ts: 'video/mp2t', m2ts: 'video/mp2t', webm: 'video/webm', avi: 'video/x-msvideo' }[ext] || 'video/x-matroska';
-        if (!/\.[a-z0-9]{2,4}$/i.test(name)) name += '.' + ext;
-        // плеєр LG чекає недовго: спершу просимо TorrServer підготувати початок файлу, тоді запускаємо
-        var started = false, launch = function () { if (started) return; started = true; go(0, ''); };
-        Lampa.Noty.show('Готую файл для плеєра LG…');
-        // (прихований <video>: XHR з https-сторінки до http TorrServer браузер блокує, медіа — ні)
-        try {
-            var pv = document.createElement('video'), done = function (wait) { if (pv) { try { pv.removeAttribute('src'); pv.load(); pv.parentNode.removeChild(pv); } catch (er) { } pv = null; } setTimeout(launch, wait); };
-            pv.muted = true; pv.preload = 'auto'; pv.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;left:-10px;top:-10px';
-            pv.addEventListener('loadedmetadata', function () { done(2500); });
-            pv.addEventListener('error', function () { done(5000); });
-            document.body.appendChild(pv); pv.src = url;
-            setTimeout(function () { if (pv) { try { pv.parentNode.removeChild(pv); } catch (er) { } } done(0); }, 18000);
-        } catch (e) { launch(); }
-        setTimeout(launch, 20000);
-        function go(i, last) {
-            if (i >= apps.length) { Lampa.Noty.show('Системний плеєр LG не запустився' + (last ? ' (' + last + ')' : '') + ' — виберіть HDR або SDR версію'); return; }
-            lunaCall('luna://com.webos.applicationManager/launch', { id: apps[i], params: { payload: [{
-                fullPath: url, artist: '', subtitle: '', mediaType: 'VIDEO', thumbnail: '', deviceType: 'DMR', album: '', fileName: name, lastPlayPosition: pos,
-                dlnaInfo: { flagVal: 4096, cleartextSize: '-1', contentLength: '-1', opVal: 1, protocolInfo: 'http-get:*:' + mime + ':DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000', duration: 0 }
-            }] } }, function () { p5Watch(); }, function (r) { go(i + 1, (r && (r.errorText || r.errorCode)) || ''); });
-        }
-    }
     function playersHook() {
         torTrack();
         var PL = Lampa.Player;
@@ -9272,9 +9250,18 @@
                     return;
                 }
                 if (Lampa.Platform.is('webos') && !data.__kgAsked && isDvP5(data)) {
-                    NB.player = 'system'; NB.data = data;
-                    Lampa.Noty.show('Dolby Vision P5 — відкриваю системним плеєром LG');
-                    p5Launch(data);
+                    var en5 = Lampa.Controller.enabled().name;
+                    Lampa.Select.show({
+                        title: 'Dolby Vision P5 на LG не грає',
+                        items: [{ title: 'Зрозуміло', subtitle: 'Виберіть HDR10, DV 8.1 або SDR — або дивіться через приставку (Vimu)', v: 'n' }, { title: 'Все одно спробувати', v: 'y' }],
+                        onSelect: function (it) {
+                            Lampa.Controller.toggle(en5);
+                            if (it.v !== 'y') return;
+                            data.__kgAsked = true; NB.player = 'kaganets'; NB.data = data; data.launch_player = 'inner';
+                            orig.apply(self, args);
+                        },
+                        onBack: function () { Lampa.Controller.toggle(en5); }
+                    });
                     return;
                 }
                 var sys = Lampa.Storage.get('kg_player', askDef()) === 'system' && hasSystem();
