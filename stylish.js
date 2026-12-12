@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12121347';
+    var SUI_VERSION = '3.0.12121353';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -9217,13 +9217,29 @@
         var name = ((data.path || data.title || 'video') + '').replace(/<[^>]+>/g, '').trim();
         var pos = data.timeline && data.timeline.time ? data.timeline.time : -1;
         var apps = ['com.webos.app.photovideo', 'com.webos.app.smartshare', 'com.webos.app.mediadiscovery'];
-        (function go(i, last) {
+        var ext = ((url.split('?')[0].match(/\.(mkv|mp4|m4v|ts|m2ts|mov|webm|avi)$/i) || [])[1] || 'mkv').toLowerCase();
+        var mime = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', ts: 'video/mp2t', m2ts: 'video/mp2t', webm: 'video/webm', avi: 'video/x-msvideo' }[ext] || 'video/x-matroska';
+        if (!/\.[a-z0-9]{2,4}$/i.test(name)) name += '.' + ext;
+        // плеєр LG чекає недовго: спершу просимо TorrServer підготувати початок файлу, тоді запускаємо
+        var started = false, launch = function () { if (started) return; started = true; go(0, ''); };
+        Lampa.Noty.show('Готую файл для плеєра LG…');
+        // (прихований <video>: XHR з https-сторінки до http TorrServer браузер блокує, медіа — ні)
+        try {
+            var pv = document.createElement('video'), done = function (wait) { if (pv) { try { pv.removeAttribute('src'); pv.load(); pv.parentNode.removeChild(pv); } catch (er) { } pv = null; } setTimeout(launch, wait); };
+            pv.muted = true; pv.preload = 'auto'; pv.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;left:-10px;top:-10px';
+            pv.addEventListener('loadedmetadata', function () { done(2500); });
+            pv.addEventListener('error', function () { done(5000); });
+            document.body.appendChild(pv); pv.src = url;
+            setTimeout(function () { if (pv) { try { pv.parentNode.removeChild(pv); } catch (er) { } } done(0); }, 18000);
+        } catch (e) { launch(); }
+        setTimeout(launch, 20000);
+        function go(i, last) {
             if (i >= apps.length) { Lampa.Noty.show('Системний плеєр LG не запустився' + (last ? ' (' + last + ')' : '') + ' — виберіть HDR або SDR версію'); return; }
             lunaCall('luna://com.webos.applicationManager/launch', { id: apps[i], params: { payload: [{
                 fullPath: url, artist: '', subtitle: '', mediaType: 'VIDEO', thumbnail: '', deviceType: 'DMR', album: '', fileName: name, lastPlayPosition: pos,
-                dlnaInfo: { flagVal: 4096, cleartextSize: '-1', contentLength: '-1', opVal: 1, protocolInfo: 'http-get:*:video/x-matroska:DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000', duration: 0 }
+                dlnaInfo: { flagVal: 4096, cleartextSize: '-1', contentLength: '-1', opVal: 1, protocolInfo: 'http-get:*:' + mime + ':DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000', duration: 0 }
             }] } }, function () { p5Watch(); }, function (r) { go(i + 1, (r && (r.errorText || r.errorCode)) || ''); });
-        })(0, '');
+        }
     }
     function playersHook() {
         torTrack();
