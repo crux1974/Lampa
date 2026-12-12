@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12111416';
+    var SUI_VERSION = '3.0.12121347';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -9188,7 +9188,45 @@
     }
     /* без вибору — спитати один раз (застосунок Android і LG), інакше Каганець */
     function askDef() { return kgApp() ? 'ask' : 'kaganets'; }
+    /* LG: Dolby Vision P5 вебплеєр телевізора не грає — такі роздачі одразу в системний плеєр LG */
+    var DVP5 = /(\bP5\b|profile\s*5\b|\bDV\s*P?5\b|\bdovi\s*p?5\b|dolby\s*vision\s*tv\b)/i, KG_TOR = { t: '', at: 0 };
+    function torTrack() {
+        if (KG_TOR.on) return; KG_TOR.on = 1;
+        ['hover:focus', 'hover:enter'].forEach(function (n) {
+            document.addEventListener(n, function (e) {
+                var it = e.target && e.target.closest && e.target.closest('.torrent-item');
+                if (it) { var t = it.querySelector('.torrent-item__title'); KG_TOR.t = t ? t.textContent : ''; KG_TOR.at = Date.now(); }
+            }, true);
+        });
+    }
+    function isDvP5(data) {
+        var t = ((data && data.title) || '') + ' ' + ((data && data.path) || '');
+        if (Date.now() - KG_TOR.at < 600000) t += ' ' + KG_TOR.t;
+        return DVP5.test(t.replace(/<[^>]+>/g, ' '));
+    }
+    function p5Watch() {
+        var gone = false, f = function () { if (document.hidden) gone = true; };
+        document.addEventListener('visibilitychange', f);
+        setTimeout(function () {
+            document.removeEventListener('visibilitychange', f);
+            if (!gone && !document.hidden) Lampa.Noty.show('Системний плеєр LG не відкрився — для цієї роздачі виберіть HDR або SDR версію');
+        }, 9000);
+    }
+    function p5Launch(data) {
+        var url = absUrl(Lampa.Torserver ? Lampa.Torserver.toPlayUrl(data.url) : data.url);
+        var name = ((data.path || data.title || 'video') + '').replace(/<[^>]+>/g, '').trim();
+        var pos = data.timeline && data.timeline.time ? data.timeline.time : -1;
+        var apps = ['com.webos.app.photovideo', 'com.webos.app.smartshare', 'com.webos.app.mediadiscovery'];
+        (function go(i, last) {
+            if (i >= apps.length) { Lampa.Noty.show('Системний плеєр LG не запустився' + (last ? ' (' + last + ')' : '') + ' — виберіть HDR або SDR версію'); return; }
+            lunaCall('luna://com.webos.applicationManager/launch', { id: apps[i], params: { payload: [{
+                fullPath: url, artist: '', subtitle: '', mediaType: 'VIDEO', thumbnail: '', deviceType: 'DMR', album: '', fileName: name, lastPlayPosition: pos,
+                dlnaInfo: { flagVal: 4096, cleartextSize: '-1', contentLength: '-1', opVal: 1, protocolInfo: 'http-get:*:video/x-matroska:DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000', duration: 0 }
+            }] } }, function () { p5Watch(); }, function (r) { go(i + 1, (r && (r.errorText || r.errorCode)) || ''); });
+        })(0, '');
+    }
     function playersHook() {
+        torTrack();
         var PL = Lampa.Player;
         if (!PL || PL.__kgp) return;
         PL.__kgp = true;
@@ -9215,6 +9253,12 @@
                         },
                         onBack: function () { Lampa.Controller.toggle(en); }
                     });
+                    return;
+                }
+                if (Lampa.Platform.is('webos') && !data.__kgAsked && isDvP5(data)) {
+                    NB.player = 'system'; NB.data = data;
+                    Lampa.Noty.show('Dolby Vision P5 — відкриваю системним плеєром LG');
+                    p5Launch(data);
                     return;
                 }
                 var sys = Lampa.Storage.get('kg_player', askDef()) === 'system' && hasSystem();
