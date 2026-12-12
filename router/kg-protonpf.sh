@@ -5,7 +5,9 @@
 # і прописує в TorrServer (PeersListenPort). Журнал: logread -e kg-protonpf
 GW=10.2.0.1
 TS=http://127.0.0.1:8090
-ZONE=${KG_ZONE:-wgclient}
+# зона WireGuard-клієнта GL.iNet (wgclient1, wgclient…)
+ZONE=${KG_ZONE:-$(uci show firewall 2>/dev/null | sed -n "s/.*name='\(wgclient[0-9]*\)'.*/\1/p" | head -n1)}
+[ -n "$ZONE" ] || ZONE=wgclient1
 CUR=""
 log() { logger -t kg-protonpf "$*"; }
 
@@ -29,7 +31,11 @@ setport() {
 	curl -s -m 10 -X POST -H 'Content-Type: application/json' -d "{\"action\":\"set\",\"sets\":$J2}" "$TS/settings" >/dev/null && log "TorrServer: порт $1"
 }
 
+# власні запити роутера йдуть повз тунель — запит порту до Proton пускаємо в таблицю 77 (тунель TorrServer)
+route() { ip rule show | grep -q "to $GW lookup 77" || ip rule add to $GW lookup 77 pref 105; }
+
 while true; do
+	route
 	natpmpc -a 1 0 udp 60 -g $GW >/dev/null 2>&1
 	P=$(natpmpc -a 1 0 tcp 60 -g $GW 2>&1 | awk '/Mapped public port/ { print $4; exit }')
 	if [ -n "$P" ]; then
