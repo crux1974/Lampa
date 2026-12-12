@@ -4,4 +4,5 @@
 /etc/init.d/kg-protonpf disable 2>/dev/null
 rm -f /etc/init.d/kg-protonpf /usr/bin/kg-protonpf.sh
 uci -q delete firewall.kg_protonpf && uci commit firewall && /etc/init.d/firewall reload
+ip rule del to 10.2.0.1 lookup 77 pref 105 2>/dev/null
 echo "Видалено"
