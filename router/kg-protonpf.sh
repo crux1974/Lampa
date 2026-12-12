@@ -1,0 +1,42 @@
+#!/bin/sh
+# Каганець: переадресація порту Proton VPN (NAT-PMP) для TorrServer на Flint 2.
+# Proton дає випадковий порт і тримає його, поки раз на хвилину його поновлювати.
+# Скрипт поновлює порт, відкриває його в брандмауері (зона wgclient)
+# і прописує в TorrServer (PeersListenPort). Журнал: logread -e kg-protonpf
+GW=10.2.0.1
+TS=http://127.0.0.1:8090
+ZONE=${KG_ZONE:-wgclient}
+CUR=""
+log() { logger -t kg-protonpf "$*"; }
+
+fw() {
+	uci -q delete firewall.kg_protonpf
+	uci set firewall.kg_protonpf=rule
+	uci set firewall.kg_protonpf.name='kg-protonpf'
+	uci set firewall.kg_protonpf.src="$ZONE"
+	uci set firewall.kg_protonpf.proto='tcp udp'
+	uci set firewall.kg_protonpf.dest_port="$1"
+	uci set firewall.kg_protonpf.target='ACCEPT'
+	uci commit firewall
+	/etc/init.d/firewall reload >/dev/null 2>&1
+}
+
+setport() {
+	J=$(curl -s -m 10 -X POST -H 'Content-Type: application/json' -d '{"action":"get"}' "$TS/settings")
+	[ -n "$J" ] || return 1
+	echo "$J" | grep -q "\"PeersListenPort\":$1[,}]" && return 0
+	J2=$(echo "$J" | sed "s/\"PeersListenPort\":[0-9]*/\"PeersListenPort\":$1/")
+	curl -s -m 10 -X POST -H 'Content-Type: application/json' -d "{\"action\":\"set\",\"sets\":$J2}" "$TS/settings" >/dev/null && log "TorrServer: порт $1"
+}
+
+while true; do
+	natpmpc -a 1 0 udp 60 -g $GW >/dev/null 2>&1
+	P=$(natpmpc -a 1 0 tcp 60 -g $GW 2>&1 | awk '/Mapped public port/ { print $4; exit }')
+	if [ -n "$P" ]; then
+		if [ "$P" != "$CUR" ]; then fw "$P"; CUR=$P; log "Proton дав порт $P"; fi
+		setport "$P"
+	else
+		log "помилка NAT-PMP (перевір, що в конфігу Proton увімкнено NAT-PMP)"
+	fi
+	sleep 45
+done
