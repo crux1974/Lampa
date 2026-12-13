@@ -34,8 +34,15 @@ setport() {
 # власні запити роутера йдуть повз тунель — запит порту до Proton пускаємо в таблицю 77 (тунель TorrServer)
 route() { ip rule show | grep -q "to $GW lookup 77" || ip rule add to $GW lookup 77 pref 105; }
 
+# сторож: TorrServer має виходити тільки через тунель або ніяк (prohibit)
+guard() {
+	R=$(ip route get 1.1.1.1 uid 7777 2>&1 | head -n1)
+	case "$R" in *"dev wg"*|*prohibit*|*"not permitted"*|*denied*|*unreachable*) ;; *) logger -p warn -t kg-protonpf "УВАГА: TorrServer не через VPN: $R"; /etc/init.d/kg-killswitch start ;; esac
+}
+
 while true; do
 	route
+	guard
 	natpmpc -a 1 0 udp 60 -g $GW >/dev/null 2>&1
 	P=$(natpmpc -a 1 0 tcp 60 -g $GW 2>&1 | awk '/Mapped public port/ { print $4; exit }')
 	if [ -n "$P" ]; then
