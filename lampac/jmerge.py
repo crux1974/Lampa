@@ -820,7 +820,7 @@ def _ws_send(w, text):
     hdr = bytes([0x81]) + (bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack(">H", n) if n < 65536 else bytes([0x80 | 127]) + struct.pack(">Q", n))
     w[0].sendall(hdr + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
 
-def _ws_ws_read(w, n):
+def _ws_read(w, n):
     while len(w[1]) < n:
         c = w[0].recv(65536)
         if not c:
@@ -914,7 +914,8 @@ def _fxqr_wait(key, p):
                     fxdevs_set(key, True)
                     st.update(state="ok")
                     return
-        except Exception:
+        except Exception as e:
+            print("fxqr: %r" % (e,), flush=True)   # видно в journalctl -u jmerge
             time.sleep(min(delay, 30))
             delay *= 2
         finally:
