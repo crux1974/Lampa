@@ -817,9 +817,13 @@ def _quality(files):
 def kgfilmix_html(params, base):
     g = lambda k, d="": (params.get(k) or [d])[0]
     dev, key = kit_key(params)
-    tv = (kit_read(key).get("FilmixTV") or {}) if dev else {}
+    kd = kit_read(key) if dev else {}
+    tv = kd.get("FilmixTV") or {}
     user, pw = tv.get("user_apitv"), tv.get("passwd_apitv")
     if not user or not pw:
+        fx = kd.get("Filmix") or {}
+        if fx.get("token"):
+            return kgfilmix_old_html(params, base, fx)
         return ""
     title, otitle = g("title"), g("original_title")
     try:
@@ -934,6 +938,137 @@ def kgfilmix_html(params, base):
              "name": "%s серія" % e, "title": "%s (%s серія)" % (title or otitle, e), "hls_manifest_timeout": 30000}
         html.append('<div class="videos__item videos__movie selector %s" media="" s="%s" e="%s" data-json=\'%s\'><div class="videos__item-imgbox videos__movie-imgbox"></div>'
                     '<div class="videos__item-title">%s серія</div></div>' % ("focused" if n == 0 else "", s, e, _dj(d), e))
+        n += 1
+    html.append("</div>")
+    return "".join(html) if n else ""
+
+
+def _fxo_q(link, qs):
+    """Старий Filmix: посилання з [480,720,1080,] або _%s.mp4 → {якість: url} від найкращої."""
+    out = {}
+    for q in sorted(set(int(x) for x in qs if str(x).isdigit()), reverse=True):
+        if "_%s.mp4" in link:
+            u = link.replace("_%s.mp4", "_%d.mp4" % q)
+        else:
+            u = re.sub(r"_\[[0-9,]+\]\.mp4", "_%d.mp4" % q, link)
+        out["%dp" % q] = u
+    return out
+
+
+def kgfilmix_old_html(params, base, fx):
+    """Filmix через прив'язку кодом (старий API): той самий вигляд, що й «Filmix 👑»."""
+    g = lambda k, d="": (params.get(k) or [d])[0]
+    args = "%s&user_dev_id=%s&user_dev_token=%s" % (fx_dev()[0], urllib.parse.quote(fx.get("dev_id") or ""), urllib.parse.quote(fx["token"]))
+    pro = bool(fx.get("pro"))
+    title, otitle = g("title"), g("original_title")
+    try:
+        year = int(g("year", "0") or 0)
+    except ValueError:
+        year = 0
+    postid = g("postid")
+    q = lambda **kw: base + "/jm/kgfilmix?" + urllib.parse.urlencode(dict({"title": title, "original_title": otitle, "postid": postid}, **kw))
+    allow = lambda qq: pro or int(qq) <= 720
+
+    if not postid:
+        items = []
+        for story in [otitle or title, title]:
+            if not story:
+                continue
+            r = fx_get("/api/v2/search?story=%s&%s" % (urllib.parse.quote(story), args))
+            items = [i for i in (r if isinstance(r, list) else []) if isinstance(i, dict) and i.get("id")]
+            if items:
+                break
+        if not items:
+            return ""
+        nt, no = _norm(title), _norm(otitle)
+        hits = [i for i in items if (_norm(i.get("title")) == nt or _norm(i.get("original_title")) == no)
+                and (not year or abs(int(i.get("year") or 0) - year) <= 1)]
+        if len(hits) == 1:
+            postid = str(hits[0]["id"])
+        else:
+            html = ['<div class="videos__line">']
+            for n, i in enumerate(items[:48]):
+                name = " / ".join([x for x in [i.get("title"), i.get("original_title")] if x])
+                d = {"method": "link", "url": base + "/jm/kgfilmix?" + urllib.parse.urlencode({"title": title, "original_title": otitle, "postid": i.get("id")}),
+                     "similar": True, "year": int(i.get("year") or 0), "details": "", "title": name, "img": i.get("poster") or ""}
+                html.append('<div class="videos__item videos__season selector %s" data-json=\'%s\'><div class="videos__season-layers"></div>'
+                            '<div class="videos__item-imgbox videos__season-imgbox"><div class="videos__item-title videos__season-title">%s</div></div></div>'
+                            % ("focused" if n == 0 else "", _dj(d), _he(name)))
+            html.append("</div>")
+            return "".join(html)
+
+    root = fx_get("/api/v2/post/%s?%s" % (urllib.parse.quote(str(postid)), args))
+    pl = (root or {}).get("player_links") if isinstance(root, dict) else None
+    if not isinstance(pl, dict):
+        return ""
+    movies = pl.get("movie") or []
+    if movies:
+        html, n = ['<div class="videos__line">'], 0
+        for m in movies:
+            link, voice = (m or {}).get("link") or "", (m or {}).get("translation") or "Оригінал"
+            if voice.lower().startswith("заблокировано"):
+                continue
+            qs = re.findall(r"(\d{3,4}),", (re.search(r"\[([0-9,]+)\]", link) or [None, ""])[1] + ",") or m.get("qualities") or []
+            ql = _fxo_q(link, [x for x in qs if allow(x)])
+            if not ql:
+                continue
+            d = {"method": "play", "url": next(iter(ql.values())), "quality": ql, "translate": voice, "maxquality": next(iter(ql)),
+                 "title": "%s (%s)" % (title or otitle, voice)}
+            html.append('<div class="videos__item videos__movie selector %s" media="" data-json=\'%s\'><div class="videos__item-imgbox videos__movie-imgbox"></div>'
+                        '<div class="videos__item-title">%s</div></div><!--%s-->' % ("focused" if n == 0 else "", _dj(d), _he(voice), next(iter(ql))))
+            n += 1
+        html.append("</div>")
+        return "".join(html) if n else ""
+
+    playlist = pl.get("playlist")
+    if not isinstance(playlist, dict) or not playlist:
+        return ""
+    def snum(k):
+        return "1" if str(k) == "-1" else str(k)
+    s = g("s")
+    if not s:
+        html = ['<div class="videos__line">']
+        for n, sk in enumerate(sorted(playlist.keys(), key=lambda x: int(snum(x)) if snum(x).isdigit() else 0)):
+            d = {"method": "link", "id": snum(sk), "url": q(s=sk), "name": "%s сезон" % snum(sk)}
+            html.append('<div class="videos__item videos__season selector %s" data-json=\'%s\'><div class="videos__season-layers"></div>'
+                        '<div class="videos__item-imgbox videos__season-imgbox"><div class="videos__item-title videos__season-title">%s сезон</div></div></div>'
+                        % ("focused" if n == 0 else "", _dj(d), snum(sk)))
+        html.append("</div>")
+        return "".join(html)
+    voices = list((playlist.get(s) or {}).items())
+    if not voices:
+        return ""
+    try:
+        t = int(g("t", "0"))
+    except ValueError:
+        t = 0
+    if t < 0 or t >= len(voices):
+        t = 0
+    vb = ['<div class="videos__line">']
+    for idx, (vname, _) in enumerate(voices):
+        d = {"method": "link", "url": q(s=s, t=idx), "active": idx == t, "name": vname}
+        vb.append('<div class="videos__button selector %s" data-json=\'%s\'>%s</div>' % ("active" if idx == t else "", _dj(d), _he(vname)))
+    vb.append("</div>")
+    eps = voices[t][1]
+    if isinstance(eps, list):
+        eps = {str(i + 1): v for i, v in enumerate(eps)}
+    if not isinstance(eps, dict):
+        return ""
+    def enum_(k):
+        try:
+            return int(str(k).lstrip("e"))
+        except ValueError:
+            return 0
+    html, n = vb + ['<div class="videos__line">'], 0
+    for k, v in sorted(eps.items(), key=lambda kv: enum_(kv[0])):
+        ql = _fxo_q((v or {}).get("link") or "", [x for x in ((v or {}).get("qualities") or []) if allow(x)])
+        if not ql:
+            continue
+        e = enum_(k)
+        d = {"method": "play", "url": next(iter(ql.values())), "quality": ql, "s": int(snum(s)), "e": e,
+             "name": "%s серія" % e, "title": "%s (%s серія)" % (title or otitle, e)}
+        html.append('<div class="videos__item videos__movie selector %s" media="" s="%s" e="%s" data-json=\'%s\'><div class="videos__item-imgbox videos__movie-imgbox"></div>'
+                    '<div class="videos__item-title">%s серія</div></div>' % ("focused" if n == 0 else "", snum(s), e, _dj(d), e))
         n += 1
     html.append("</div>")
     return "".join(html) if n else ""

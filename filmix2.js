@@ -89,7 +89,7 @@
         } catch (x) { }
         return url;
     }
-    /* ---------- «Filmix 👑» у списку джерел — лише де вхід через новий Filmix (логін); прив'язка кодом дає звичайне джерело Filmix ---------- */
+    /* ---------- «Filmix 👑» у списку джерел — лише на пристрої з входом (код або логін) ---------- */
     var FX_ON = false;
     var rtGet = (Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'responseText') || {}).get;
     function fxItem(url) {
@@ -175,7 +175,7 @@
         body.html('<div class="kg-fx__ok">' + (r.pro ? CROWN : '') + esc(r.login || '') + '</div>' +
             '<div class="kg-fx__hint" style="text-align:center">' +
             'Вхід виконано' +
-            '<br>Перезапустіть Каганець — Filmix з\'явиться серед джерел</div>' +
+            '<br>Перезапустіть Каганець — «Filmix 👑» з\'явиться серед джерел</div>' +
             '<div class="kg-fx__btn selector">Перезапустити</div>');
         body.find('.kg-fx__btn').on('hover:enter click', function () { location.reload(); });
         try { Lampa.Controller.collectionSet(body); Lampa.Controller.collectionFocus(body.find('.selector')[0], body); } catch (e) { }
@@ -200,7 +200,7 @@
                     return;
                 }
                 fx('check', function (d) {
-                    if (d && d.ok) { clearInterval(timer); done(body, d); }
+                    if (d && d.ok) { clearInterval(timer); FX_ON = true; done(body, d); }
                 });
             }, 4000);
         });
@@ -417,7 +417,7 @@
     function start() {
         settle();
         try { accessStart(); } catch (e) { }
-        fx('status', function (r) { FX_ON = !!(r && r.on && r.tv); });
+        fx('status', function (r) { FX_ON = !!(r && r.on); });
         var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>';
         Lampa.SettingsApi.addComponent({ component: 'kg_filmix', name: 'Filmix', icon: ICON });
         Lampa.SettingsApi.addParam({
