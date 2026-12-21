@@ -196,15 +196,37 @@
     }
     /* Прив'язка через сайт Filmix: телевізор показує QR, людина відкриває його телефоном,
        входить у СВІЙ акаунт Filmix і підтверджує. Пароль у Каганець не вводиться. */
+    function isPhone() {
+        try { if (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen')) return false; } catch (e) { }
+        return !!(window.KgApp || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0);
+    }
+    function copyText(t) {
+        var ok = function () { Lampa.Noty.show('Посилання скопійовано — вставте його в Chrome'); };
+        var old = function () {
+            try {
+                var a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0';
+                document.body.appendChild(a); a.focus(); a.select();
+                var r = document.execCommand('copy'); document.body.removeChild(a);
+                if (r) return ok();
+            } catch (e) { }
+            Lampa.Noty.show('Не вдалося скопіювати');
+        };
+        try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(ok, old); } catch (e) { }
+        old();
+    }
     function qrLogin() {
+        var phone = isPhone();
         var body = modal('<div class="kg-fx__wait">Отримую QR-код…</div>');
         fx('qrstart', function (r) {
             if (!r || !r.ok) { body.html('<div class="kg-fx__hint" style="text-align:center">' + esc((r && r.msg) || 'Сервер не відповів') + '</div>'); return; }
             body.html('<div class="kg-fx__hint">1. Наведіть камеру телефона на QR-код<br>2. Увійдіть у <b>свій</b> акаунт Filmix і підтвердіть вхід</div>' +
                 (r.svg ? '<div class="kg-fx__qr"><img src="' + r.svg + '"></div>' : '<div class="kg-fx__hint" style="text-align:center;word-break:break-all">' + esc(r.link) + '</div>') +
+                (phone ? '<div class="kg-fx__hint" style="text-align:center;margin-top:.8em">Каганець на цьому телефоні? Скопіюйте посилання, вставте його в Chrome, увійдіть у Filmix і підтвердіть.</div>' +
+                    '<div class="kg-fx__btn kg-fx__copy selector">Скопіювати посилання</div> ' : '') +
                 '<div class="kg-fx__wait">Чекаю підтвердження на сайті Filmix…</div>' +
-                '<div class="kg-fx__btn selector">Скасувати</div>');
-            body.find('.kg-fx__btn').on('hover:enter click', function () { clearInterval(timer); Lampa.Modal.close(); back(); });
+                '<div class="kg-fx__btn kg-fx__cancel selector">Скасувати</div>');
+            body.find('.kg-fx__cancel').on('hover:enter click', function () { clearInterval(timer); Lampa.Modal.close(); back(); });
+            body.find('.kg-fx__copy').on('hover:enter click', function () { copyText(r.link); });
             try { Lampa.Controller.collectionSet(body); Lampa.Controller.collectionFocus(body.find('.selector')[0], body); } catch (e) { }
             var t0 = Date.now();
             clearInterval(timer);
