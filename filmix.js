@@ -35,6 +35,8 @@
     // постійний номер пристрою: Android-застосунок або телевізор LG
     function hardwareId(cb) {
         try { if (window.KgApp && KgApp.deviceId) { var a = KgApp.deviceId(); if (a) return cb('ad' + hash('android:' + a)); } } catch (e) { }
+        // Samsung (Tizen): постійний номер телевізора
+        try { if (window.webapis && webapis.productinfo && webapis.productinfo.getDuid) { var d = webapis.productinfo.getDuid(); if (d) return cb('sm' + hash('samsung:' + d)); } } catch (e) { }
         try {
             if (window.webOS && webOS.service && webOS.service.request) {
                 var done = false;

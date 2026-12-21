@@ -296,12 +296,14 @@ def fx_get(path):
 
 
 def kit_key(params):
-    """Під яким ім'ям Lampac шукає налаштування цього пристрою (kit.uidIdentity)."""
+    """Під яким ім'ям Lampac шукає налаштування цього пристрою (kit.uidIdentity).
+    Спільний Filmix — лише для пристроїв адміна. Друзі й решта мають СВІЙ Filmix: кожен
+    пристрій активує власний акаунт кодом на filmix.my/consoles."""
     dev = ((params.get("token") or params.get("box_mac") or [""])[0]).strip().lower()
     if not dev:
         return "", ""
     own = owners_list()
-    return dev, (own[0] if own and (dev in own or dev in friends_list()) else dev)
+    return dev, (own[0] if own and dev in own else dev)
 
 
 def kit_file(key):
@@ -433,6 +435,9 @@ def fx_api(path, params):
     if path.endswith("/adopt"):
         # пристрій отримав постійний ключ (номер телевізора/Android) — переносимо активацію зі старого ключа
         old = (params.get("from") or [""])[0].strip().lower()
+        # ключ, скопійований з пристрою адміна (синхронізація налаштувань), — не переносимо: інакше друг отримав би Filmix адміна
+        if old in owners_list() and dev not in owners_list():
+            return 200, {"ok": True, "moved": False}
         if old and ID_RE.match(old) and old != key and not (kit_read(key).get("Filmix") or {}).get("token"):
             ok = kit_read(old)
             if (ok.get("Filmix") or {}).get("token"):
@@ -442,8 +447,6 @@ def fx_api(path, params):
         return 200, {"ok": True, "moved": False}
     kit = kit_read(key)
     fx = kit.get("Filmix") or {}
-    if not path.endswith("/status") and dev not in owners_list() and dev in friends_list():
-        return 403, {"ok": False, "msg": "Filmix налаштовує адмін"}
 
     tv = kit.get("FilmixTV") or {}
     if path.endswith("/status") and tv.get("user_apitv"):
@@ -514,10 +517,12 @@ def fx_api(path, params):
 
 
 def is_owner(params):
-    own = owners()
+    """Польські роздачі (Devil-Torrents та ін.) — ЛИШЕ адмінам: друзі й чужі їх не бачать.
+    Перевіряємо тільки ID пристрою: акаунт CUB у друзів може бути спільний з адміном."""
+    own = set(owners_list())
     if not own:
         return True
-    for k in ("box_mac", "account_email", "uid", "token"):
+    for k in ("box_mac", "uid", "token"):
         for v in params.get(k, []):
             if v.strip().lower() in own:
                 return True
