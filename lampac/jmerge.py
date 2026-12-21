@@ -483,6 +483,12 @@ def fx_api(path, params):
         fxdevs_set(key, True)
         return 200, dict({"ok": True}, **info)
 
+    if path.endswith("/qrstart"):
+        return fxqr_start(key)
+
+    if path.endswith("/qrcheck"):
+        return fxqr_check(key)
+
     if path.endswith("/start"):
         dev_id = fx_newid()
         r = fx_get("/api/v2/token_request?%s&user_dev_id=%s&user_dev_token=" % (fx_dev()[0], dev_id))
@@ -733,7 +739,9 @@ def fxtv_session(user, pw, force=False):
         r = None
         if s.get("refresh") and not force:   # при вході (force) пароль перевіряємо завжди, а не лише поновлюємо токен
             code, r = _fxtv_req("refresh?refreshToken=" + urllib.parse.quote(s["refresh"]), s, auth=False)
-        if not isinstance(r, dict) or not r.get("accessToken"):
+        if (not isinstance(r, dict) or not r.get("accessToken")) and not pw and s.get("refresh"):
+            code, r = _fxtv_req("refresh?refreshToken=" + urllib.parse.quote(s["refresh"]), s, auth=False)
+        if (not isinstance(r, dict) or not r.get("accessToken")) and pw:
             code, r = _fxtv_req("auth", s, {"user_name": user, "user_passw": pw, "session": True}, "POST", auth=False)
         if not isinstance(r, dict) or not r.get("accessToken"):
             msg = (r or {}).get("message") or (r or {}).get("msg") if isinstance(r, dict) else None
@@ -782,6 +790,166 @@ def fxtv_status(user, pw):
     return res
 
 
+# ===================== Filmix: вхід через QR (як на filmix.tv/login) =====================
+# Телевізор показує QR; людина відкриває його на телефоні, входить у СВІЙ акаунт на сайті Filmix
+# і підтверджує. Сайт надсилає токени через WebSocket (wss://filmix.tv/ws) — пароль ми не бачимо.
+import base64 as _b64, socket as _socket, ssl as _ssl, struct
+import http.cookiejar as _cj
+
+def _ws_open(host="filmix.tv", path="/ws", timeout=20):
+    raw = _socket.create_connection((host, 443), timeout=timeout)
+    s = _ssl.create_default_context().wrap_socket(raw, server_hostname=host)
+    key = _b64.b64encode(os.urandom(16)).decode()
+    req = ("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+           "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nOrigin: https://%s\r\n"
+           "User-Agent: Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) TV Safari/537.36\r\n\r\n") % (path, host, key, host)
+    s.sendall(req.encode())
+    buf = b""
+    while b"\r\n\r\n" not in buf:
+        c = s.recv(4096)
+        if not c:
+            raise IOError("ws: closed during handshake")
+        buf += c
+    head, rest = buf.split(b"\r\n\r\n", 1)
+    if b" 101 " not in head.split(b"\r\n")[0]:
+        raise IOError("ws: " + head.split(b"\r\n")[0].decode("latin1"))
+    return [s, rest]
+
+def _ws_send(w, text):
+    data = text.encode("utf-8"); mask = os.urandom(4); n = len(data)
+    hdr = bytes([0x81]) + (bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack(">H", n) if n < 65536 else bytes([0x80 | 127]) + struct.pack(">Q", n))
+    w[0].sendall(hdr + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+
+def _ws_ws_read(w, n):
+    while len(w[1]) < n:
+        c = w[0].recv(65536)
+        if not c:
+            raise IOError("ws: closed")
+        w[1] += c
+    out, w[1] = w[1][:n], w[1][n:]
+    return out
+
+def _ws_recv(w):
+    """Повертає текст наступного повідомлення (ping відповідаємо самі)."""
+    while True:
+        b1, b2 = _ws_read(w, 2)
+        op, n = b1 & 0x0F, b2 & 0x7F
+        if n == 126: n = struct.unpack(">H", _ws_read(w, 2))[0]
+        elif n == 127: n = struct.unpack(">Q", _ws_read(w, 8))[0]
+        mask = _ws_read(w, 4) if b2 & 0x80 else None
+        data = _ws_read(w, n)
+        if mask: data = bytes(b ^ mask[i % 4] for i, b in enumerate(data))
+        if op == 0x9:   # ping → pong
+            m = os.urandom(4); w[0].sendall(bytes([0x8A, 0x80 | len(data)]) + m + bytes(b ^ m[i % 4] for i, b in enumerate(data)))
+            continue
+        if op == 0x8:
+            raise IOError("ws: closed by server")
+        if op in (0x1, 0x0):
+            return data.decode("utf-8", "replace")
+
+
+_fxqr = {}   # ключ kit -> {state, link, svg, t, msg}
+FXQR_TTL = 15 * 60
+
+
+def fxqr_page():
+    jar = _cj.CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    h = op.open(urllib.request.Request("https://filmix.tv/login", headers={"User-Agent": FXTV_UA}), timeout=20).read().decode("utf-8", "replace")
+    code = re.search(r'id="qr-code">\s*([A-Za-z0-9]+)\s*<', h)
+    link = re.search(r'href="(https://[^"]+/tv\.php\?[^"]+)"', h)
+    svg = re.search(r'src="(data:image/svg\+xml;base64,[A-Za-z0-9+/=]+)"', h)
+    if not code or not link:
+        return None
+    link = link.group(1).replace("&amp;", "&")
+    hm = re.search(r"[?&]hash=([0-9a-f]+)", link)
+    hsh = hm.group(1) if hm else next((c.value for c in jar if c.name == "hash1"), "")
+    return {"code": code.group(1), "link": link, "hash": hsh, "svg": svg.group(1) if svg else ""}
+
+
+def _fxqr_wait(key, p):
+    st = _fxqr[key]
+    end = time.time() + FXQR_TTL
+    delay = 1
+    while time.time() < end and st.get("state") == "wait":
+        w = None
+        try:
+            w = _ws_open()
+            _ws_send(w, json.dumps({"action": "qr-auth", "message": p["code"]}))
+            delay = 1
+            while time.time() < end and st.get("state") == "wait":
+                w[0].settimeout(min(60, max(1, end - time.time())))
+                try:
+                    msg = _ws_recv(w)
+                except _socket.timeout:
+                    continue
+                try:
+                    res = json.loads(msg)
+                except Exception:
+                    continue
+                if not isinstance(res, dict):
+                    continue
+                if res.get("error"):
+                    e = str(res["error"])
+                    st.update(state="err", msg="Досягнуто ліміту пристроїв Filmix — видаліть старий на filmix.gg/consoles і спробуйте знову"
+                              if "больше" in e else ("Filmix: " + e))
+                    return
+                acc = res.get("access-token") or res.get("accessToken")
+                ref = res.get("refresh-token") or res.get("refreshToken")
+                if acc and ref:
+                    user = "qr:" + key
+                    sess = {"hash": p["hash"], "access": acc, "refresh": ref, "t": time.time()}
+                    with _fxtv_lock:
+                        _fxtv_sess[user] = sess
+                        _fxtv_save(user, sess)
+                    _fxtv_me.pop(user, None)
+                    kit = kit_read(key)
+                    kit.pop("Filmix", None)
+                    kit["FilmixTV"] = {"enable": True, "user_apitv": user, "passwd_apitv": ""}
+                    kit_write(key, kit)
+                    fxdevs_set(key, True)
+                    st.update(state="ok")
+                    return
+        except Exception:
+            time.sleep(min(delay, 30))
+            delay *= 2
+        finally:
+            try:
+                w and w[0].close()
+            except Exception:
+                pass
+    if st.get("state") == "wait":
+        st.update(state="err", msg="QR-код застарів — візьміть новий")
+
+
+def fxqr_start(key):
+    old = _fxqr.get(key)
+    if old and old.get("state") == "wait" and time.time() - old["t"] < FXQR_TTL - 60:
+        return 200, {"ok": True, "link": old["link"], "svg": old["svg"]}
+    try:
+        p = fxqr_page()
+    except Exception:
+        p = None
+    if not p:
+        return 502, {"ok": False, "msg": "Filmix не відповів, спробуйте пізніше"}
+    _fxqr[key] = {"state": "wait", "link": p["link"], "svg": p["svg"], "t": time.time()}
+    threading.Thread(target=_fxqr_wait, args=(key, p), daemon=True).start()
+    return 200, {"ok": True, "link": p["link"], "svg": p["svg"]}
+
+
+def fxqr_check(key):
+    st = _fxqr.get(key)
+    if not st:
+        return 200, {"ok": False, "msg": "Візьміть новий QR-код"}
+    if st["state"] == "ok":
+        _fxqr.pop(key, None)
+        return 200, dict({"ok": True}, **fxtv_status("qr:" + key, ""))
+    if st["state"] == "err":
+        _fxqr.pop(key, None)
+        return 200, {"ok": False, "msg": st.get("msg") or "Не вдалося"}
+    return 200, {"ok": False, "wait": True}
+
+
 def fxtv_get(path, user, pw):
     s = fxtv_session(user, pw)
     if not s:
@@ -819,8 +987,8 @@ def kgfilmix_html(params, base):
     dev, key = kit_key(params)
     kd = kit_read(key) if dev else {}
     tv = kd.get("FilmixTV") or {}
-    user, pw = tv.get("user_apitv"), tv.get("passwd_apitv")
-    if not user or not pw:
+    user, pw = tv.get("user_apitv"), tv.get("passwd_apitv") or ""
+    if not user or (not pw and not user.startswith("qr:")):
         fx = kd.get("Filmix") or {}
         if fx.get("token"):
             return kgfilmix_old_html(params, base, fx)
