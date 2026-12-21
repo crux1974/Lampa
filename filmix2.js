@@ -208,14 +208,18 @@
             var site = 'kaganets.pp.ua/jm/fx';
             var codeHtml = r.short ? '<div class="kg-fx__code">' + esc(r.short) + '</div>' : '';
             body.html(phone || !r.svg ?
+                (phone ? '<div class="kg-fx__hint">Натисніть кнопку — відкриється сайт Filmix. Увійдіть у <b>свій</b> акаунт і підтвердіть, потім знову відкрийте Каганець.</div>' +
+                    '<div style="text-align:center"><div class="kg-fx__btn kg-fx__open selector">Відкрити сайт Filmix</div></div>' +
+                    (r.short ? '<div class="kg-fx__hint" style="text-align:center;margin-top:1em">З іншого пристрою: <b>' + site + '</b>, код <b style="color:#ffc81e;letter-spacing:.12em">' + esc(r.short) + '</b></div>' : '') :
                 '<div class="kg-fx__hint">1. Відкрийте в браузері <b>' + site + '</b><br>2. Введіть код:</div>' + codeHtml +
-                '<div class="kg-fx__hint">3. Увійдіть у <b>свій</b> акаунт Filmix і підтвердіть.</div>' :
+                '<div class="kg-fx__hint">3. Увійдіть у <b>свій</b> акаунт Filmix і підтвердіть.</div>') :
                 '<div class="kg-fx__hint">Наведіть камеру телефона на QR-код, увійдіть у <b>свій</b> акаунт Filmix і підтвердіть</div>' +
                 '<div class="kg-fx__qr"><img src="' + r.svg + '"></div>' +
                 (r.short ? '<div class="kg-fx__hint" style="text-align:center;margin-top:.7em">або відкрийте <b>' + site + '</b> і введіть код <b style="color:#ffc81e;letter-spacing:.12em">' + esc(r.short) + '</b></div>' : '') +
                 '<div class="kg-fx__wait">Чекаю підтвердження на сайті Filmix…</div>' +
                 '<div class="kg-fx__btn selector">Скасувати</div>');
-            body.find('.kg-fx__btn').on('hover:enter click', function () { clearInterval(timer); Lampa.Modal.close(); back(); });
+            body.find('.kg-fx__btn').not('.kg-fx__open').on('hover:enter click', function () { clearInterval(timer); Lampa.Modal.close(); back(); });
+            body.find('.kg-fx__open').on('hover:enter click', function () { try { if (window.KgApp && KgApp.openUrl) return KgApp.openUrl(r.link); } catch (e) { } location.href = r.link; });
             try { Lampa.Controller.collectionSet(body); Lampa.Controller.collectionFocus(body.find('.selector')[0], body); } catch (e) { }
             var t0 = Date.now();
             clearInterval(timer);
