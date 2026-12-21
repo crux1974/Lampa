@@ -196,12 +196,23 @@
     }
     /* Прив'язка через сайт Filmix: телевізор показує QR, людина відкриває його телефоном,
        входить у СВІЙ акаунт Filmix і підтверджує. Пароль у Каганець не вводиться. */
+    function isPhone() {
+        try { if (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen')) return false; } catch (e) { }
+        return !!(window.KgApp || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0);
+    }
     function qrLogin() {
+        var phone = isPhone();
         var body = modal('<div class="kg-fx__wait">Отримую QR-код…</div>');
         fx('qrstart', function (r) {
             if (!r || !r.ok) { body.html('<div class="kg-fx__hint" style="text-align:center">' + esc((r && r.msg) || 'Сервер не відповів') + '</div>'); return; }
-            body.html('<div class="kg-fx__hint">1. Наведіть камеру телефона на QR-код<br>2. Увійдіть у <b>свій</b> акаунт Filmix і підтвердіть вхід</div>' +
-                (r.svg ? '<div class="kg-fx__qr"><img src="' + r.svg + '"></div>' : '<div class="kg-fx__hint" style="text-align:center;word-break:break-all">' + esc(r.link) + '</div>') +
+            var site = 'kaganets.pp.ua/jm/fx';
+            var codeHtml = r.short ? '<div class="kg-fx__code">' + esc(r.short) + '</div>' : '';
+            body.html(phone || !r.svg ?
+                '<div class="kg-fx__hint">1. Відкрийте в браузері <b>' + site + '</b><br>2. Введіть код:</div>' + codeHtml +
+                '<div class="kg-fx__hint">3. Увійдіть у <b>свій</b> акаунт Filmix і підтвердіть.</div>' :
+                '<div class="kg-fx__hint">Наведіть камеру телефона на QR-код, увійдіть у <b>свій</b> акаунт Filmix і підтвердіть</div>' +
+                '<div class="kg-fx__qr"><img src="' + r.svg + '"></div>' +
+                (r.short ? '<div class="kg-fx__hint" style="text-align:center;margin-top:.7em">або відкрийте <b>' + site + '</b> і введіть код <b style="color:#ffc81e;letter-spacing:.12em">' + esc(r.short) + '</b></div>' : '') +
                 '<div class="kg-fx__wait">Чекаю підтвердження на сайті Filmix…</div>' +
                 '<div class="kg-fx__btn selector">Скасувати</div>');
             body.find('.kg-fx__btn').on('hover:enter click', function () { clearInterval(timer); Lampa.Modal.close(); back(); });
@@ -442,7 +453,7 @@
         });
         Lampa.SettingsApi.addParam({
             component: 'kg_filmix', param: { name: 'kg_filmix_qr', type: 'button' },
-            field: { name: 'Прив\'язати через сайт Filmix', description: 'Телевізор покаже QR-код — відкрийте його телефоном і увійдіть у свій акаунт Filmix' }, onChange: qrLogin
+            field: { name: 'Прив\'язати через сайт Filmix', description: 'Покажу QR-код і код із 6 цифр — увійдіть у свій акаунт Filmix і підтвердіть' }, onChange: qrLogin
         });
         Lampa.SettingsApi.addParam({
             component: 'kg_filmix', param: { name: 'kg_filmix_out', type: 'button' },

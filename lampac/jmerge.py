@@ -930,16 +930,47 @@ def _fxqr_wait(key, p):
 def fxqr_start(key):
     old = _fxqr.get(key)
     if old and old.get("state") == "wait" and time.time() - old["t"] < FXQR_TTL - 60:
-        return 200, {"ok": True, "link": old["link"], "svg": old["svg"]}
+        return 200, {"ok": True, "link": old["link"], "svg": old["svg"], "short": old.get("short", "")}
     try:
         p = fxqr_page()
     except Exception:
         p = None
     if not p:
         return 502, {"ok": False, "msg": "Filmix не відповів, спробуйте пізніше"}
-    _fxqr[key] = {"state": "wait", "link": p["link"], "svg": p["svg"], "t": time.time()}
+    _fxqr[key] = {"state": "wait", "link": p["link"], "svg": p["svg"], "t": time.time(), "short": fxshort_new(p["link"])}
     threading.Thread(target=_fxqr_wait, args=(key, p), daemon=True).start()
-    return 200, {"ok": True, "link": p["link"], "svg": p["svg"]}
+    return 200, {"ok": True, "link": p["link"], "svg": p["svg"], "short": _fxqr[key]["short"]}
+
+
+# короткий код для телефона: kaganets.pp.ua/jm/fx → 6 цифр → сторінка підтвердження Filmix
+_fxshort = {}        # код -> (посилання Filmix, до коли)
+_fxshort_fail = {}   # ip -> [час невдалих спроб]
+
+
+def fxshort_new(link):
+    now = time.time()
+    for c in [c for c, v in _fxshort.items() if v[1] < now]:
+        _fxshort.pop(c, None)
+    while True:
+        c = "%06d" % random.SystemRandom().randrange(1000000)
+        if c not in _fxshort:
+            break
+    _fxshort[c] = (link, now + FXQR_TTL)
+    return c
+
+
+def fxshort_go(code, ip):
+    now = time.time()
+    fails = [t for t in _fxshort_fail.get(ip, []) if now - t < 600]
+    if len(fails) >= 10:
+        return 429, {"ok": False, "msg": "Забагато спроб — зачекайте 10 хвилин"}
+    code = re.sub(r"\D", "", code or "")
+    v = _fxshort.get(code)
+    if not v or v[1] < now:
+        fails.append(now)
+        _fxshort_fail[ip] = fails
+        return 200, {"ok": False, "msg": "Код неправильний або застарів — візьміть новий у Каганці"}
+    return 200, {"ok": True, "url": v[0]}
 
 
 def fxqr_check(key):
@@ -1473,25 +1504,24 @@ m.textContent=d.ok?'Готово! Ключ збережено. Телевізо�
 
 
 FX_PAGE = """<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Filmix — вхід для Каганця</title><style>
+<title>Filmix — прив'язка Каганця</title><style>
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#14161c;color:#eee;display:flex;justify-content:center}
 .b{width:100%;max-width:420px;padding:28px 20px}h1{font-size:22px;margin:0 0 6px}p{opacity:.75;margin:0 0 22px;line-height:1.45}
-label{display:block;font-size:14px;opacity:.8;margin:14px 0 6px}input{width:100%;box-sizing:border-box;font-size:18px;padding:13px 14px;border-radius:10px;border:1px solid #3a3f4b;background:#1d2029;color:#fff}
-#code{font-size:28px;letter-spacing:.3em;text-align:center;font-family:monospace}button{width:100%;margin-top:22px;font-size:18px;font-weight:700;padding:14px;border:0;border-radius:10px;background:#ffc81e;color:#111}
-button:disabled{opacity:.5}.m{margin-top:18px;padding:12px 14px;border-radius:10px;display:none;line-height:1.4}.ok{background:#1f4d2e}.er{background:#5a2323}</style></head>
-<body><div class="b"><h1>&#128081; Filmix для Каганця</h1><p>Введіть код, який показує телевізор, і свій логін та пароль від Filmix.</p>
-<form id="f"><label>Код з телевізора</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
-<label>Логін або email Filmix</label><input id="user" autocapitalize="off" autocorrect="off" autocomplete="username" required>
-<label>Пароль Filmix</label><input id="pass" type="password" autocomplete="current-password" required>
-<button id="go">Увійти</button></form><div id="m" class="m"></div></div>
+input{width:100%;box-sizing:border-box;font-size:32px;letter-spacing:.3em;text-align:center;font-family:monospace;padding:13px 14px;border-radius:10px;border:1px solid #3a3f4b;background:#1d2029;color:#fff}
+button{width:100%;margin-top:22px;font-size:18px;font-weight:700;padding:14px;border:0;border-radius:10px;background:#ffc81e;color:#000}
+#m{margin-top:16px;min-height:1.4em;color:#ff8a80;text-align:center}</style></head><body><div class="b">
+<h1>Filmix для Каганця</h1><p>Введіть 6 цифр, які показує Каганець. Далі відкриється сайт Filmix — увійдіть у <b>свій</b> акаунт і підтвердіть.</p>
+<input id="c" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000"><button id="g">Далі</button><div id="m"></div></div>
 <script>
-var f=document.getElementById('f'),m=document.getElementById('m'),go=document.getElementById('go');
-var q=new URLSearchParams(location.search);if(q.get('c'))document.getElementById('code').value=q.get('c');
-f.onsubmit=function(e){e.preventDefault();go.disabled=true;m.style.display='none';
-fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:document.getElementById('code').value,user:document.getElementById('user').value.trim(),pass:document.getElementById('pass').value})})
-.then(function(r){return r.json()}).then(function(d){m.className='m '+(d.ok?'ok':'er');m.style.display='block';
-m.textContent=d.ok?('Готово! Вхід виконано ('+(d.login||'')+'). Телевізор підхопить сам за кілька секунд.'):(d.msg||'Не вдалося увійти');if(!d.ok)go.disabled=false;})
-.catch(function(){m.className='m er';m.style.display='block';m.textContent='Сервер не відповів, спробуйте ще раз';go.disabled=false;});};
+var c=document.getElementById('c'),m=document.getElementById('m');
+var q=/[?&]c=(\\d{6})/.exec(location.search);if(q)c.value=q[1];
+function go(){var v=c.value.replace(/\\D/g,'');if(v.length!==6){m.textContent='Потрібно 6 цифр';return}
+m.style.color='#aaa';m.textContent='Перевіряю…';
+var x=new XMLHttpRequest();x.open('GET','/jm/fxgo?c='+v,true);
+x.onload=function(){var d={};try{d=JSON.parse(x.responseText)}catch(e){}
+if(d.ok&&d.url){location.href=d.url}else{m.style.color='#ff8a80';m.textContent=d.msg||'Помилка'}};
+x.onerror=function(){m.style.color='#ff8a80';m.textContent='Немає зв\\'язку'};x.send()}
+document.getElementById('g').onclick=go;c.onkeyup=function(e){if(e.keyCode===13)go()};
 </script></body></html>"""
 
 
@@ -1813,6 +1843,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, body.encode("utf-8"), "text/html; charset=utf-8")
         if self.path.split("?", 1)[0] in ("/jm/fx", "/jm/fx/"):
             return self.reply(200, FX_PAGE.encode("utf-8"), "text/html; charset=utf-8")
+        if self.path.startswith("/jm/fxgo"):
+            ip = (self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP") or self.client_address[0]).split(",")[0].strip()
+            code, data = fxshort_go((params.get("c") or [""])[0], ip)
+            return self.reply(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
         if self.path.split("?", 1)[0] in ("/jm/say", "/jm/say/"):
             return self.reply(200, SAY_PAGE.encode("utf-8"), "text/html; charset=utf-8")
         if self.path.startswith("/jm/homecert"):
