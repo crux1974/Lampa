@@ -234,6 +234,34 @@
     }
 
 
+    /* Ввести код (з телевізора чи цього пристрою) прямо в Каганці: далі відкриється сайт Filmix для підтвердження */
+    function codeEnter() {
+        Lampa.Input.edit({ title: 'Код із 6 цифр', value: '', free: true, nosave: true }, function (v) {
+            v = String(v || '').replace(/\D/g, '');
+            if (!v) return back();
+            if (v.length !== 6) { Lampa.Noty.show('Потрібно 6 цифр'); return back(); }
+            var x = new XMLHttpRequest();
+            xo.call(x, 'GET', '/jm/fxgo?c=' + v, true);
+            x.timeout = 15000;
+            x.onload = function () {
+                var d = {}; try { d = JSON.parse(x.responseText); } catch (e) { }
+                if (!d.ok || !d.url) { Lampa.Noty.show(d.msg || 'Код неправильний'); return back(); }
+                openSite(d.url);
+            };
+            x.onerror = x.ontimeout = function () { Lampa.Noty.show('Сервер не відповів'); back(); };
+            x.send();
+        });
+    }
+    function openSite(url) {
+        try { if (window.KgApp && KgApp.openUrl) { KgApp.openUrl(url); return; } } catch (e) { }
+        Lampa.Select.show({
+            title: 'Сайт Filmix',
+            items: [{ title: 'Відкрити сайт Filmix', subtitle: 'Увійдіть у свій акаунт і підтвердіть. Потім закрийте й знову відкрийте Каганець' }],
+            onSelect: function () { location.href = url; },
+            onBack: back
+        });
+    }
+
     /* ---------------- Доступ: адміни / друзі / чужі (Налаштування → Доступ) ---------------- */
     function jm(path, cb) {
         var x = new XMLHttpRequest();
@@ -454,6 +482,10 @@
         Lampa.SettingsApi.addParam({
             component: 'kg_filmix', param: { name: 'kg_filmix_qr', type: 'button' },
             field: { name: 'Прив\'язати через сайт Filmix', description: 'Покажу QR-код і код із 6 цифр — увійдіть у свій акаунт Filmix і підтвердіть' }, onChange: qrLogin
+        });
+        Lampa.SettingsApi.addParam({
+            component: 'kg_filmix', param: { name: 'kg_filmix_enter', type: 'button' },
+            field: { name: 'Ввести код', description: 'Код із 6 цифр з телевізора чи цього пристрою — далі підтвердження на сайті Filmix' }, onChange: codeEnter
         });
         Lampa.SettingsApi.addParam({
             component: 'kg_filmix', param: { name: 'kg_filmix_out', type: 'button' },
