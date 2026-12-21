@@ -757,7 +757,7 @@ _fxtv_me = {}
 
 def fxtv_status(user, pw):
     """Стан акаунта для Налаштування → Filmix: ім'я, PRO / PRO+, до якої дати."""
-    res = {"ok": True, "on": True, "login": user, "pro": False, "plan": "", "until": "", "server": False}
+    res = {"ok": True, "on": True, "tv": True, "login": user, "pro": False, "plan": "", "until": "", "server": False}
     c = _fxtv_me.get(user)
     if not c or time.time() - c[0] > 600:
         code, me = fxtv_get("me", user, pw)
