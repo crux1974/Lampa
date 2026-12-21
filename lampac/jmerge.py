@@ -856,14 +856,18 @@ def fxqr_page():
     jar = _cj.CookieJar()
     op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     h = op.open(urllib.request.Request("https://filmix.tv/login", headers={"User-Agent": FXTV_UA}), timeout=20).read().decode("utf-8", "replace")
-    code = re.search(r'id="qr-code">\s*([A-Za-z0-9]+)\s*<', h)
-    link = re.search(r'href="(https://[^"]+/tv\.php\?[^"]+)"', h)
+    code = re.search(r'id="qr-code"[^>]*>\s*([A-Za-z0-9]+)\s*<', h)
+    link = re.search(r'href="([^"]*tv\.php\?[^"]+)"', h)
     svg = re.search(r'src="(data:image/svg\+xml;base64,[A-Za-z0-9+/=]+)"', h)
-    if not code or not link:
+    if not code:
         return None
-    link = link.group(1).replace("&amp;", "&")
+    link = link.group(1).replace("&amp;", "&") if link else ""
     hm = re.search(r"[?&]hash=([0-9a-f]+)", link)
     hsh = hm.group(1) if hm else next((c.value for c in jar if c.name == "hash1"), "")
+    if not hsh:
+        return None
+    if not link.startswith("http"):   # посилання на сторінці буває не завжди — будуємо як на filmix.tv
+        link = "https://filmix.lat/tv.php?code=%s&hash=%s" % (code.group(1), hsh)
     return {"code": code.group(1), "link": link, "hash": hsh, "svg": svg.group(1) if svg else ""}
 
 
