@@ -126,7 +126,20 @@
         var f0 = window.fetch;
         window.fetch = function (input, init) {
             if (typeof input === 'string') input = addKey(input);
-            return f0.call(this, input, init);
+            var u = typeof input === 'string' ? input : (input && input.url) || '';
+            var pr = f0.call(this, input, init);
+            if (!/\/(lifeevents|lite\/events)\?/.test(u) || !window.Response) return pr;
+            // список джерел через fetch: так само додаємо «Filmix 👑»
+            return pr.then(function (res) {
+                if (!FX_ON || !res || !res.ok) return res;
+                return res.clone().text().then(function (t) {
+                    try {
+                        var p = patchList(t, u);
+                        if (p === null) return res;
+                        return new Response(p, { status: res.status, statusText: res.statusText, headers: res.headers });
+                    } catch (e) { return res; }
+                }, function () { return res; });
+            });
         };
     }
 
