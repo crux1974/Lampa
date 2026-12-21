@@ -327,6 +327,38 @@
             if (row.children.length) t.parentNode.insertBefore(row, t.nextSibling);
         });
     }
+    /* Польські роздачі — лише адмінам. Друзі й решта їх не бачать (роль бере сервер: /jm/whoami).
+       Поки роль невідома — ховаємо (безпечніше), адміну одразу показуємо назад. */
+    var PL_ROLE = { admin: false, asked: false };
+    var PL_TRACKERS = /devil[\s-]?torrents|best[\s-]?torrents|hell[\s-]?torrents|ex[\s-]?torrenty|electro[\s-]?torrent|polish[\s-]?(torrent|tracker)|cinemamovies|exitorrent|redstartorrent/i;
+    function plRole() {
+        if (PL_ROLE.asked) return;
+        PL_ROLE.asked = true;
+        var id = ''; try { id = localStorage.getItem('kg_fx_dev') || ''; } catch (e) { }
+        try {
+            var x = new XMLHttpRequest();
+            x.open('GET', '/jm/whoami?box_mac=' + encodeURIComponent(id), true);
+            x.onload = function () {
+                var d = {}; try { d = JSON.parse(x.responseText); } catch (e) { }
+                if (d.role === 'admin' || (d.admins === 0 && x.status === 200)) {
+                    PL_ROLE.admin = true;
+                    var l = document.querySelectorAll('.torrent-item.sui-plhide');
+                    for (var i = 0; i < l.length; i++) l[i].classList.remove('sui-plhide');
+                }
+            };
+            x.send();
+        } catch (e) { }
+    }
+    function plHide(node) {
+        if (node.__suiPl) return;
+        node.__suiPl = 1;
+        plRole();
+        if (PL_ROLE.admin) return;
+        var t = node.querySelector('.torrent-item__title'), title = t ? t.textContent || '' : '';
+        var codes = voiceLangs(node, title);
+        // польська роздача: з польського трекера або польська озвучка без української
+        if (PL_TRACKERS.test(node.textContent || '') || (codes.indexOf('PL') >= 0 && codes.indexOf('UA') < 0)) node.classList.add('sui-plhide');
+    }
     /* LG: Dolby Vision P5 телевізор у Каганці не грає — позначка «LG ✕» і вниз списку */
     function lgMark(node) {
         if (node.__suiLgx) return;
@@ -342,9 +374,9 @@
     }
     function scan(root) {
         if (!root || !root.querySelectorAll) return;
-        if (root.classList && root.classList.contains('torrent-item')) { markTorrent(root); lgMark(root); }
+        if (root.classList && root.classList.contains('torrent-item')) { plHide(root); markTorrent(root); lgMark(root); }
         var l = root.querySelectorAll('.torrent-item');
-        for (var i = 0; i < l.length; i++) { markTorrent(l[i]); lgMark(l[i]); }
+        for (var i = 0; i < l.length; i++) { plHide(l[i]); markTorrent(l[i]); lgMark(l[i]); }
     }
     function watchTorrents() {
         new MutationObserver(function (ms) {
@@ -390,6 +422,7 @@
         '.sui-flagw .sui-flag{display:block;width:100%;height:100%}',
         '.torrent-item.sui-plvoice{box-shadow:inset .35em 0 0 #e3122d !important}',
         '.torrent-item.sui-lgx{opacity:.55}.torrent-item.sui-lgx.focus{opacity:1}',
+        '.torrent-item.sui-plhide{display:none !important}',
         '.sui-lgx__b{display:inline-block;background:#e3122d;color:#fff;font-weight:800;font-size:.75em;padding:.1em .45em;border-radius:.3em;margin-right:.5em;vertical-align:.12em}',
         '.torrent-item.sui-plvoice .torrent-item__title::before{content:"★ ";color:#e3122d}',
         '.torrent-item.sui-plvoice.sui-myvoice .torrent-item__title::before{content:"★ ";color:#e3122d}',
