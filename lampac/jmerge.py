@@ -435,6 +435,9 @@ def fx_api(path, params):
     if path.endswith("/adopt"):
         # пристрій отримав постійний ключ (номер телевізора/Android) — переносимо активацію зі старого ключа
         old = (params.get("from") or [""])[0].strip().lower()
+        # ключ, скопійований з пристрою адміна (синхронізація налаштувань), — не переносимо: інакше друг отримав би Filmix адміна
+        if old in owners_list() and dev not in owners_list():
+            return 200, {"ok": True, "moved": False}
         if old and ID_RE.match(old) and old != key and not (kit_read(key).get("Filmix") or {}).get("token"):
             ok = kit_read(old)
             if (ok.get("Filmix") or {}).get("token"):
