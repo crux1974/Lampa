@@ -173,6 +173,7 @@
         st.textContent = '.kg-fx{padding:1em 1.2em;text-align:center}' +
             '.kg-fx__code{font-size:4.2em;font-weight:900;letter-spacing:.18em;line-height:1.1;color:#ffc81e;margin:.1em 0 .35em;font-family:monospace}' +
             '.kg-fx__hint{font-size:1.05em;opacity:.85;text-align:left;line-height:1.6;max-width:34em;margin:0 auto}.kg-fx__hint b{color:#fff}' +
+            '.kg-fx__qr{margin:.8em auto 0;width:15em;height:15em;background:#fff;border-radius:.6em;padding:.6em;box-sizing:border-box}.kg-fx__qr img{width:100%;height:100%;display:block}' +
             '.kg-fx__wait{margin-top:1em;font-size:.95em;opacity:.6}.kg-fx__ok{font-size:1.6em;font-weight:700;margin:.3em 0}' +
             '.kg-fx__btn{display:inline-block;margin-top:1.1em;padding:.6em 1.4em;border-radius:.6em;background:rgba(255,255,255,.12)}.kg-fx__btn.focus{background:#fff;color:#000}';
         document.head.appendChild(st);
@@ -193,14 +194,15 @@
         body.find('.kg-fx__btn').on('hover:enter click', function () { location.reload(); });
         try { Lampa.Controller.collectionSet(body); Lampa.Controller.collectionFocus(body.find('.selector')[0], body); } catch (e) { }
     }
-    /* Прив'язка кодом: телевізор показує код, людина сама вводить його на сайті Filmix у СВОЄМУ акаунті */
-    function codeLogin() {
-        var body = modal('<div class="kg-fx__wait">Отримую код…</div>');
-        fx('start', function (r) {
-            if (!r || !r.user_code) { body.html('<div class="kg-fx__hint" style="text-align:center">' + esc((r && r.msg) || 'Сервер не відповів') + '</div>'); return; }
-            body.html('<div class="kg-fx__hint">1. Відкрийте <b>filmix.gg/consoles</b><br>2. Увійдіть у <b>свій</b> акаунт Filmix<br>3. Введіть код:</div>' +
-                '<div class="kg-fx__code">' + esc(r.user_code) + '</div>' +
-                '<div class="kg-fx__wait">Чекаю підтвердження на сайті… Код дійсний 15 хвилин</div>' +
+    /* Прив'язка через сайт Filmix: телевізор показує QR, людина відкриває його телефоном,
+       входить у СВІЙ акаунт Filmix і підтверджує. Пароль у Каганець не вводиться. */
+    function qrLogin() {
+        var body = modal('<div class="kg-fx__wait">Отримую QR-код…</div>');
+        fx('qrstart', function (r) {
+            if (!r || !r.ok) { body.html('<div class="kg-fx__hint" style="text-align:center">' + esc((r && r.msg) || 'Сервер не відповів') + '</div>'); return; }
+            body.html('<div class="kg-fx__hint">1. Наведіть камеру телефона на QR-код<br>2. Увійдіть у <b>свій</b> акаунт Filmix і підтвердіть вхід</div>' +
+                (r.svg ? '<div class="kg-fx__qr"><img src="' + r.svg + '"></div>' : '<div class="kg-fx__hint" style="text-align:center;word-break:break-all">' + esc(r.link) + '</div>') +
+                '<div class="kg-fx__wait">Чекаю підтвердження на сайті Filmix…</div>' +
                 '<div class="kg-fx__btn selector">Скасувати</div>');
             body.find('.kg-fx__btn').on('hover:enter click', function () { clearInterval(timer); Lampa.Modal.close(); back(); });
             try { Lampa.Controller.collectionSet(body); Lampa.Controller.collectionFocus(body.find('.selector')[0], body); } catch (e) { }
@@ -209,13 +211,14 @@
             timer = setInterval(function () {
                 if (Date.now() - t0 > 900000) {
                     clearInterval(timer);
-                    body.find('.kg-fx__wait').text('Код застарів. Закрийте вікно і візьміть новий код.');
+                    body.find('.kg-fx__wait').text('QR-код застарів. Закрийте вікно і візьміть новий.');
                     return;
                 }
-                fx('check', function (d) {
+                fx('qrcheck', function (d) {
                     if (d && d.ok) { clearInterval(timer); FX_ON = true; done(body, d); }
+                    else if (d && d.msg && !d.wait) { clearInterval(timer); body.find('.kg-fx__wait').text(d.msg); }
                 });
-            }, 4000);
+            }, 3000);
         });
     }
 
@@ -438,8 +441,8 @@
             onRender: function (item) { var d = item.find('.settings-param__descr'); fx('status', function (r) { d.html(statusHtml(r)); }); }
         });
         Lampa.SettingsApi.addParam({
-            component: 'kg_filmix', param: { name: 'kg_filmix_code', type: 'button' },
-            field: { name: 'Прив\'язати кодом', description: 'Телевізор покаже код — введіть його на filmix.gg/consoles у своєму акаунті' }, onChange: codeLogin
+            component: 'kg_filmix', param: { name: 'kg_filmix_qr', type: 'button' },
+            field: { name: 'Прив\'язати через сайт Filmix', description: 'Телевізор покаже QR-код — відкрийте його телефоном і увійдіть у свій акаунт Filmix' }, onChange: qrLogin
         });
         Lampa.SettingsApi.addParam({
             component: 'kg_filmix', param: { name: 'kg_filmix_out', type: 'button' },
