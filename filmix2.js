@@ -185,7 +185,7 @@
         var body = modal('<div class="kg-fx__wait">Отримую код…</div>');
         fx('start', function (r) {
             if (!r || !r.user_code) { body.html('<div class="kg-fx__hint" style="text-align:center">' + esc((r && r.msg) || 'Сервер не відповів') + '</div>'); return; }
-            body.html('<div class="kg-fx__hint">1. На телефоні відкрийте <b>filmix.gg/consoles</b><br>2. Увійдіть у <b>свій</b> акаунт Filmix<br>3. Введіть код:</div>' +
+            body.html('<div class="kg-fx__hint">1. Відкрийте <b>filmix.gg/consoles</b><br>2. Увійдіть у <b>свій</b> акаунт Filmix<br>3. Введіть код:</div>' +
                 '<div class="kg-fx__code">' + esc(r.user_code) + '</div>' +
                 '<div class="kg-fx__wait">Чекаю підтвердження на сайті… Код дійсний 15 хвилин</div>' +
                 '<div class="kg-fx__btn selector">Скасувати</div>');
