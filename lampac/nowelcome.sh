@@ -6,6 +6,7 @@
 set -e
 cat > /usr/local/bin/kg-nowelcome <<'FIX'
 #!/bin/bash
+exec 9>/var/lock/kg-nowelcome.lock 2>/dev/null && { flock -n 9 || exit 0; }   # не двічі одночасно
 # $1 = now — перезапустити Lampac одразу, якщо він тримає стару сторінку в пам'яті
 MARK='kg-nowelcome2'
 URL=${KG_URL:-http://127.0.0.1:9118/}
@@ -25,6 +26,7 @@ fi
 n=0
 # -L: заходимо й у теки-посилання
 while IFS= read -r f; do
+  case "$f" in */sisi/*|*/widgets/*) continue ;; esac       # лише сама Lampa
   grep -q 'class="welcome"' "$f" 2>/dev/null || continue
   if grep -q "$MARK" "$f"; then echo "   файл уже з правкою: $f"; continue; fi
   python3 - "$f" <<'PY' && { n=$((n+1)); echo "   виправлено: $f"; }
@@ -53,8 +55,9 @@ os.replace(t, f)
 PY
 done < <(for r in $ROOTS; do find -L "$r" -maxdepth 8 -name index.html -type f 2>/dev/null; done | sort -u)
 echo "   файлів виправлено: $n"
-sleep 1
-case "$(served)" in *"$MARK"*) echo "   сервер віддає виправлену сторінку ✓"; exit 0 ;; esac
+# Lampac до 5 хвилин віддає сторінку зі свого кешу — спокійно чекаємо, перезапуск не потрібен
+echo "   чекаю, поки Lampac оновить свій кеш (до 6 хвилин)…"
+for i in $(seq 1 ${KG_WAIT:-37}); do sleep ${KG_STEP:-10}; case "$(served)" in *"$MARK"*) echo "   сервер віддає виправлену сторінку ✓"; exit 0 ;; esac; done
 # Lampac тримає стару копію в пам'яті: перезапуск, автоматично не частіше ніж раз на 6 годин
 [ -n "$SVC" ] || { echo "   УВАГА: служби Lampac не знайдено"; exit 1; }
 if [ "$1" != "now" ] && [ -n "$(find "$STAMP" -mmin -360 2>/dev/null)" ]; then echo "   перезапуск уже був недавно — чекаю"; exit 1; fi
