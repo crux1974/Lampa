@@ -1,14 +1,14 @@
 /* Заставка «Каганець UA» — «Гроза 3D»: наперед прорахований ролик (kaganets3d.mp4), який телевізор показує своїм відеодекодером,
  * тож заставка йде плавно, навіть коли процесор зайнятий завантаженням Lampa.
- * Поки ролик вантажиться — нічний кадр start.webp (він же перший кадр ролика). Після ролика — живий останній кадр
- * (f3d-0..2.webp по черзі, жаринки), доки Lampa не буде готова. Якщо ролик не грає — одразу живий кадр.
+ * Поки ролик вантажиться — нічний кадр start.webp (він же перший кадр ролика). Перші 5 с ролика — гроза й проліт камери, далі
+ * до 16-ї секунди живий вогонь: ролик іде, доки Lampa не буде готова. Якщо вона вантажиться довше або ролик не грає — живий кадр (f3d-0..2.webp, жаринки).
  * Вимкнути заставку: localStorage.kg_splash_off = '1'; без ролика: localStorage.kg_splash_novideo = '1'. */
 (function () {
     'use strict';
     if (window.__kg_splash) return; window.__kg_splash = true;
     function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
     if (ls('kg_splash_off') === '1') return;
-    var VLEN = 5000, MAX = 20000, WAIT = 4500, V = '?v=2';   // довжина ролика, межа показу, скільки чекати ролик (мс)
+    var VLEN = 16000, MIN = 5000, MAX = 22000, WAIT = 4500, V = '?v=3';   // довжина ролика, скільки показати щонайменше, межа показу, скільки чекати ролик (мс)
     var ME = document.currentScript && document.currentScript.src || '';
     var BASE = /\/splash\.js/.test(ME) ? ME.replace(/splash\.js.*$/, '') : 'https://crux1974.github.io/Lampa/splash/';
     var T0 = Date.now(), root, vid, fill, st = 'wait', tSt = 0, imgs = 0, imgBad = false, night = false, REV = .5, closed = false, rdy = 0, ar = 0;
@@ -31,7 +31,7 @@
         '#kg-splash.idle .f0{animation:kgin .45s linear both}',
         '#kg-splash.idle .f1{animation:kgfl 1.1s ease-in-out .5s infinite}',
         '#kg-splash.idle .f2{animation:kgfl 1.7s ease-in-out .9s infinite}',
-        '#kg-splash .em{opacity:0}#kg-splash.fire .em{opacity:1;transition:opacity 1.2s}',   // іскри — від вогню й до самого кінця завантаження
+        '#kg-splash .em{opacity:0}#kg-splash.fire .em{opacity:1;transition:opacity 1.2s}',   // іскри живого кадру (у самому ролику вони вже намальовані)
         '#kg-splash .em canvas{position:absolute;left:0;top:0;will-change:transform}',
         '@keyframes kgin{from{opacity:0}to{opacity:1}}',
         '@keyframes kgfl{0%,100%{opacity:0}50%{opacity:.9}}',
@@ -110,12 +110,11 @@
             else if (now - tSt > 3000) idle();
         }
         else if (st === 'play') {
-            if (now - tSt > 2100) fire();
             // не чекаємо події «ended»: на телевізорі вона запізнюється, і вогонь завмирав
             if ((vid && vid.currentTime >= VLEN / 1000 - .25) || now - tSt > VLEN) idle();
         }
         if (!rdy && (st === 'play' || st === 'idle') && ready()) {
-            var left = st === 'play' ? Math.max(500, VLEN - (now - tSt)) : Math.max(500, 1200 - (now - tSt)); finishBar(left); rdy = now + left + 100;
+            var left = st === 'play' ? Math.max(500, MIN - (now - tSt)) : Math.max(500, 1200 - (now - tSt)); finishBar(left); rdy = now + left + 100;
         }
         if ((st === 'dead' && window.appready) || (rdy && now >= rdy) || el0 > MAX) return close();
         setTimeout(tick, st === 'try' ? 20 : 60);
