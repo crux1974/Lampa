@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12212123';
+    var SUI_VERSION = '3.0.12231120';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3968,6 +3968,8 @@
         dtLast = root;
         root.find('.sui-dt').remove();
         root.find('.sui-dt-orig-hide').removeClass('sui-dt-orig-hide');
+        root.find('.sui-dt-text-hide').removeClass('sui-dt-text-hide');
+        foldFit(root);
         root.find('.sui-dt-sel').addClass('selector').removeClass('sui-dt-sel');
         var pos = S('dt_pos', 'bottom');
         // Cardify і Apple TV показують опис по-своєму — не дублюємо
@@ -3981,6 +3983,8 @@
         var esc = function (t) { return String(t || '').replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
         var html = '<div class="sui-dt sui-dt--' + pos + ' sui-dt--bg-' + S('dt_bg', 'dark') + '">';
         var metaBtns = S('dt_meta', 'buttons') === 'buttons';
+        // Obsidian: перший екран — до кнопок «Онлайн», «Торренти» включно; дата, бюджет, країни лишаються нижче, у «Детально»
+        var below = metaBtns && foldOn();
         // заголовок «Детально» іде разом із датою/країнами під кнопки
         if (on('dt_title') && !metaBtns) html += '<div class="sui-dt__h">Детально</div>';
         var txt = $.trim(orig.find('.full-descr__text').first().text());
@@ -3999,7 +4003,7 @@
         html += '</div>';
         var box = $(html);
         root.find('.sui-dt-meta').remove();
-        if (rows && metaBtns) {
+        if (rows && metaBtns && !below) {
             // дата релізу, бюджет і країни — рядком під кнопками
             var bt = root.find('.full-start-new__buttons').first();
             if (bt.length) $('<div class="sui-dt sui-dt-meta">' + (on('dt_title') ? '<div class="sui-dt__h">Детально</div>' : '') + '<div class="sui-dt__i">' + rows + '</div></div>').insertAfter(bt);
@@ -4021,17 +4025,41 @@
             }
         }
         if (on('dt_hide')) {
+            if (below) {
+                // опис уже видно вгорі — внизу лишаємо все, крім нього
+                if (on('dt_text') && txt) { var tx = orig.find('.full-descr__text').first().addClass('sui-dt-text-hide'); tx.filter('.selector').add(tx.find('.selector')).addClass('sui-dt-sel').removeClass('selector'); }
+                return;
+            }
             var line = orig.closest('.items-line');
             (line.length ? line : orig).addClass('sui-dt-orig-hide');
             // прихований опис не має ловити фокус пульта
             (line.length ? line : orig).find('.selector').addClass('sui-dt-sel').removeClass('selector');
         }
     }
+    /* Obsidian: усе після кнопок («Детально», «Режисер», «Актори»…) починається за нижнім краєм екрана — видно лише після прокрутки */
+    function foldOn() { return styleIs('obsidian') && landscape(); }
+    function foldFit(root) {
+        var hero = root.find('.full-start-new').first();
+        if (!hero.length) return;
+        if (!foldOn()) { hero.css('min-height', ''); return; }
+        var sc = hero.closest('.scroll'), body = hero.closest('.scroll__body');
+        if (!sc.length || !body.length) return;
+        var fit = function () {
+            try {
+                if (!document.documentElement.contains(hero[0])) return;
+                // відстань від верху прокрутки до блоку (не залежить від того, наскільки вже прокручено)
+                var vh = window.innerHeight, top = sc[0].getBoundingClientRect().top + (hero[0].getBoundingClientRect().top - body[0].getBoundingClientRect().top);
+                if (vh > 0 && top >= 0 && top < vh * .6) { hero[0].style.boxSizing = 'border-box'; hero[0].style.minHeight = Math.ceil(vh - top) + 'px'; }
+            } catch (e) { }
+        };
+        fit(); setTimeout(fit, 600);
+    }
+    window.addEventListener('resize', function () { setTimeout(function () { if (dtLast) try { foldFit(dtLast); } catch (e) { } }, 200); });
     function dtCss() {
         var pos = S('dt_pos', 'bottom');
         if (pos === 'bottom' || styleIs('appletv') || styleIs('cardify')) return '';
         var x = S('dt_x', '3em'), y = S('dt_y', '0px'), w = S('dt_w', '35vw'), fs = S('dt_size', '1em'), ln = String(S('dt_lines', '6'));
-        var css = '.full-start-new{position:relative}.sui-dt-orig-hide{display:none!important}' +
+        var css = '.full-start-new{position:relative}.sui-dt-orig-hide,.sui-dt-text-hide{display:none!important}' +
             '.sui-dt{font-size:' + fs + ';line-height:1.45;color:rgba(255,255,255,.88);box-sizing:border-box;z-index:4}' +
             '.sui-dt--bg-dark{background:rgba(0,0,0,.55);padding:1em 1.2em;border-radius:.8em}' +
             '.sui-dt--bg-glass{background:rgba(255,255,255,.1);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.18);padding:1em 1.2em;border-radius:.8em}' +
@@ -4910,7 +4938,7 @@
         sel(MINFO, 'dt_bg', 'Підкладка', '', { dark: 'Темна', glass: 'Скло (розмиття)', none: 'Без підкладки' }, 'dark');
         trg(MINFO, 'dt_title', 'Заголовок «Детально»', '', true);
         trg(MINFO, 'dt_text', 'Опис', '', true);
-        sel(MINFO, 'dt_meta', 'Дата релізу, бюджет, країни', 'Де показувати ці рядки', { buttons: 'Під кнопками (Онлайн…)', panel: 'У блоці «Детально»' }, 'buttons');
+        sel(MINFO, 'dt_meta', 'Дата релізу, бюджет, країни', 'Де показувати ці рядки', { buttons: styleIs('obsidian') ? 'Нижче, після прокрутки' : 'Під кнопками (Онлайн…)', panel: 'У блоці «Детально»' }, 'buttons');
         trg(MINFO, 'dt_date', 'Дата релізу', '', true);
         trg(MINFO, 'dt_budget', 'Бюджет', '', true);
         trg(MINFO, 'dt_country', 'Країни', '', true);
