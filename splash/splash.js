@@ -1,142 +1,141 @@
 /* Заставка «Каганець UA» — «Гроза»: ніч, дощ, далекі блискавки на мить показують назву;
- * остання б'є просто в каганець — займається вогник, жар розходиться по літерах, загоряються «A» та «U».
- * Малюнок — groza-hd.jpg (шари, вирізані з малюнка іконки, збільшеного до 1080). Все малюється на одному canvas, розмір сам підлаштовується під пристрій.
+ * остання б'є просто в каганець — займається вогник, розжарюються літери, загоряються «A» та «U».
+ * Усі шари намальовані наперед (groza4.webp), а рухає їх CSS лише через opacity/transform — це робить відеочип,
+ * тож заставка йде плавно, навіть коли процесор зайнятий завантаженням Lampa. На екрані 1920×1080 малюнок іде точка в точку.
  * Ховається, коли Lampa готова й анімація відіграла (не довше 20 с). Вимкнути: localStorage.kg_splash_off = '1'. */
 (function () {
     'use strict';
     if (window.__kg_splash) return; window.__kg_splash = true;
     try { if (localStorage.getItem('kg_splash_off') === '1') return; } catch (e) { }
-    var LEN = 5200, MAX = 20000, WAIT = 5000;           // тривалість, межа показу, скільки чекати малюнок (мс)
+    var LEN = 4700, MAX = 20000, WAIT = 6000;           // тривалість, межа показу, скільки чекати малюнок (мс)
     var ME = document.currentScript && document.currentScript.src || '';
     var BASE = /\/splash\.js/.test(ME) ? ME.replace(/splash\.js.*$/, '') : 'https://crux1974.github.io/Lampa/splash/';
-    var T0 = Date.now(), t0 = 0, root, cv, x, im = new Image(), ok = false, bad = false, closed = false;
-    // шар: [x, y, w, h у groza-hd.jpg, x, y, w, h у кадрі 1080×1080]
-    var M = {"blueSm": [0, 0, 608, 648, 448, 432, 608, 648], "sil": [616, 0, 643, 643, 8, 8, 1072, 1072], "let_": [0, 656, 1064, 600, 8, 136, 1064, 600], "redSm": [1072, 656, 584, 584, 32, 496, 584, 584], "A": [1664, 656, 464, 504, 480, 560, 464, 504], "U": [0, 1264, 400, 496, 176, 560, 400, 496], "top": [408, 1264, 1080, 352, 0, 0, 1080, 352]};
-    im.onload = function () { ok = true; }; im.onerror = function () { bad = true; }; im.src = BASE + 'groza-hd.jpg?v=1';
+    var SRC = BASE + 'groza4.webp?v=1', AW = 1640, AH = 1769;
+    // шар: [x, y, w, h у файлі, x, y у кадрі 778×778, збільшення]
+    var M = {"blueSm": [0, 0, 440, 463, 321, 312, 1.0000000000000002], "sil": [444, 0, 463, 463, 2, 2, 1.666666666666667], "let_": [0, 467, 766, 433, 6, 95, 1.0000000000000002], "redSm": [770, 467, 418, 413, 25, 362, 1.0000000000000002], "A": [1192, 467, 334, 360, 345, 405, 1.0000000000000002], "U": [0, 904, 285, 357, 128, 405, 1.0000000000000002], "mid": [289, 904, 610, 338, 84, 98, 1.0000000000000002], "f0": [0, 1265, 773, 250, 5, 3, 1.0000000000000002], "f1": [777, 1265, 773, 250, 5, 3, 1.0000000000000002], "f2": [0, 1519, 772, 250, 0, 3, 1.0000000000000002]};
+    var T0 = Date.now(), t0 = 0, rdy = 0, root, fill, im = new Image(), ok = false, bad = false, closed = false;
+    im.onload = function () { if (im.decode) im.decode().then(function () { ok = true; }, function () { ok = true; }); else ok = true; };
+    im.onerror = function () { bad = true; }; im.src = SRC;
 
-    function ss(a, b, v) { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }
-    function bump(t, c, w) { return Math.exp(-Math.pow((t - c) / w, 2)); }
-    function flash(t, c) { var u = t - c; return u < 0 ? 0 : u < .09 ? 1 : Math.exp(-(u - .09) * 6); }
-    var seed = 44; function r() { seed = (seed * 16807) % 2147483647; return (seed & 0xfffffff) / 0x10000000; }
-    function mk(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-    function glow(c) { var g = mk(256, 256), h = g.getContext('2d'), q = h.createRadialGradient(128, 128, 0, 128, 128, 128); [[0, .9], [.25, .42], [.6, .1], [1, 0]].forEach(function (s) { q.addColorStop(s[0], 'rgba(' + c + ',' + s[1] + ')'); }); h.fillStyle = q; h.fillRect(0, 0, 256, 256); return g; }
+    // T(с) → відсоток у ключових кадрах спільної шкали 5 с
+    function kf(name, prop, pts) { return '@keyframes ' + name + '{' + pts.map(function (p) { return (p[0] / 5 * 100).toFixed(2) + '%{' + prop + ':' + p[1] + '}'; }).join('') + '}'; }
+    function fl(at, peak, base, end) { return [[at - .02, base], [at, peak], [at + .1, peak], [at + .22, base + (peak - base) * .45], [at + end, base]]; }
+    var css = [
+        '#kg-splash{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;overflow:hidden;background:#000 url("' + BASE + 'start.webp") 50% 11vh/auto 72vh no-repeat;opacity:1;transition:opacity .4s}',
+        '@media(orientation:portrait){#kg-splash{background-position:50% 50%;background-size:86vw auto}}#kg-splash.go{background-image:none}',
+        '#kg-splash div,#kg-splash canvas{position:absolute;pointer-events:none}',
+        '#kg-splash .a{opacity:0;will-change:opacity,transform}',
+        '#kg-splash.go .t{animation-duration:5s;animation-timing-function:linear;animation-fill-mode:both}',
+        kf('kgsil', 'opacity', [[0, .28]].concat(fl(.45, .62, .28, .5), fl(1.15, .85, .28, .5), [[1.88, .28], [1.9, 1], [2.05, 1], [2.6, 0], [5, 0]])),
+        kf('kgsky', 'opacity', [[0, 0]].concat(fl(.45, .5, 0, .5), fl(1.15, .6, 0, .5), fl(1.9, .9, 0, .6), [[5, 0]])),
+        kf('kgb0', 'opacity', [[0, 0]].concat(fl(.45, 1, 0, .4), [[5, 0]])),
+        kf('kgb1', 'opacity', [[0, 0]].concat(fl(1.15, 1, 0, .4), [[5, 0]])),
+        kf('kgb2', 'opacity', [[0, 0]].concat(fl(1.9, 1, 0, .5), [[5, 0]])),
+        '@keyframes kgfire{0%,38.8%{opacity:0;transform:scale(.55)}41%{opacity:1}47%{opacity:1;transform:scale(1.06)}52%,100%{opacity:1;transform:scale(1)}}',
+        kf('kgmid', 'opacity', [[0, 0], [2.05, 0], [2.5, 1], [3.1, 1], [3.3, 0], [5, 0]]),
+        kf('kglet', 'opacity', [[0, 0], [2.4, 0], [3.05, 1], [5, 1]]),
+        kf('kgA', 'opacity', [[0, 0], [2.54, 0], [2.56, 1], [2.63, 1], [2.66, .25], [2.72, .25], [2.75, 1], [2.83, 1], [2.86, .35], [2.93, .35], [2.97, 1], [5, 1]]),
+        kf('kgU', 'opacity', [[0, 0], [3.05, 0], [3.3, 1], [5, 1]]),
+        kf('kgbs', 'opacity', [[0, 0], [2.7, 0], [3.5, 1], [5, 1]]),
+        kf('kgrs', 'opacity', [[0, 0], [3.15, 0], [3.9, 1], [5, 1]]),
+        kf('kgfl', 'opacity', [[0, 0], [1.88, 0], [1.9, 1], [2.02, 1], [2.6, 0], [5, 0]]),
+        kf('kgga', 'opacity', [[0, 0], [2.54, 0], [2.6, .7], [3.1, 0], [5, 0]]),
+        kf('kggu', 'opacity', [[0, 0], [3.1, 0], [3.28, .7], [3.8, 0], [5, 0]]),
+        kf('kgrain', 'opacity', [[0, 0], [.35, .55], [2.3, .55], [3.6, .14], [5, .14]]),
+        kf('kgemb', 'opacity', [[0, 0], [2.2, 0], [3.3, 1], [5, 1]]),
+        kf('kgarc', 'opacity', [[0, 0], [2.55, 0], [2.56, 1], [2.68, 1], [2.69, 0], [5, 0]]),
+        kf('kgarc2', 'opacity', [[0, 0], [2.7, 0], [2.71, 1], [2.86, 1], [2.87, 0], [5, 0]]),
+        '@keyframes kgfa{0%,100%{opacity:0}50%{opacity:.85}}',
+        '@keyframes kgsp{0%,94%{opacity:0}94.5%{opacity:.8}97%{opacity:.8}97.5%,100%{opacity:0}}',
+        '@keyframes kgfall{from{transform:translate3d(0,-50%,0)}to{transform:translate3d(0,0,0)}}',
+        '@keyframes kgrise{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-50%,0)}}',
+        '@keyframes kgbar{from{transform:translate3d(-100%,0,0)}to{transform:translate3d(-10%,0,0)}}'
+    ].join('\n');
 
-    var gO, gB, gW, tmp, tg, rain = [], emb = [], arcs = [], sky, i;
-    function bolt(sx, sy, ex, ey, n, jx, jy) { var p = [[sx, sy]]; for (var k = 1; k < n; k++) p.push([sx + (ex - sx) * k / n + (r() - .5) * jx, sy + (ey - sy) * k / n + (r() - .5) * jy]); p.push([ex, ey]); return p; }
-    function big(sx, sy, ex, ey) {
-        var p = bolt(sx, sy, ex, ey, 13, 95, 0), B = [p];
-        [3, 6, 8].forEach(function (k) { var q = [p[k]], X = p[k][0], Y = p[k][1], s = r() < .5 ? -1 : 1; for (var m = 0; m < 6; m++) { X += s * (30 + r() * 55); Y += 14 + r() * 40; q.push([X, Y]); } B.push(q); });
-        return B;
-    }
-    var W, H, S, k, ox, oy, lims = [1920, 1600, 1280], bar = 0, barT = 0;
-    function size(lim) {
-        var w = root.clientWidth || window.innerWidth || 1280, h = root.clientHeight || window.innerHeight || 720, f = Math.min(window.devicePixelRatio || 1, lim / Math.max(w, h));
-        cv.width = W = Math.max(2, Math.round(w * f)); cv.height = H = Math.max(2, Math.round(h * f));
-        S = Math.min(W, H * .9); k = S / 1080; ox = (W - S) / 2; oy = W > H ? H * .005 : (H - S) / 2;   // знизу лишається місце для смужки
-        var Y0 = -oy / k - 60, L = (W * .07 - ox) / k, R = (W * .93 - ox) / k; seed = 91;
-        sky = [big(L + 160, Y0, L, 560), big(R - 140, Y0, R, 620), big(700, Y0, 540, 205)];
-    }
+    var seed = 91; function r() { seed = (seed * 16807) % 2147483647; return (seed & 0xfffffff) / 0x10000000; }
+    function box(cls, x, y, w, h, extra) { var d = document.createElement('div'); d.className = cls; d.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px;' + (extra || ''); return d; }
+    function anim(n, name) { n.className = 'a t'; n.style.animationName = name; return n; }
     function mount() {
-        root = document.createElement('div'); root.id = 'kg-splash';
-        root.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;overflow:hidden;background:#020203;-webkit-transition:opacity .45s;transition:opacity .45s';
-        cv = mk(2, 2); cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block'; root.appendChild(cv);
-        document.body.appendChild(root); x = cv.getContext('2d');
-        gO = glow('255,120,25'); gB = glow('30,110,255'); gW = glow('255,225,160');
-        tmp = mk(M.let_[2], M.let_[3]); tg = tmp.getContext('2d');
-        for (i = 0; i < 130; i++) rain.push([r(), r(), .5 + r() * .5]);
-        for (i = 0; i < 80; i++) emb.push({ x: r(), y: r(), s: .4 + r() * 1.3, v: .05 + r() * .11, p: r() * 6.28, b: r() });
-        for (i = 0; i < 14; i++) arcs.push([bolt(1010 - r() * 60, 440 + r() * 60, 700 + r() * 60, 620, 9, 60, 34), bolt(620 + r() * 80, 600, 560 + r() * 300, 1020, 9, 60, 34), bolt(790, 610, 900 - r() * 50, 1010, 9, 60, 34)]);
-        size(lims[0]);
-    }
-    function art() { x.setTransform(k, 0, 0, k, ox, oy); }
-    function full() { x.setTransform(1, 0, 0, 1, 0, 0); }
-    function put(n, a) { if (a <= .004) return; var m = M[n]; x.globalAlpha = Math.min(1, a); x.drawImage(im, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7]); }
-    function gl(g, a, X, Y, w, h) { if (a <= .004) return; x.globalAlpha = Math.min(1, a); x.drawImage(g, X, Y, w, h); }
-    function path(p) { x.beginPath(); p.forEach(function (v, j) { x[j ? 'lineTo' : 'moveTo'](v[0], v[1]); }); }
-    function strike(B, a, w) {
-        if (a <= .02) return;
-        B.forEach(function (p, n) { var q = n ? .45 : 1; path(p); [[34, .12, '#2a6dff'], [14, .35, '#4b95ff'], [4.5, 1, '#eef7ff']].forEach(function (s) { x.globalAlpha = a * s[1]; x.lineWidth = s[0] * q * w; x.strokeStyle = s[2]; x.stroke(); }); });
-    }
-    function draw(t) {
-        var f1 = flash(t, .45), f2 = flash(t, 1.15), f3 = flash(t, 1.9), a = t - 2.55;
-        var F = ss(1.95, 2.5, t), rv = ss(2, 3.1, t), u = ss(3.1, 3.4, t), A = a < 0 ? 0 : a < .6 ? ((a * 13 | 0) % 2 ? .25 : 1) : 1;
-        var fl = 1 + .05 * Math.sin(t * 9.1) + .035 * Math.sin(t * 13.7 + 1) + .02 * Math.sin(t * 23), y;
-        full(); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.fillStyle = '#020203'; x.fillRect(0, 0, W, H);
-        x.globalCompositeOperation = 'lighter'; x.lineJoin = 'round';
-        // світло на весь екран: небо від блискавок, тепле від вогню, холодне від «A»
-        gl(gB, .75 * Math.max(f1 * .6, f2 * .75, f3), -W * .3, -H * 1.1, W * 1.6, H * 2);
-        gl(gO, .26 * F * fl, W * -.25, oy + S * .22 - H * .9, W * 1.5, H * 1.8);
-        gl(gO, .20 * u * fl, W * -.12, oy + S * .75 - S * .55, W * .8, S * 1.1);
-        gl(gB, .24 * A, W * .35, oy + S * .75 - S * .55, W * .8, S * 1.1);
-        art();
-        put('sil', Math.max(.28, f1 * .6, f2 * .8, f3 * .9) * (1 - ss(2.1, 2.7, t)));
-        // жар розходиться по літерах від вогника
-        if (rv >= 1) put('let_', 1);
-        else if (rv > 0) {
-            var m = M.let_, q = m[2] / m[6], R = (80 + rv * 900) * q, cx = (540 - m[4]) * q, cy = (250 - m[5]) * q, g = tg.createRadialGradient(cx, cy, Math.max(0, R - 260 * q), cx, cy, R);
-            g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)');
-            tg.globalCompositeOperation = 'copy'; tg.fillStyle = g; tg.fillRect(0, 0, m[2], m[3]);
-            tg.globalCompositeOperation = 'source-in'; tg.drawImage(im, m[0], m[1], m[2], m[3], 0, 0, m[2], m[3]);
-            x.globalAlpha = 1; x.drawImage(tmp, m[4], m[5], m[6], m[7]); x.globalAlpha = .8 * Math.sin(rv * 3.14); x.drawImage(tmp, m[4], m[5], m[6], m[7]);
+        var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
+        root = document.createElement('div'); root.id = 'kg-splash'; document.body.appendChild(root);
+        var W = root.clientWidth || window.innerWidth, H = root.clientHeight || window.innerHeight, land = W > H, dpr = Math.min(2, window.devicePixelRatio || 1);
+        // малюнок: 72% висоти екрана (на телефоні стоячи — 86% ширини); f — масштаб шарів файлу, q — координат 1000×1000
+        var S = Math.round(land ? Math.min(W * .86, H * .72) : W * .86), q = S / 1000, f = S / 778, ox = Math.round((W - S) / 2), oy = land ? Math.round(H * .11) : Math.round((H - S) / 2);
+        function add(n) { root.appendChild(n); return n; }
+        function layer(n, name, extra) {   // шар малюнка
+            var m = M[n], z = f * m[6];
+            return add(anim(box('', ox + m[4] * f, oy + m[5] * f, m[2] * z, m[3] * z, 'background:url("' + SRC + '") ' + (-m[0] * z) + 'px ' + (-m[1] * z) + 'px/' + (AW * z) + 'px ' + (AH * z) + 'px no-repeat;' + (extra || '')), name));
         }
-        // вогник: смужки, що гойдаються — чим вище, тим дужче
-        if (F > 0) {
-            m = M.top;
-            for (y = 0; y < m[7]; y += 8) {
-                var d = Math.max(0, (330 - y) / 330), dx = (Math.sin(t * 3.1 + y * .021) * 9 + Math.sin(t * 5.3 + y * .043) * 4) * d * d, up = F < 1 ? ss(330 * (1 - F) - 60, 330 * (1 - F) + 60, y) : 1;
-                x.globalAlpha = Math.min(1, up * F * (.92 + .08 * fl)); x.drawImage(im, m[0], m[1] + y * m[3] / m[7], m[2], 8 * m[3] / m[7], m[4] + dx, y, m[6], 8);
-            }
-            gl(gW, .55 * F * fl, 540 - 170 * fl, 160 - 190 * fl, 340 * fl, 380 * fl); gl(gO, .35 * F * fl, 20, -220, 1040, 840);
+        function glow(name, c, x, y, rx, ry) { return add(anim(box('', ox + (x - rx) * q, oy + (y - ry) * q, rx * 2 * q, ry * 2 * q, 'background:radial-gradient(closest-side,rgba(' + c + ',.95),rgba(' + c + ',.4) 30%,rgba(' + c + ',.1) 65%,rgba(' + c + ',0))'), name)); }
+        function canvas(x, y, w, h, k, draw) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px'; var g = c.getContext('2d'); g.scale(k, k); draw(g); return c; }
+        // небо від блискавок
+        add(anim(box('', 0, 0, W, H, 'background:radial-gradient(ellipse 80% 100% at 50% 0,rgba(38,104,255,.75),rgba(20,60,190,.28) 45%,rgba(10,30,110,0))'), 'kgsky'));
+        // дощ і жаринки: один раз намальовані безшовні полотна, що їдуть
+        function sheet(name, dir, sec, n, draw) {
+            var w = add(anim(box('', 0, 0, W, H, 'overflow:hidden'), name));
+            var c = canvas(0, 0, W, H * 2, Math.min(1, 960 / Math.max(W, H)) , function (g) { for (var i = 0; i < n; i++) { var X = r() * W, Y = r() * H, a = r(), b = r(); [-H, 0, H, 2 * H].forEach(function (d) { draw(g, X, Y + d, a, b); }); } });
+            c.style.willChange = 'transform'; c.style.animation = (dir ? 'kgfall ' : 'kgrise ') + sec + 's linear infinite'; w.appendChild(c);
         }
-        if (u > 0) { put('U', u); put('redSm', u * ss(3.2, 4.1, t)); gl(gO, u * (.22 + .1 * Math.sin(t * 7.3) + .8 * bump(t, 3.35, .16)), 60, 520, 640, 620); }
-        if (A > 0) { put('A', A); put('blueSm', A * ss(2.7, 3.6, t)); gl(gB, A * (.24 + .06 * Math.sin(t * 5.1) + .8 * bump(t, 2.6, .14)), 420, 520, 620, 620); }
+        function drop(g, X, Y, a) { var l = H * (.03 + .035 * a); g.strokeStyle = 'rgba(176,206,255,' + (.45 + .5 * a) + ')'; g.lineWidth = Math.max(1, H / 560); g.beginPath(); g.moveTo(X, Y); g.lineTo(X - l * .12, Y + l); g.stroke(); }
+        sheet('kgrain', 1, .62, 60, drop); sheet('kgrain', 1, .95, 50, drop);
+        function ember(g, X, Y, a, b) { var s = Math.min(W, H) * (.004 + .008 * a), c = b > .74 && X > W * .55 ? '70,150,255' : '255,140,40', f = g.createRadialGradient(X, Y, 0, X, Y, s); f.addColorStop(0, 'rgba(255,245,215,1)'); f.addColorStop(.22, 'rgba(' + c + ',.95)'); f.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = f; g.fillRect(X - s, Y - s, s * 2, s * 2); }
+        sheet('kgemb', 0, 11, 26, ember); sheet('kgemb', 0, 18, 26, ember);
+
+        layer('sil', 'kgsil');
+        var org = 'transform-origin:50% 62%;';
+        layer('f0', 'kgfire', org);
+        ['f1', 'f2'].forEach(function (n, i) { var d = layer(n, 'kgfa'); d.className = 'a'; d.style.animation = 'kgfa ' + (i ? 1.45 : 1.05) + 's ease-in-out ' + (i ? 3 : 2.6) + 's infinite'; });
+        layer('mid', 'kgmid'); layer('let_', 'kglet');
+        layer('redSm', 'kgrs'); layer('U', 'kgU'); layer('blueSm', 'kgbs'); layer('A', 'kgA');
+        glow('kggu', '255,150,40', 350, 740, 330, 330); glow('kgga', '60,140,255', 660, 740, 330, 330);
+        glow('kgfl', '235,242,255', 500, 195, 420, 420);
+
+        // блискавки — теж готові картинки
+        function path(g, p, sets) { sets.forEach(function (s) { g.strokeStyle = s[2]; g.globalAlpha = s[1]; g.lineWidth = s[0]; g.lineJoin = 'round'; g.beginPath(); p.forEach(function (v, j) { g[j ? 'lineTo' : 'moveTo'](v[0], v[1]); }); g.stroke(); }); }
+        function bolt(sx, sy, ex, ey, n, jx, jy) { var p = [[sx, sy]]; for (var k = 1; k < n; k++) p.push([sx + (ex - sx) * k / n + (r() - .5) * jx, sy + (ey - sy) * k / n + (r() - .5) * jy]); p.push([ex, ey]); return p; }
+        function sky(name, sx, ex, ey, w) {
+            var L = Math.max(0, Math.min(sx, ex) - 330 * q), R = Math.min(W, Math.max(sx, ex) + 330 * q);
+            add(anim(canvas(L, 0, R - L, ey + 60 * q, dpr, function (g) {
+                g.translate(-L, 0); var p = bolt(sx, -10, ex, ey, 13, 90 * q, 0), B = [p];
+                [3, 6, 8].forEach(function (k) { var b = [p[k]], X = p[k][0], Y = p[k][1], s = r() < .5 ? -1 : 1; for (var m = 0; m < 5; m++) { X += s * (25 + r() * 45) * q; Y += (14 + r() * 36) * q; b.push([X, Y]); } B.push(b); });
+                B.forEach(function (b, i) { var z = (i ? .45 : 1) * w * q; path(g, b, [[30 * z, .14, '#2a6dff'], [13 * z, .4, '#4b95ff'], [4.5 * z, 1, '#f4faff']]); });
+            }), name));
+        }
+        sky('kgb0', W * .14, W * .07, oy + 520 * q, .8); sky('kgb1', W * .84, W * .92, oy + 570 * q, .9); sky('kgb2', ox + 640 * q, ox + 500 * q, oy + 190 * q, 1.5);
         // розряди на «A»: при вмиканні й зрідка потім
-        var z = a > 0 && a < .65 ? 1 : t > 4 && (t % 2.3) < .22 ? .6 : 0;
-        if (z) arcs[(t * 16 | 0) % arcs.length].forEach(function (p, n) { if (!n && a > .5) return; path(p); x.globalAlpha = .28 * z; x.strokeStyle = '#2a7dff'; x.lineWidth = 16; x.stroke(); x.globalAlpha = z; x.strokeStyle = '#d8efff'; x.lineWidth = 3; x.stroke(); });
-        strike(sky[0], f1, .8); strike(sky[1], f2, .9); strike(sky[2], f3, 1.5);
-        gl(gW, f3, 120, -215, 840, 840);
-        full();
-        if (f3 > .02) { x.globalAlpha = f3 * .16; x.fillStyle = '#cfe2ff'; x.fillRect(0, 0, W, H); }
-        x.globalAlpha = ss(0, .4, t) * (1 - .72 * ss(2.4, 3.8, t)) * (.13 + .5 * Math.max(f1, f2, f3)); x.strokeStyle = '#a9c8ff'; x.lineWidth = Math.max(1, S / 640); x.beginPath();
-        rain.forEach(function (d) { var y = ((d[1] + t * 1.9 * d[2]) % 1.15 - .1) * H, X = ((d[0] - y / H * .1 + 1) % 1) * W, l = H * .055 * d[2]; x.moveTo(X, y); x.lineTo(X - l * .14, y + l); }); x.stroke();
-        var on = ss(2.2, 3.4, t);
-        if (on) emb.forEach(function (e) { var yy = 1 - (e.y + t * e.v) % 1, xx = e.x + Math.sin(t * .9 + e.p) * .018, s = e.s * S * .011, al = on * Math.min(1, yy * 2.2) * Math.min(1, (1 - yy) * 6) * (.55 + .45 * Math.sin(t * 6 + e.p)); gl(e.b > .72 && xx > .55 && A ? gB : gO, al, xx * W - s, yy * H - s, s * 2, s * 2); gl(gW, al, xx * W - s * .3, yy * H - s * .3, s * .6, s * .6); });
+        [0, 1].forEach(function (i) {
+            function arcs() { return canvas(ox + 420 * q, oy + 380 * q, 580 * q, 600 * q, dpr, function (g) { g.scale(q, q); [bolt(520 - r() * 60, 30 + r() * 40, 240, 190, 9, 50, 30), bolt(150 + r() * 80, 180, 100 + r() * 300, 565, 9, 55, 30), bolt(310, 185, 420 - r() * 50, 555, 9, 55, 30)].slice(i).forEach(function (p) { path(g, p, [[14, .28, '#2a7dff'], [3, 1, '#e2f3ff']]); }); }); }
+            add(anim(arcs(), i ? 'kgarc2' : 'kgarc'));
+            var s = add(arcs()); s.className = 'a'; s.style.animation = 'kgsp ' + (i ? 5.3 : 3.7) + 's linear 3.4s infinite';
+        });
+        // смужка завантаження
+        var bw = Math.round(land ? W * .26 : W * .5), bh = Math.max(3, Math.round(Math.min(W, H) * .0055)), by = land ? Math.round(H * .895) : Math.round(oy + S * 1.07);
+        var tr = add(box('', Math.round((W - bw) / 2), by, bw, bh, 'overflow:hidden;border-radius:' + bh + 'px;background:rgba(150,175,215,.2)'));
+        fill = box('', 0, 0, bw, bh, 'will-change:transform;transform:translate3d(-100%,0,0);border-radius:' + bh + 'px;background:linear-gradient(90deg,#ff5a10,#ffc93a 55%,#2f8dff 96%,#e8f4ff)'); tr.appendChild(fill);
     }
-
-    // смужка завантаження: повільно йде, поки Lampa вантажиться, і добігає до кінця, коли вона готова
-    function loader(t) {
-        var goal = window.appready ? (t > 3.6 ? 1 : .9 * ss(0, 4, t) + .06) : .9 * (1 - Math.exp(-t / 3)), dt = Math.min(.1, Math.max(0, t - barT)); barT = t;
-        bar = Math.max(bar, Math.min(1, bar + (goal - bar) * Math.min(1, dt * (goal === 1 ? 6 : 3)))); if (goal === 1 && bar > .985) bar = 1;
-        var w = Math.min(W * .72, H * .9), h = Math.max(4, Math.round(Math.min(W, H) * .008)), X = (W - w) / 2, Y = W > H ? H * .952 : oy + S * 1.09, a = ss(.1, .7, t), g;
-        full(); x.globalCompositeOperation = 'source-over'; x.lineCap = 'round'; x.lineWidth = h;
-        function ln(b) { x.beginPath(); x.moveTo(X, Y); x.lineTo(X + Math.max(.5, w * b), Y); x.stroke(); }
-        x.globalAlpha = a * .22; x.strokeStyle = '#9fb4d8'; ln(1);
-        g = x.createLinearGradient(X, 0, X + w, 0); g.addColorStop(0, '#ff5a10'); g.addColorStop(.5, '#ffc93a'); g.addColorStop(1, '#2f8dff');
-        x.globalAlpha = a; x.strokeStyle = g; ln(bar);
-        x.globalCompositeOperation = 'lighter'; var s = h * 5; gl(bar > .8 ? gB : gO, a, X + w * bar - s, Y - s, s * 2, s * 2); gl(gW, a, X + w * bar - s * .4, Y - s * .4, s * .8, s * .8);
+    function start() { t0 = Date.now(); root.className = 'go'; unpre(); fill.style.animation = 'kgbar 9s cubic-bezier(.12,.6,.35,1) both'; }
+    function unpre() { var h = document.documentElement; h.className = h.className.replace(/\bkg-pre\b/, ''); }   // нічний фон зі сторінки сервера більше не потрібен
+    // Lampa запустилась і вже намалювала картки (або минуло 4 с) — тоді після заставки не видно порожнього екрана
+    var ar = 0;
+    function ready() {
+        if (!window.appready) return false;
+        if (!ar) ar = Date.now();
+        return !!document.querySelector('.card,.full-start,.full-start-new,.empty,.lang') || Date.now() - ar > 4000;
     }
-
-    // якщо пристрій стабільно не встигає малювати — трохи зменшуємо розмір кадру, але не нижче 1280, щоб не було розмито.
-    // Рахуємо частку довгих кадрів: поодинокі затримки від завантаження Lampa якість не знижують.
-    var lv = 0, last = 0, slow = 0, cnt = 0;
-    function frame(now) {
-        if (!root || closed) return;
-        if (t0) {
-            if (last) { if (now - last > 38) slow++; if (++cnt >= 24) { if (slow > 17 && lv < 2) size(lims[++lv]); slow = cnt = 0; } }
-            last = now; try { var t = (Date.now() - t0) / 1000; draw(t); loader(t); } catch (e) { bad = true; return; }
-        }
-        requestAnimationFrame(frame);
+    function finishBar(ms) {
+        var m = window.getComputedStyle(fill).transform; fill.style.animation = 'none'; fill.style.transform = m; void fill.offsetWidth;
+        fill.style.transition = 'transform ' + ms + 'ms ease-in-out'; fill.style.transform = 'translate3d(0,0,0)';
     }
-    function unhide() { var p = document.getElementById('kg-prehide'); if (p && p.parentNode) p.parentNode.removeChild(p); }
     function close() {
-        if (closed) return; closed = true; root.style.opacity = '0';
-        setTimeout(function () { if (root && root.parentNode) root.parentNode.removeChild(root); root = null; unhide(); }, 500);
+        if (closed) return; closed = true; unpre(); root.style.opacity = '0';
+        setTimeout(function () { if (root.parentNode) root.parentNode.removeChild(root); var p = document.getElementById('kg-prehide'); if (p && p.parentNode) p.parentNode.removeChild(p); }, 450);
     }
     (function tick() {
-        if (!root) { if (!document.body) return setTimeout(tick, 30); mount(); requestAnimationFrame(frame); }
+        if (!root) { if (!document.body) return setTimeout(tick, 30); try { mount(); } catch (e) { bad = true; } }
         var now = Date.now(), dead = bad || (!t0 && now - T0 > WAIT);
-        if (ok && !t0 && !dead) t0 = now;
-        if ((window.appready && (dead || (t0 && now - t0 >= LEN && (bar >= 1 || now - t0 > LEN + 1500 && last && performance.now() - last > 1000)))) || now - T0 > MAX) return close();
+        if (ok && !t0 && !dead) start();
+        if (t0 && !rdy && ready()) { rdy = now; var ms = Math.max(500, t0 + LEN - 250 - now); finishBar(ms); rdy = now + ms + 150; }
+        if ((window.appready && dead) || (rdy && now - t0 >= LEN && now >= rdy) || now - T0 > MAX) return close();
         setTimeout(tick, 60);
     })();
 })();

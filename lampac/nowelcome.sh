@@ -1,43 +1,74 @@
 #!/bin/bash
-# Прибирає стандартну заставку Lampa (.welcome), щоб одразу показувалась лише «Каганець UA».
-# Вставляє в <head> сторінки Lampa на сервері стиль, що ховає .welcome, і ранній запуск нашої заставки.
-# Повторний запуск безпечний; щогодинна перевірка повертає зміну, якщо оновлення Lampac перезапише файл.
+# Прибирає стандартну заставку Lampa (.welcome — білі кола): одразу видно нічний фон «Каганець UA», потім нашу заставку.
+# Правка вставляється в <head> сторінки Lampa. Оновлення Lampa перезаписують файл, тому кожні 5 хвилин перевіряємо,
+# що саме віддає сервер, і повертаємо правку. Повторний запуск безпечний.
 # Запуск: curl -fsSL https://raw.githubusercontent.com/crux1974/Lampa/main/lampac/nowelcome.sh | sudo bash
 set -e
-ROOT=/opt/lampac-ng
-MARK='kg-nowelcome'
-
 cat > /usr/local/bin/kg-nowelcome <<'FIX'
 #!/bin/bash
-ROOT=/opt/lampac-ng
-MARK='kg-nowelcome'
-INS='<style id="kg-nowelcome">.welcome{display:none!important}body{background:#07090c!important}</style><script>(function(){try{if(localStorage.getItem("kg_splash_off")==="1")return}catch(e){}var s=document.createElement("script");s.src="https://crux1974.github.io/Lampa/splash/splash.js?v="+Math.floor(Date.now()/36e5);document.head.appendChild(s)})()</script>'
+# $1 = now — перезапустити Lampac одразу, якщо він тримає стару сторінку в пам'яті
+MARK='kg-nowelcome2'
+URL=${KG_URL:-http://127.0.0.1:9118/}
+STAMP=${KG_STAMP:-/var/tmp/kg-nowelcome.restart}
+served() { curl -s -m 15 -H 'Accept: text/html' "$URL" 2>/dev/null; }
+P=$(served)
+case "$P" in *"$MARK"*) echo "   сторінка вже з правкою ✓"; exit 0 ;; esac
+case "$P" in *'class="welcome"'*) ;; *) echo "   сервер зараз не віддає сторінку Lampa — нічого не чіпаю"; exit 0 ;; esac
+
+SVC=""; ROOTS="${KG_ROOT:-/opt/lampac-ng}"
+if [ -z "$KG_ROOT" ]; then
+  for u in $(systemctl list-units --type=service --state=running --no-legend 2>/dev/null | awk '{print $1}' | grep -i lampac); do
+    d=$(systemctl show -p WorkingDirectory --value "$u" 2>/dev/null)
+    [ -n "$d" ] && [ "$d" != "/" ] && [ -d "$d" ] && { SVC=$u; ROOTS="$ROOTS $d"; break; }
+  done
+fi
 n=0
-for f in $(grep -rl --include=index.html 'class="welcome"' "$ROOT" 2>/dev/null); do
-  grep -q "$MARK" "$f" && continue
-  cp "$f" "$f.before-nowelcome" 2>/dev/null || true
-  python3 - "$f" "$INS" <<'PY'
-import sys
-f, ins = sys.argv[1], sys.argv[2]
-s = open(f, encoding="utf-8").read()
-s = s.replace("</head>", ins + "\n</head>", 1)
-open(f, "w", encoding="utf-8").write(s)
+# -L: заходимо й у теки-посилання
+while IFS= read -r f; do
+  grep -q 'class="welcome"' "$f" 2>/dev/null || continue
+  if grep -q "$MARK" "$f"; then echo "   файл уже з правкою: $f"; continue; fi
+  python3 - "$f" <<'PY' && { n=$((n+1)); echo "   виправлено: $f"; }
+import os, re, sys
+f = sys.argv[1]
+B = "https://crux1974.github.io/Lampa/splash/"
+INS = ('<style id="kg-nowelcome2">.welcome{display:none!important}body{background:#07090c!important}'
+       'html.kg-pre body:before{content:"";position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147482999;'
+       'background:#000 url(' + B + 'start.webp) 50% 11vh/auto 72vh no-repeat}'
+       '@media(orientation:portrait){html.kg-pre body:before{background-position:50% 50%;background-size:86vw auto}}</style>'
+       '<script>(function(){try{if(localStorage.getItem("kg_splash_off")==="1")return}catch(e){}'
+       'var h=document.documentElement;h.className+=" kg-pre";'
+       'setTimeout(function(){h.className=h.className.replace(/\\bkg-pre\\b/,"")},7000);'
+       'var s=document.createElement("script");s.src="' + B + 'splash.js?v="+Math.floor(Date.now()/36e5);'
+       'document.head.appendChild(s)})()</script>')
+s = open(f, encoding="utf-8", newline="").read()
+s = re.sub(r'<style id="kg-nowelcome">.*?</style><script>.*?</script>\n?', '', s, flags=re.S)
+if "</head>" not in s: sys.exit(1)
+s = s.replace("</head>", INS + "\n</head>", 1)
+st = os.stat(f); t = f + ".kgtmp"
+open(t, "w", encoding="utf-8", newline="").write(s)
+os.chmod(t, st.st_mode & 0o777)
+try: os.chown(t, st.st_uid, st.st_gid)
+except PermissionError: pass
+os.replace(t, f)
 PY
-  n=$((n+1)); echo "   змінено: $f"
-done
-echo "   файлів змінено: $n"
+done < <(for r in $ROOTS; do find -L "$r" -maxdepth 8 -name index.html -type f 2>/dev/null; done | sort -u)
+echo "   файлів виправлено: $n"
+sleep 1
+case "$(served)" in *"$MARK"*) echo "   сервер віддає виправлену сторінку ✓"; exit 0 ;; esac
+# Lampac тримає стару копію в пам'яті: перезапуск, автоматично не частіше ніж раз на 6 годин
+[ -n "$SVC" ] || { echo "   УВАГА: служби Lampac не знайдено"; exit 1; }
+if [ "$1" != "now" ] && [ -n "$(find "$STAMP" -mmin -360 2>/dev/null)" ]; then echo "   перезапуск уже був недавно — чекаю"; exit 1; fi
+touch "$STAMP"; echo "   Lampac тримає стару копію — перезапускаю $SVC"; systemctl restart "$SVC"
+for i in $(seq 1 20); do sleep 3; case "$(served)" in *"$MARK"*) echo "   після перезапуску ✓"; exit 0 ;; esac; done
+echo "   УВАГА: сторінка досі без правки. Файли index.html, які я бачу:"
+for r in $ROOTS; do find -L "$r" -maxdepth 8 -name index.html -type f 2>/dev/null; done | sort -u | head -8 | sed 's/^/     /'
+exit 1
 FIX
 chmod +x /usr/local/bin/kg-nowelcome
-
-echo "== Ховаю стандартну заставку Lampa"
-/usr/local/bin/kg-nowelcome
-ln -sf /usr/local/bin/kg-nowelcome /etc/cron.hourly/kg-nowelcome
-
-echo "== Перевірка"
-if curl -s -m 15 -H "Accept: text/html" http://127.0.0.1:9118/ | grep -q "$MARK"; then
-  echo "   сторінка Lampa: стандартна заставка вимкнена ✓"
-else
-  echo "   сервер ще віддає стару сторінку — перезапускаю Lampac"
-  systemctl restart lampac; sleep 8
-  curl -s -m 15 -H "Accept: text/html" http://127.0.0.1:9118/ | grep -q "$MARK" && echo "   тепер ✓" || echo "   УВАГА: зміну не видно — надішліть фото"
-fi
+echo "== Прибираю стандартний логотип Lampa"
+/usr/local/bin/kg-nowelcome now && R=0 || R=1
+rm -f /etc/cron.hourly/kg-nowelcome
+printf 'PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin\n*/5 * * * * root /usr/local/bin/kg-nowelcome >/var/log/kg-nowelcome.log 2>&1\n' > /etc/cron.d/kg-nowelcome
+chmod 644 /etc/cron.d/kg-nowelcome
+systemctl is-active -q cron 2>/dev/null || systemctl is-active -q crond 2>/dev/null || echo "   УВАГА: cron не працює — автоматичної перевірки не буде"
+[ $R = 0 ] && echo "ГОТОВО ✓" || echo "НЕ ВИЙШЛО — надішліть фото цього тексту"
