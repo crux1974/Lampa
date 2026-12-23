@@ -6,8 +6,17 @@
 <title>Каганець UA</title>
 <style>
   html,body{margin:0;height:100%;background:#000;color:#e8eaf0;font-family:Arial,Helvetica,sans-serif;overflow:hidden}
-  body{background:#000 url(splash.png) center/100% 100% no-repeat}   /* той самий нічний фон, що й заставка запуску */
-  body.msg{background-image:none}
+  /* ніч, дощ і блискавки — одразу від запуску, поки відкривається сервер */
+  body{background:#000}
+  .nt{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;background:#000 url(start.webp) 0 11vh/100% 72vh no-repeat}
+  .nt i{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;background:url(flash1.webp) 0 0/100% 100% no-repeat;-webkit-animation:nf 3s linear infinite;animation:nf 3s linear infinite}
+  .nt i+i{background-image:url(flash2.webp);-webkit-animation-delay:1.3s;animation-delay:1.3s}
+  .nt b{position:absolute;left:0;top:-50%;width:100%;height:200%;opacity:.8;background:url(rain.webp) 0 0/auto 50% repeat;-webkit-animation:nr .55s linear infinite;animation:nr .55s linear infinite}
+  @-webkit-keyframes nf{0%,3%{opacity:1}6%{opacity:.45}20%,100%{opacity:0}}
+  @keyframes nf{0%,3%{opacity:1}6%{opacity:.45}20%,100%{opacity:0}}
+  @-webkit-keyframes nr{to{-webkit-transform:translate3d(0,25%,0)}}
+  @keyframes nr{to{transform:translate3d(0,25%,0)}}
+  body.msg .nt{display:none}
   .box{position:absolute;left:50%;top:50%;width:1100px;margin-left:-550px;transform:translateY(-50%);-webkit-transform:translateY(-50%);text-align:center}
   h1{font-size:64px;margin:0 0 20px;font-weight:bold}
   h1 span{color:#ffb547}
@@ -24,6 +33,7 @@
 </style>
 </head>
 <body>
+<div class="nt"><i></i><i></i><b></b></div>
 <div class="box">
   <p id="status"></p>
   <p class="url hide" id="url"></p>
