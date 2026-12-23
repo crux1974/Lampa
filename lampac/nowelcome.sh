@@ -8,7 +8,7 @@ cat > /usr/local/bin/kg-nowelcome <<'FIX'
 #!/bin/bash
 exec 9>/var/lock/kg-nowelcome.lock 2>/dev/null && { flock -n 9 || exit 0; }   # не двічі одночасно
 # $1 = now — перезапустити Lampac одразу, якщо він тримає стару сторінку в пам'яті
-MARK='kg-nowelcome2'
+MARK='kg-nowelcome3'
 URL=${KG_URL:-http://127.0.0.1:9118/}
 STAMP=${KG_STAMP:-/var/tmp/kg-nowelcome.restart}
 served() { curl -s -m 15 -H 'Accept: text/html' "$URL" 2>/dev/null; }
@@ -33,17 +33,21 @@ while IFS= read -r f; do
 import os, re, sys
 f = sys.argv[1]
 B = "https://crux1974.github.io/Lampa/splash/"
-INS = ('<style id="kg-nowelcome2">.welcome{display:none!important}body{background:#07090c!important}'
-       'html.kg-pre body:before{content:"";position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147482999;'
-       'background:#000 url(' + B + 'start.webp) 50% 11vh/auto 72vh no-repeat}'
-       '@media(orientation:portrait){html.kg-pre body:before{background-position:50% 50%;background-size:86vw auto}}</style>'
+INS = ('<style id="kg-nowelcome3">.welcome{display:none!important}body{background:#07090c!important}'
+       'html.kg-pre body:before,html.kg-pre body:after,html.kg-pre:before,html.kg-pre:after{content:"";position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none}'
+       'html.kg-pre body:before{z-index:2147482996;background:#000 url(' + B + 'start.webp) 50% 11vh/auto 72vh no-repeat}'
+       'html.kg-pre:before,html.kg-pre:after{z-index:2147482997;opacity:0;background:url(' + B + 'flash2.webp) 50% 50%/auto 100% no-repeat;animation:kgpf 3s linear .3s infinite}'
+       'html.kg-pre:after{background-image:url(' + B + 'flash1.webp);animation-delay:1.7s}'
+       'html.kg-pre body:after{z-index:2147482998;top:-50%;bottom:-50%;opacity:.8;background:url(' + B + 'rain.webp) 0 0/auto 50% repeat;animation:kgpr .55s linear infinite}'
+       '@keyframes kgpf{0%,3%{opacity:1}6%{opacity:.45}20%,100%{opacity:0}}@keyframes kgpr{to{transform:translate3d(0,25%,0)}}'
+       '@media(orientation:portrait){html.kg-pre body:before{background-position:50% 50%;background-size:86vw auto}html.kg-pre:before,html.kg-pre:after{display:none}}</style>'
        '<script>(function(){try{if(localStorage.getItem("kg_splash_off")==="1")return}catch(e){}'
        'var h=document.documentElement;h.className+=" kg-pre";'
        'setTimeout(function(){h.className=h.className.replace(/\\bkg-pre\\b/,"")},7000);'
        'var s=document.createElement("script");s.src="' + B + 'splash.js?v="+Math.floor(Date.now()/36e5);'
        'document.head.appendChild(s)})()</script>')
 s = open(f, encoding="utf-8", newline="").read()
-s = re.sub(r'<style id="kg-nowelcome">.*?</style><script>.*?</script>\n?', '', s, flags=re.S)
+s = re.sub(r'<style id="kg-nowelcome2?">.*?</style><script>.*?</script>\n?', '', s, flags=re.S)
 if "</head>" not in s: sys.exit(1)
 s = s.replace("</head>", INS + "\n</head>", 1)
 st = os.stat(f); t = f + ".kgtmp"
