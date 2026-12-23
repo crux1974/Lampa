@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12231144';
+    var SUI_VERSION = '3.0.12231155';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3566,6 +3566,10 @@
         css += rateCss();
         css += crownCss();
         css += miCss();
+        // Obsidian: інформація про фільм стоїть біля низу екрана, кнопки «Онлайн», «Торренти» — останні
+        css += '.sui-hero-low{display:flex!important;flex-direction:column!important;justify-content:flex-end!important;padding-bottom:3.4em!important}' +
+            '.sui-hero-low>.full-start-new__body{flex:0 0 auto;margin-top:auto!important;margin-bottom:0!important;padding-bottom:0!important}' +
+            '.sui-hero-low .full-start-new__right{padding-bottom:0!important}.sui-hero-low .full-start-new__buttons{margin-bottom:0!important}';
         css += '.kg-mi{display:flex!important;align-items:center}.kg-mi .settings-param__name{flex:1 1 auto;margin:0}' +
             '.kg-mi__g{flex:0 0 auto;width:1.5em;margin-right:1em;opacity:.55}.kg-mi__g i{display:block;height:.17em;border-radius:1em;background:currentColor}.kg-mi__g i+i{margin-top:.3em}' +
             '.kg-mi__s{flex:0 0 auto;margin-left:1em;opacity:.7;font-size:.9em}.kg-mi--off .settings-param__name,.kg-mi--off .kg-mi__g{opacity:.35}' +
@@ -4153,7 +4157,7 @@
                 var top0 = root.find('.full-start-new__right').first();
                 try {
                     var hr = hero[0].getBoundingClientRect(), rr = (top0.length ? top0 : hero)[0].getBoundingClientRect();
-                    box[0].style.top = 'calc(' + Math.max(0, Math.round(rr.top - hr.top)) + 'px + ' + S('dt_y', '0px') + ')';
+                    box[0].style.top = 'calc(' + (foldOn() ? 0 : Math.max(0, Math.round(rr.top - hr.top))) + 'px + ' + S('dt_y', '0px') + ')';
                 } catch (e) { }
             }
         }
@@ -4174,14 +4178,15 @@
     function foldFit(root) {
         var hero = root.find('.full-start-new').first();
         if (!hero.length) return;
-        if (!foldOn()) { hero.css('min-height', ''); return; }
+        if (!foldOn()) { hero.css('min-height', '').removeClass('sui-hero-low'); return; }
+        hero.addClass('sui-hero-low');                          // блок інформації — біля низу екрана, кнопки останні
         var sc = hero.closest('.scroll'), body = hero.closest('.scroll__body');
         if (!sc.length || !body.length) return;
         var fit = function () {
             try {
                 if (!document.documentElement.contains(hero[0])) return;
                 // відстань від верху прокрутки до блоку (не залежить від того, наскільки вже прокручено)
-                var vh = window.innerHeight, top = sc[0].getBoundingClientRect().top + (hero[0].getBoundingClientRect().top - body[0].getBoundingClientRect().top);
+                var vh = window.innerHeight, top = sc[0].getBoundingClientRect().top + (parseFloat(getComputedStyle(body[0].parentNode).paddingTop) || 0) + (hero[0].getBoundingClientRect().top - body[0].getBoundingClientRect().top);
                 if (vh > 0 && top >= 0 && top < vh * .6) { hero[0].style.boxSizing = 'border-box'; hero[0].style.minHeight = Math.ceil(vh - top) + 'px'; }
             } catch (e) { }
         };
