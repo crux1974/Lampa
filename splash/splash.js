@@ -1,6 +1,6 @@
 /* Заставка «Каганець UA» — «Гроза»: ніч, дощ, далекі блискавки на мить показують назву;
  * остання б'є просто в каганець — займається вогник, розжарюються літери, загоряються «A» та «U».
- * Усі шари намальовані наперед (groza3.webp), а рухає їх CSS лише через opacity/transform — це робить відеочип,
+ * Усі шари намальовані наперед (groza4.webp), а рухає їх CSS лише через opacity/transform — це робить відеочип,
  * тож заставка йде плавно, навіть коли процесор зайнятий завантаженням Lampa. На екрані 1920×1080 малюнок іде точка в точку.
  * Ховається, коли Lampa готова й анімація відіграла (не довше 20 с). Вимкнути: localStorage.kg_splash_off = '1'. */
 (function () {
@@ -10,9 +10,9 @@
     var LEN = 4700, MAX = 20000, WAIT = 6000;           // тривалість, межа показу, скільки чекати малюнок (мс)
     var ME = document.currentScript && document.currentScript.src || '';
     var BASE = /\/splash\.js/.test(ME) ? ME.replace(/splash\.js.*$/, '') : 'https://crux1974.github.io/Lampa/splash/';
-    var SRC = BASE + 'groza3.webp?v=1', AW = 2100, AH = 1746;
-    // шар: [x, y, w, h у файлі, x, y у кадрі 1000×1000, збільшення]
-    var M = {"blueSm": [0, 0, 565, 596, 413, 400, 1], "let_": [569, 0, 984, 556, 8, 123, 1], "redSm": [1557, 0, 538, 531, 32, 465, 1], "sil": [0, 600, 496, 496, 2, 2, 2], "A": [500, 600, 430, 462, 443, 521, 1], "U": [934, 600, 366, 458, 164, 521, 1], "mid": [1304, 600, 783, 435, 108, 126, 1], "f0": [0, 1100, 994, 321, 6, 4, 1], "f1": [998, 1100, 994, 321, 6, 4, 1], "f2": [0, 1425, 992, 321, 0, 4, 1]};
+    var SRC = BASE + 'groza4.webp?v=1', AW = 1640, AH = 1769;
+    // шар: [x, y, w, h у файлі, x, y у кадрі 778×778, збільшення]
+    var M = {"blueSm": [0, 0, 440, 463, 321, 312, 1.0000000000000002], "sil": [444, 0, 463, 463, 2, 2, 1.666666666666667], "let_": [0, 467, 766, 433, 6, 95, 1.0000000000000002], "redSm": [770, 467, 418, 413, 25, 362, 1.0000000000000002], "A": [1192, 467, 334, 360, 345, 405, 1.0000000000000002], "U": [0, 904, 285, 357, 128, 405, 1.0000000000000002], "mid": [289, 904, 610, 338, 84, 98, 1.0000000000000002], "f0": [0, 1265, 773, 250, 5, 3, 1.0000000000000002], "f1": [777, 1265, 773, 250, 5, 3, 1.0000000000000002], "f2": [0, 1519, 772, 250, 0, 3, 1.0000000000000002]};
     var T0 = Date.now(), t0 = 0, rdy = 0, root, fill, im = new Image(), ok = false, bad = false, closed = false;
     im.onload = function () { if (im.decode) im.decode().then(function () { ok = true; }, function () { ok = true; }); else ok = true; };
     im.onerror = function () { bad = true; }; im.src = SRC;
@@ -58,11 +58,12 @@
         var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
         root = document.createElement('div'); root.id = 'kg-splash'; document.body.appendChild(root);
         var W = root.clientWidth || window.innerWidth, H = root.clientHeight || window.innerHeight, land = W > H, dpr = Math.min(2, window.devicePixelRatio || 1);
-        var S = Math.round(Math.min(W, H * 1000 / 1080)), q = S / 1000, ox = Math.round((W - S) / 2), oy = land ? Math.round(H * .004) : Math.round((H - S) / 2);
+        // малюнок: 72% висоти екрана (на телефоні стоячи — 86% ширини); f — масштаб шарів файлу, q — координат 1000×1000
+        var S = Math.round(land ? Math.min(W * .86, H * .72) : W * .86), q = S / 1000, f = S / 778, ox = Math.round((W - S) / 2), oy = land ? Math.round(H * .11) : Math.round((H - S) / 2);
         function add(n) { root.appendChild(n); return n; }
         function layer(n, name, extra) {   // шар малюнка
-            var m = M[n], z = q * m[6];
-            return add(anim(box('', ox + m[4] * q * 1, oy + m[5] * q, m[2] * z, m[3] * z, 'background:url("' + SRC + '") ' + (-m[0] * z) + 'px ' + (-m[1] * z) + 'px/' + (AW * z) + 'px ' + (AH * z) + 'px no-repeat;' + (extra || '')), name));
+            var m = M[n], z = f * m[6];
+            return add(anim(box('', ox + m[4] * f, oy + m[5] * f, m[2] * z, m[3] * z, 'background:url("' + SRC + '") ' + (-m[0] * z) + 'px ' + (-m[1] * z) + 'px/' + (AW * z) + 'px ' + (AH * z) + 'px no-repeat;' + (extra || '')), name));
         }
         function glow(name, c, x, y, rx, ry) { return add(anim(box('', ox + (x - rx) * q, oy + (y - ry) * q, rx * 2 * q, ry * 2 * q, 'background:radial-gradient(closest-side,rgba(' + c + ',.95),rgba(' + c + ',.4) 30%,rgba(' + c + ',.1) 65%,rgba(' + c + ',0))'), name)); }
         function canvas(x, y, w, h, k, draw) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px'; var g = c.getContext('2d'); g.scale(k, k); draw(g); return c; }
@@ -107,25 +108,33 @@
             var s = add(arcs()); s.className = 'a'; s.style.animation = 'kgsp ' + (i ? 5.3 : 3.7) + 's linear 3.4s infinite';
         });
         // смужка завантаження
-        var bw = Math.round(land ? W * .34 : W * .6), bh = Math.max(3, Math.round(Math.min(W, H) * .0055)), by = land ? Math.round(H * .957) : Math.round(oy + S * 1.07);
+        var bw = Math.round(land ? W * .26 : W * .5), bh = Math.max(3, Math.round(Math.min(W, H) * .0055)), by = land ? Math.round(H * .895) : Math.round(oy + S * 1.07);
         var tr = add(box('', Math.round((W - bw) / 2), by, bw, bh, 'overflow:hidden;border-radius:' + bh + 'px;background:rgba(150,175,215,.2)'));
         fill = box('', 0, 0, bw, bh, 'will-change:transform;transform:translate3d(-100%,0,0);border-radius:' + bh + 'px;background:linear-gradient(90deg,#ff5a10,#ffc93a 55%,#2f8dff 96%,#e8f4ff)'); tr.appendChild(fill);
     }
-    function start() { t0 = Date.now(); root.className = 'go'; fill.style.animation = 'kgbar 9s cubic-bezier(.12,.6,.35,1) both'; }
+    function start() { t0 = Date.now(); root.className = 'go'; unpre(); fill.style.animation = 'kgbar 9s cubic-bezier(.12,.6,.35,1) both'; }
+    function unpre() { var h = document.documentElement; h.className = h.className.replace(/\bkg-pre\b/, ''); }   // нічний фон зі сторінки сервера більше не потрібен
+    // Lampa запустилась і вже намалювала картки (або минуло 4 с) — тоді після заставки не видно порожнього екрана
+    var ar = 0;
+    function ready() {
+        if (!window.appready) return false;
+        if (!ar) ar = Date.now();
+        return !!document.querySelector('.card,.full-start,.full-start-new,.empty,.lang') || Date.now() - ar > 4000;
+    }
     function finishBar(ms) {
         var m = window.getComputedStyle(fill).transform; fill.style.animation = 'none'; fill.style.transform = m; void fill.offsetWidth;
         fill.style.transition = 'transform ' + ms + 'ms ease-in-out'; fill.style.transform = 'translate3d(0,0,0)';
     }
     function close() {
-        if (closed) return; closed = true; root.style.opacity = '0';
+        if (closed) return; closed = true; unpre(); root.style.opacity = '0';
         setTimeout(function () { if (root.parentNode) root.parentNode.removeChild(root); var p = document.getElementById('kg-prehide'); if (p && p.parentNode) p.parentNode.removeChild(p); }, 450);
     }
     (function tick() {
         if (!root) { if (!document.body) return setTimeout(tick, 30); try { mount(); } catch (e) { bad = true; } }
         var now = Date.now(), dead = bad || (!t0 && now - T0 > WAIT);
         if (ok && !t0 && !dead) start();
-        if (window.appready && t0 && !rdy) { rdy = now; var ms = Math.max(500, t0 + LEN - 250 - now); finishBar(ms); rdy = now + ms + 150; }
-        if ((window.appready && (dead || (t0 && now - t0 >= LEN && now >= rdy))) || now - T0 > MAX) return close();
+        if (t0 && !rdy && ready()) { rdy = now; var ms = Math.max(500, t0 + LEN - 250 - now); finishBar(ms); rdy = now + ms + 150; }
+        if ((window.appready && dead) || (rdy && now - t0 >= LEN && now >= rdy) || now - T0 > MAX) return close();
         setTimeout(tick, 60);
     })();
 })();
