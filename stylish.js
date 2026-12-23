@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12231120';
+    var SUI_VERSION = '3.0.12231144';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -3335,6 +3335,134 @@
         return css;
     }
 
+    /* ---- Порядок блоків: рядок беруть довгим натисканням і пересувають (пульт, палець або миша) ---- */
+    function miHidden(b) { return String(S('mi_' + b.k, '')) === 'hide'; }
+    function miOrder() {
+        var saved = String(S('mi_order', '') || '').split(',');
+        return MI_BLOCKS.map(function (b, i) {
+            var n = parseInt(S('mi_' + b.k, String(i + 1)), 10), at = saved.indexOf(b.k);
+            return { b: b, n: miHidden(b) ? (at >= 0 ? at + 1 : i + 1) : n || i + 1, i: i };
+        }).sort(function (x, y) { return x.n - y.n || x.i - y.i; }).map(function (x) { return x.b; });
+    }
+    function miRows() { return $('.settings .kg-mi'); }
+    function miSave() {
+        var keys = [], hid = {};
+        miRows().each(function () { keys.push(this.getAttribute('data-mi')); });
+        if (keys.length !== MI_BLOCKS.length) return;
+        MI_BLOCKS.forEach(function (b) { hid[b.k] = miHidden(b); });
+        keys.forEach(function (k, i) { setS('mi_' + k, hid[k] ? 'hide' : String(i + 1)); });
+        setS('mi_order', keys.join(','));
+        miEnable();
+        lookCss();
+    }
+    // порядок діє лише з увімкненим «Власним розміщенням» — вмикаємо самі
+    function miEnable() {
+        if (S('mi_on', false) === true) return;
+        setS('mi_on', true);
+        try { var t = $('.settings [data-name="' + P + 'mi_on"]'); if (t.length) Lampa.Params.update(t, [], t.parent()); } catch (e) { }
+    }
+    function miLook(item, b) {
+        var h = miHidden(b);
+        item.toggleClass('kg-mi--off', h).find('.kg-mi__s').text(h ? 'Сховано' : '');
+    }
+    function miRow(item, b) {
+        item.addClass('kg-mi').attr('data-mi', b.k).prepend('<i class="kg-mi__g"><i></i><i></i><i></i></i>').append('<span class="kg-mi__s"></span>');
+        miLook(item, b);
+        item.on('hover:long', function () { miGrab(item); });
+        // курсор (чарівний пульт LG, миша): Lampa довгого натискання курсором не дає — рахуємо самі
+        var hold = null, stop = function () { clearTimeout(hold); if (!miDrag) miDown = false; };
+        item.on('mousedown', function (e) { if (e.button) return; stop(); miDown = true; hold = setTimeout(function () { miGrab(item); }, 700); });
+        item.on('mouseup mouseleave', stop);
+        item.on('touchstart', function () { miDown = true; }).on('touchend touchcancel', function () { if (!miDrag) miDown = false; });
+    }
+    // меню будується один раз при старті — при кожному відкритті ставимо рядки за збереженим порядком
+    Lampa.Settings.listener.follow('open', function (e) {
+        miDrag = null; miDown = false; clearInterval(miTick);
+        if (e.name !== MINFO) return;
+        try {
+            var rows = $(e.body).find('.kg-mi'), at = rows.first().prev();
+            miOrder().forEach(function (b) { var r = rows.filter('[data-mi="' + b.k + '"]'); r.insertAfter(at); at = r; });
+        } catch (er) { }
+    });
+    var miDrag = null, miQuiet = 0, miDown = false, miY = 0, miTick = 0;
+    function miTap(b) {
+        if (miDrag) { if (Date.now() > miQuiet) miDrop(); return; }
+        if (Date.now() < miQuiet) return;                       // відпускання після перетягування — не натискання
+        var item = miRows().filter('[data-mi="' + b.k + '"]'), was = miHidden(b);
+        setS('mi_' + b.k, was ? '1' : 'hide');
+        miSave(); miLook(item, b);
+    }
+    function miMove(d) {
+        if (!miDrag) return;
+        var to = d < 0 ? miDrag.prev('.kg-mi') : miDrag.next('.kg-mi');
+        if (!to.length) return;
+        if (d < 0) miDrag.insertBefore(to); else miDrag.insertAfter(to);
+        miDrag.data('moved', true);
+        miShow();
+    }
+    // тримаємо рядок у фокусі й на видноті
+    function miShow() {
+        if (!miDrag) return;
+        miRows().parent().find('.selector.focus').not(miDrag).removeClass('focus');
+        miDrag.addClass('focus');
+        if (miDown) return;                                     // під пальцем список не прокручуємо — рядок має йти рівно за пальцем
+        try { Lampa.Utils.trigger(miDrag[0], 'hover:focus'); } catch (e) { }
+    }
+    // палець чи курсор біля краю списку — їдемо далі
+    function miEdge() {
+        if (!miDrag || !miDown || !miDrag.data('moved')) return;
+        var box = miDrag.closest('.scroll')[0], h = miDrag[0].offsetHeight;
+        if (!box) return;
+        var r = box.getBoundingClientRect(), d = miY < r.top + h ? -1 : miY > Math.min(r.bottom, window.innerHeight) - h ? 1 : 0;
+        if (!d) return;
+        miMove(d);
+        try { Lampa.Utils.trigger(miDrag[0], 'hover:focus'); } catch (e) { }
+    }
+    function miGrab(item) {
+        if (miDrag) return;
+        clearInterval(miTick); miTick = setInterval(miEdge, 350);
+        miDrag = item; miQuiet = Date.now() + 500;
+        item.data('moved', false).addClass('kg-mi--drag');
+        Lampa.Controller.add('kg_mi_drag', {
+            toggle: function () { miShow(); },
+            up: function () { miMove(-1); }, down: function () { miMove(1); },
+            left: function () { }, right: function () { },
+            enter: miDrop, back: miDrop
+        });
+        Lampa.Controller.toggle('kg_mi_drag');
+        document.addEventListener('touchmove', miPoint, { passive: false });
+        document.addEventListener('mousemove', miPoint);
+        document.addEventListener('touchend', miRelease); document.addEventListener('mouseup', miRelease);
+    }
+    function miPoint(e) {
+        if (!miDrag) return;
+        var t = e.touches && e.touches[0];
+        if (!t && !e.buttons) return;                           // миша без кнопки — керує пульт
+        if (t && e.cancelable) e.preventDefault();
+        var y = miY = (t || e).clientY, r = miDrag[0].getBoundingClientRect();
+        var pr = miDrag.prev('.kg-mi')[0], nx = miDrag.next('.kg-mi')[0], q;
+        if (pr && y < r.top) { q = pr.getBoundingClientRect(); if (y < q.top + q.height * .6) miMove(-1); }
+        else if (nx && y > r.bottom) { q = nx.getBoundingClientRect(); if (y > q.top + q.height * .4) miMove(1); }
+    }
+    function miRelease() {
+        miDown = false;
+        miQuiet = Date.now() + 500;
+        if (miDrag && miDrag.data('moved')) miDrop();           // пересунули пальцем — ставимо; ні — чекаємо ▲ ▼
+    }
+    function miDrop() {
+        var item = miDrag;
+        if (!item) return;
+        miDrag = null; miDown = false; miQuiet = Date.now() + 400; clearInterval(miTick);
+        document.removeEventListener('touchmove', miPoint); document.removeEventListener('mousemove', miPoint);
+        document.removeEventListener('touchend', miRelease); document.removeEventListener('mouseup', miRelease);
+        item.removeClass('kg-mi--drag');
+        var moved = item.data('moved');
+        Lampa.Controller.toggle('settings_component');
+        if (!document.documentElement.contains(item[0])) return;
+        try { Lampa.Controller.collectionFocus(item[0], item.parent()); } catch (e) { }
+        if (moved) miSave();
+    }
+
     function on(key) { return S(key, true) !== false; }
     function landscape() { return window.innerWidth >= window.innerHeight; }
     function neg(v) { return String(v).charAt(0) === '-'; }
@@ -3438,6 +3566,11 @@
         css += rateCss();
         css += crownCss();
         css += miCss();
+        css += '.kg-mi{display:flex!important;align-items:center}.kg-mi .settings-param__name{flex:1 1 auto;margin:0}' +
+            '.kg-mi__g{flex:0 0 auto;width:1.5em;margin-right:1em;opacity:.55}.kg-mi__g i{display:block;height:.17em;border-radius:1em;background:currentColor}.kg-mi__g i+i{margin-top:.3em}' +
+            '.kg-mi__s{flex:0 0 auto;margin-left:1em;opacity:.7;font-size:.9em}.kg-mi--off .settings-param__name,.kg-mi--off .kg-mi__g{opacity:.35}' +
+            '.settings .kg-mi.kg-mi--drag{background:#ffc93a!important;color:#1a1200!important;transform:scale(1.03);box-shadow:0 .5em 1.4em rgba(0,0,0,.55);position:relative;z-index:3}.kg-mi--drag .kg-mi__g{opacity:1}' +
+            '.kg-mi-hint{display:block;font-size:.8em;line-height:1.45;color:#fff;opacity:.8;text-transform:none;letter-spacing:0;white-space:normal}';
         css += dtCss();
         el.textContent = css;
     }
@@ -4919,12 +5052,19 @@
         sel(MINFO, 'mi_align', 'Вирівнювання тексту', '', { left: 'Зліва', center: 'По центру', right: 'Справа' }, 'left');
         sel(MINFO, 'mi_width', 'Ширина блоку', '', WIDTHS, 'auto');
         sel(MINFO, 'mi_gap', 'Відстань між рядками', '', sizes(['0px', '0.2em', '0.4em', '0.6em', '0.8em', '1em', '1.5em']), '0.4em');
-        ttl(MINFO, 'mi_order_head', 'Порядок блоків (1 — найвище)');
-        var ORD = { hide: 'Сховати' }; for (var oi = 1; oi <= MI_BLOCKS.length; oi++) ORD[String(oi)] = String(oi);
-        MI_BLOCKS.forEach(function (b, i) { sel(MINFO, 'mi_' + b.k, b.n, '', ORD, String(i + 1)); });
+        ttl(MINFO, 'mi_order_head', 'Порядок блоків');
+        ttl(MINFO, 'mi_order_hint', '<span class="kg-mi-hint">' + ((function () { try { return Lampa.Platform.screen('mobile'); } catch (e) { return false; } })()
+            ? 'Утримуйте рядок і тягніть угору чи вниз.<br>Коротке торкання — показати або сховати.'
+            : 'Тримайте OK — взяти рядок, ▲ ▼ — пересунути, OK — поставити.<br>Коротке OK — показати або сховати.') + '</span>');
+        miOrder().forEach(function (b) {
+            Lampa.SettingsApi.addParam({
+                component: MINFO, param: { name: P + 'miord_' + b.k, type: 'button' }, field: { name: b.n },
+                onRender: function (item) { miRow(item, b); }, onChange: function () { miTap(b); }
+            });
+        });
         ttl(MINFO, 'dt_head', 'Детально (опис, дата, бюджет, країни)');
         if (styleIs('cardify') || styleIs('appletv')) ttl(MINFO, 'dt_hidden', 'Зі стилем Cardify / Apple TV опис показує сам стиль — перенесення вимкнене, щоб не дублювалось');
-        sel(MINFO, 'dt_pos', 'Де показувати «Детально»', 'Перенести блок на перший екран у будь-яке місце', {
+        sel(MINFO, 'dt_pos', 'Опис до фільму', 'Де показувати: внизу сторінки чи в будь-якому місці першого екрана', {
             bottom: 'Внизу сторінки (стандартно)', col: 'У колонці інформації (над кнопками)',
             tl: 'Зліва зверху', tc: 'По центру зверху', tr: 'Справа зверху',
             cl: 'Зліва по центру', cr: 'Справа по центру',
@@ -4947,6 +5087,7 @@
         btn(MINFO, 'mi_reset', 'Скинути як було', 'Стандартний порядок і вигляд', function () {
             setS('mi_on', false); setS('mi_pos', 'left'); setS('mi_align', 'left'); setS('mi_width', 'auto'); setS('mi_gap', '0.4em');
             MI_BLOCKS.forEach(function (b, i) { setS('mi_' + b.k, String(i + 1)); });
+            setS('mi_order', '');
             setS('dt_pos', 'bottom');
             lookCss();
             Lampa.Noty.show('Розміщення скинуто');
