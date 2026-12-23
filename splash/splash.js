@@ -1,6 +1,6 @@
 /* Заставка «Каганець UA» — «Гроза»: ніч, дощ, далекі блискавки на мить показують назву;
  * остання б'є просто в каганець — займається вогник, розжарюються літери, загоряються «A» та «U».
- * Усі шари намальовані наперед (groza4.webp), а рухає їх CSS лише через opacity/transform — це робить відеочип,
+ * Усі шари намальовані наперед (groza5.webp), а рухає їх CSS лише через opacity/transform — це робить відеочип,
  * тож заставка йде плавно, навіть коли процесор зайнятий завантаженням Lampa. На екрані 1920×1080 малюнок іде точка в точку.
  * Ховається, коли Lampa готова й анімація відіграла (не довше 20 с). Вимкнути: localStorage.kg_splash_off = '1'. */
 (function () {
@@ -10,9 +10,9 @@
     var LEN = 4700, MAX = 20000, WAIT = 6000;           // тривалість, межа показу, скільки чекати малюнок (мс)
     var ME = document.currentScript && document.currentScript.src || '';
     var BASE = /\/splash\.js/.test(ME) ? ME.replace(/splash\.js.*$/, '') : 'https://crux1974.github.io/Lampa/splash/';
-    var SRC = BASE + 'groza4.webp?v=1', AW = 1640, AH = 1769;
-    // шар: [x, y, w, h у файлі, x, y у кадрі 778×778, збільшення]
-    var M = {"blueSm": [0, 0, 440, 463, 321, 312, 1.0000000000000002], "sil": [444, 0, 463, 463, 2, 2, 1.666666666666667], "let_": [0, 467, 766, 433, 6, 95, 1.0000000000000002], "redSm": [770, 467, 418, 413, 25, 362, 1.0000000000000002], "A": [1192, 467, 334, 360, 345, 405, 1.0000000000000002], "U": [0, 904, 285, 357, 128, 405, 1.0000000000000002], "mid": [289, 904, 610, 338, 84, 98, 1.0000000000000002], "f0": [0, 1265, 773, 250, 5, 3, 1.0000000000000002], "f1": [777, 1265, 773, 250, 5, 3, 1.0000000000000002], "f2": [0, 1519, 772, 250, 0, 3, 1.0000000000000002]};
+    var SRC = BASE + 'groza5.webp?v=1', AW = 1290, AH = 1381;
+    // шар: [x, y, w, h у файлі, x, y у кадрі 605×605, збільшення]
+    var M = {"blueSm": [0, 0, 342, 361, 250, 242, 1.0], "sil": [346, 0, 360, 360, 2, 2, 1.6666666666666667], "let_": [0, 365, 593, 338, 6, 73, 1.0], "redSm": [597, 365, 325, 322, 20, 281, 1.0], "A": [926, 365, 260, 280, 268, 315, 1.0], "U": [0, 707, 222, 278, 99, 315, 1.0], "mid": [226, 707, 474, 265, 65, 75, 1.0], "f0": [0, 989, 601, 194, 4, 3, 1.0], "f1": [605, 989, 601, 194, 4, 3, 1.0], "f2": [0, 1187, 600, 194, 0, 3, 1.0]};
     var T0 = Date.now(), t0 = 0, rdy = 0, root, fill, im = new Image(), ok = false, bad = false, closed = false;
     im.onload = function () { if (im.decode) im.decode().then(function () { ok = true; }, function () { ok = true; }); else ok = true; };
     im.onerror = function () { bad = true; }; im.src = SRC;
@@ -41,7 +41,7 @@
         kf('kgfl', 'opacity', [[0, 0], [1.88, 0], [1.9, 1], [2.02, 1], [2.6, 0], [5, 0]]),
         kf('kgga', 'opacity', [[0, 0], [2.54, 0], [2.6, .7], [3.1, 0], [5, 0]]),
         kf('kggu', 'opacity', [[0, 0], [3.1, 0], [3.28, .7], [3.8, 0], [5, 0]]),
-        kf('kgrain', 'opacity', [[0, 0], [.35, .55], [2.3, .55], [3.6, .14], [5, .14]]),
+        kf('kgrain', 'opacity', [[0, 0], [.35, .55], [2.3, .55], [3.4, 0], [5, 0]]),
         kf('kgemb', 'opacity', [[0, 0], [2.2, 0], [3.3, 1], [5, 1]]),
         kf('kgarc', 'opacity', [[0, 0], [2.55, 0], [2.56, 1], [2.68, 1], [2.69, 0], [5, 0]]),
         kf('kgarc2', 'opacity', [[0, 0], [2.7, 0], [2.71, 1], [2.86, 1], [2.87, 0], [5, 0]]),
@@ -59,8 +59,8 @@
         var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
         root = document.createElement('div'); root.id = 'kg-splash'; document.body.appendChild(root);
         var W = root.clientWidth || window.innerWidth, H = root.clientHeight || window.innerHeight, land = W > H, dpr = Math.min(2, window.devicePixelRatio || 1);
-        // малюнок: 72% висоти екрана (на телефоні стоячи — 86% ширини); f — масштаб шарів файлу, q — координат 1000×1000
-        var S = Math.round(land ? Math.min(W * .86, H * .72) : W * .86), q = S / 1000, f = S / 778, ox = Math.round((W - S) / 2), oy = land ? Math.round(H * .11) : Math.round((H - S) / 2);
+        // малюнок: 56% висоти екрана (на телефоні стоячи — 67% ширини); це середина квадрата start.webp; f — масштаб шарів файлу, q — координат 1000×1000
+        var S = Math.round((land ? H * .72 : W * .86) * 605 / 778), q = S / 1000, f = S / 605, ox = Math.round((W - S) / 2), oy = land ? Math.round(H * .11 + (H * .72 - S) / 2) : Math.round((H - S) / 2);
         function add(n) { root.appendChild(n); return n; }
         function layer(n, name, extra) {   // шар малюнка
             var m = M[n], z = f * m[6];
@@ -109,7 +109,7 @@
             var s = add(arcs()); s.className = 'a'; s.style.animation = 'kgsp ' + (i ? 5.3 : 3.7) + 's linear 3.4s infinite';
         });
         // смужка завантаження
-        var bw = Math.round(land ? W * .26 : W * .5), bh = Math.max(3, Math.round(Math.min(W, H) * .0055)), by = land ? Math.round(H * .895) : Math.round(oy + S * 1.07);
+        var bw = Math.round(land ? W * .2 : W * .42), bh = Math.max(3, Math.round(Math.min(W, H) * .0055)), by = land ? Math.round(H * .825) : Math.round(oy + S * 1.07);
         var tr = add(box('', Math.round((W - bw) / 2), by, bw, bh, 'overflow:hidden;border-radius:' + bh + 'px;background:rgba(150,175,215,.2)'));
         fill = box('', 0, 0, bw, bh, 'will-change:transform;transform:translate3d(-100%,0,0);border-radius:' + bh + 'px;background:linear-gradient(90deg,#ff5a10,#ffc93a 55%,#2f8dff 96%,#e8f4ff)'); tr.appendChild(fill);
     }
