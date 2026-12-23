@@ -1,6 +1,6 @@
 /* Заставка «Каганець UA» — «Гроза»: ніч, дощ, далекі блискавки на мить показують назву;
  * остання б'є просто в каганець — займається вогник, жар розходиться по літерах, загоряються «A» та «U».
- * Малюнок — groza.jpg (шари, вирізані з малюнка іконки). Все малюється на одному canvas, розмір сам підлаштовується під пристрій.
+ * Малюнок — groza-hd.jpg (шари, вирізані з малюнка іконки, збільшеного до 1080). Все малюється на одному canvas, розмір сам підлаштовується під пристрій.
  * Ховається, коли Lampa готова й анімація відіграла (не довше 20 с). Вимкнути: localStorage.kg_splash_off = '1'. */
 (function () {
     'use strict';
@@ -10,9 +10,9 @@
     var ME = document.currentScript && document.currentScript.src || '';
     var BASE = /\/splash\.js/.test(ME) ? ME.replace(/splash\.js.*$/, '') : 'https://crux1974.github.io/Lampa/splash/';
     var T0 = Date.now(), t0 = 0, root, cv, x, im = new Image(), ok = false, bad = false, closed = false;
-    // шар: [x, y, w, h у groza.jpg, x, y, w, h у кадрі 1080×1080]
-    var M = {"sil": [0, 0, 536, 536, 8, 8, 1072, 1072], "blueSm": [544, 0, 456, 486, 448, 432, 608, 648], "let_": [0, 544, 798, 450, 8, 136, 1064, 600], "redSm": [806, 544, 438, 438, 32, 496, 584, 584], "A": [1252, 544, 348, 378, 480, 560, 464, 504], "U": [0, 1002, 300, 372, 176, 560, 400, 496], "top": [308, 1002, 810, 264, 0, 0, 1080, 352]};
-    im.onload = function () { ok = true; }; im.onerror = function () { bad = true; }; im.src = BASE + 'groza.jpg?v=1';
+    // шар: [x, y, w, h у groza-hd.jpg, x, y, w, h у кадрі 1080×1080]
+    var M = {"blueSm": [0, 0, 608, 648, 448, 432, 608, 648], "sil": [616, 0, 643, 643, 8, 8, 1072, 1072], "let_": [0, 656, 1064, 600, 8, 136, 1064, 600], "redSm": [1072, 656, 584, 584, 32, 496, 584, 584], "A": [1664, 656, 464, 504, 480, 560, 464, 504], "U": [0, 1264, 400, 496, 176, 560, 400, 496], "top": [408, 1264, 1080, 352, 0, 0, 1080, 352]};
+    im.onload = function () { ok = true; }; im.onerror = function () { bad = true; }; im.src = BASE + 'groza-hd.jpg?v=1';
 
     function ss(a, b, v) { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }
     function bump(t, c, w) { return Math.exp(-Math.pow((t - c) / w, 2)); }
@@ -28,11 +28,11 @@
         [3, 6, 8].forEach(function (k) { var q = [p[k]], X = p[k][0], Y = p[k][1], s = r() < .5 ? -1 : 1; for (var m = 0; m < 6; m++) { X += s * (30 + r() * 55); Y += 14 + r() * 40; q.push([X, Y]); } B.push(q); });
         return B;
     }
-    var W, H, S, k, ox, oy;
+    var W, H, S, k, ox, oy, lims = [1920, 1600, 1280], bar = 0, barT = 0;
     function size(lim) {
         var w = root.clientWidth || window.innerWidth || 1280, h = root.clientHeight || window.innerHeight || 720, f = Math.min(window.devicePixelRatio || 1, lim / Math.max(w, h));
         cv.width = W = Math.max(2, Math.round(w * f)); cv.height = H = Math.max(2, Math.round(h * f));
-        S = Math.min(W, H); k = S / 1080; ox = (W - S) / 2; oy = (H - S) / 2;
+        S = Math.min(W, H * .9); k = S / 1080; ox = (W - S) / 2; oy = W > H ? H * .005 : (H - S) / 2;   // знизу лишається місце для смужки
         var Y0 = -oy / k - 60, L = (W * .07 - ox) / k, R = (W * .93 - ox) / k; seed = 91;
         sky = [big(L + 160, Y0, L, 560), big(R - 140, Y0, R, 620), big(700, Y0, 540, 205)];
     }
@@ -46,7 +46,7 @@
         for (i = 0; i < 130; i++) rain.push([r(), r(), .5 + r() * .5]);
         for (i = 0; i < 80; i++) emb.push({ x: r(), y: r(), s: .4 + r() * 1.3, v: .05 + r() * .11, p: r() * 6.28, b: r() });
         for (i = 0; i < 14; i++) arcs.push([bolt(1010 - r() * 60, 440 + r() * 60, 700 + r() * 60, 620, 9, 60, 34), bolt(620 + r() * 80, 600, 560 + r() * 300, 1020, 9, 60, 34), bolt(790, 610, 900 - r() * 50, 1010, 9, 60, 34)]);
-        size(1280);
+        size(lims[0]);
     }
     function art() { x.setTransform(k, 0, 0, k, ox, oy); }
     function full() { x.setTransform(1, 0, 0, 1, 0, 0); }
@@ -69,7 +69,7 @@
         gl(gO, .20 * u * fl, W * -.12, oy + S * .75 - S * .55, W * .8, S * 1.1);
         gl(gB, .24 * A, W * .35, oy + S * .75 - S * .55, W * .8, S * 1.1);
         art();
-        put('sil', Math.max(f1 * .55, f2 * .8, f3 * .9) * (1 - ss(2.1, 2.7, t)));
+        put('sil', Math.max(.28, f1 * .6, f2 * .8, f3 * .9) * (1 - ss(2.1, 2.7, t)));
         // жар розходиться по літерах від вогника
         if (rv >= 1) put('let_', 1);
         else if (rv > 0) {
@@ -84,7 +84,7 @@
             m = M.top;
             for (y = 0; y < m[7]; y += 8) {
                 var d = Math.max(0, (330 - y) / 330), dx = (Math.sin(t * 3.1 + y * .021) * 9 + Math.sin(t * 5.3 + y * .043) * 4) * d * d, up = F < 1 ? ss(330 * (1 - F) - 60, 330 * (1 - F) + 60, y) : 1;
-                x.globalAlpha = Math.min(1, up * F * (.92 + .08 * fl)); x.drawImage(im, m[0], m[1] + y * .75, m[2], 6, m[4] + dx, y, m[6], 8);
+                x.globalAlpha = Math.min(1, up * F * (.92 + .08 * fl)); x.drawImage(im, m[0], m[1] + y * m[3] / m[7], m[2], 8 * m[3] / m[7], m[4] + dx, y, m[6], 8);
             }
             gl(gW, .55 * F * fl, 540 - 170 * fl, 160 - 190 * fl, 340 * fl, 380 * fl); gl(gO, .35 * F * fl, 20, -220, 1040, 840);
         }
@@ -103,13 +103,27 @@
         if (on) emb.forEach(function (e) { var yy = 1 - (e.y + t * e.v) % 1, xx = e.x + Math.sin(t * .9 + e.p) * .018, s = e.s * S * .011, al = on * Math.min(1, yy * 2.2) * Math.min(1, (1 - yy) * 6) * (.55 + .45 * Math.sin(t * 6 + e.p)); gl(e.b > .72 && xx > .55 && A ? gB : gO, al, xx * W - s, yy * H - s, s * 2, s * 2); gl(gW, al, xx * W - s * .3, yy * H - s * .3, s * .6, s * .6); });
     }
 
-    // якщо пристрій не встигає — зменшуємо внутрішній розмір кадру (час анімації той самий, тож вона не розтягується)
-    var lims = [1280, 960, 640], lv = 0, last = 0, sum = 0, cnt = 0;
+    // смужка завантаження: повільно йде, поки Lampa вантажиться, і добігає до кінця, коли вона готова
+    function loader(t) {
+        var goal = window.appready ? (t > 3.6 ? 1 : .9 * ss(0, 4, t) + .06) : .9 * (1 - Math.exp(-t / 3)), dt = Math.min(.1, Math.max(0, t - barT)); barT = t;
+        bar = Math.max(bar, Math.min(1, bar + (goal - bar) * Math.min(1, dt * (goal === 1 ? 6 : 3)))); if (goal === 1 && bar > .985) bar = 1;
+        var w = Math.min(W * .72, H * .9), h = Math.max(4, Math.round(Math.min(W, H) * .008)), X = (W - w) / 2, Y = W > H ? H * .952 : oy + S * 1.09, a = ss(.1, .7, t), g;
+        full(); x.globalCompositeOperation = 'source-over'; x.lineCap = 'round'; x.lineWidth = h;
+        function ln(b) { x.beginPath(); x.moveTo(X, Y); x.lineTo(X + Math.max(.5, w * b), Y); x.stroke(); }
+        x.globalAlpha = a * .22; x.strokeStyle = '#9fb4d8'; ln(1);
+        g = x.createLinearGradient(X, 0, X + w, 0); g.addColorStop(0, '#ff5a10'); g.addColorStop(.5, '#ffc93a'); g.addColorStop(1, '#2f8dff');
+        x.globalAlpha = a; x.strokeStyle = g; ln(bar);
+        x.globalCompositeOperation = 'lighter'; var s = h * 5; gl(bar > .8 ? gB : gO, a, X + w * bar - s, Y - s, s * 2, s * 2); gl(gW, a, X + w * bar - s * .4, Y - s * .4, s * .8, s * .8);
+    }
+
+    // якщо пристрій стабільно не встигає малювати — трохи зменшуємо розмір кадру, але не нижче 1280, щоб не було розмито.
+    // Рахуємо частку довгих кадрів: поодинокі затримки від завантаження Lampa якість не знижують.
+    var lv = 0, last = 0, slow = 0, cnt = 0;
     function frame(now) {
         if (!root || closed) return;
         if (t0) {
-            if (last && now - last < 400) { sum += now - last; if (++cnt >= 10) { if (sum / cnt > 30 && lv < 2) { size(lims[++lv]); } sum = cnt = 0; } }
-            last = now; try { draw((Date.now() - t0) / 1000); } catch (e) { bad = true; return; }
+            if (last) { if (now - last > 38) slow++; if (++cnt >= 24) { if (slow > 17 && lv < 2) size(lims[++lv]); slow = cnt = 0; } }
+            last = now; try { var t = (Date.now() - t0) / 1000; draw(t); loader(t); } catch (e) { bad = true; return; }
         }
         requestAnimationFrame(frame);
     }
@@ -122,7 +136,7 @@
         if (!root) { if (!document.body) return setTimeout(tick, 30); mount(); requestAnimationFrame(frame); }
         var now = Date.now(), dead = bad || (!t0 && now - T0 > WAIT);
         if (ok && !t0 && !dead) t0 = now;
-        if ((window.appready && (dead || (t0 && now - t0 >= LEN))) || now - T0 > MAX) return close();
+        if ((window.appready && (dead || (t0 && now - t0 >= LEN && (bar >= 1 || now - t0 > LEN + 1500 && last && performance.now() - last > 1000)))) || now - T0 > MAX) return close();
         setTimeout(tick, 60);
     })();
 })();
