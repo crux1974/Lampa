@@ -4173,8 +4173,8 @@
             (line.length ? line : orig).find('.selector').addClass('sui-dt-sel').removeClass('selector');
         }
     }
-    /* Obsidian: усе після кнопок («Детально», «Режисер», «Актори»…) починається за нижнім краєм екрана — видно лише після прокрутки */
-    function foldOn() { return styleIs('obsidian') && landscape(); }
+    /* Obsidian, Netflix, Матрікс: усе після кнопок («Детально», «Режисер», «Актори»…) починається за нижнім краєм екрана — видно лише після прокрутки */
+    function foldOn() { return (styleIs('obsidian') || styleIs('netflix') || styleIs('matrix')) && landscape(); }
     function foldFit(root) {
         var hero = root.find('.full-start-new').first();
         if (!hero.length) return;
