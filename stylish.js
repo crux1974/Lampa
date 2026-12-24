@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12240802';
+    var SUI_VERSION = '3.0.12240805';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -10086,9 +10086,34 @@
         setTimeout(tick, 300);
     }
 
+    /* Теми карток (Obsidian тощо) оформлюють лише картки з джерелом tmdb/cub. Картки сторонніх
+       підбірок (SURS, NUM…) — ті самі фільми з TMDB, тож для оформлення позначаємо їх як tmdb
+       (оригінальне джерело зберігаємо в kg_src). Обгортку ставимо поверх теми — вона виконується першою. */
+    function themeForeign() {
+        try {
+            var mp = Lampa.Maker && Lampa.Maker.map && Lampa.Maker.map('Card');
+            if (!mp || !mp.Card || !mp.Card.onCreate || mp.Card.onCreate.__kgTh) return;
+            var orig = mp.Card.onCreate;
+            var wrap = function () {
+                try {
+                    var d = this.data;
+                    if (d && d.source && !/^(tmdb|cub)$/.test(d.source) && typeof d.id === 'number' && d.id > 0 && (d.poster_path || d.backdrop_path) && !d.kg_sv) {
+                        d.kg_src = d.source;
+                        d.source = 'tmdb';
+                    }
+                } catch (e) { }
+                return orig.apply(this, arguments);
+            };
+            wrap.__kgTh = true;
+            mp.Card.onCreate = wrap;
+        } catch (e) { }
+    }
+
     /* ---------------- старт ---------------- */
     function start() {
         try { Lampa.Api.sources[SRC] = KGSV; } catch (e) { }
+        // тема може завантажитись пізніше — переставляємо обгортку поверх неї
+        [0, 2000, 6000, 15000].forEach(function (ms) { setTimeout(themeForeign, ms); });
         var A = Lampa.Activity;
         if (!A.__kgSv) {
             A.__kgSv = true;
