@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12241536';
+    var SUI_VERSION = '3.0.12241544';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -7774,6 +7774,27 @@
 
         var root = body.jquery ? body[0] : body;
         var line = root.querySelector('.full-start-new__rate-line');
+        // яскраві кольори для тривалості й жанрів (їх малює інший плагін — перефарбовуємо, щоб не було однотонно)
+        var PAL = ['#e53935', '#8e24aa', '#00a884', '#f4511e', '#3949ab', '#d81b60', '#43a047', '#fb8c00', '#039be5', '#c0ca33'];
+        var paint = function () {
+            var spans = root.querySelectorAll('span'), dur = null;
+            for (var i = 0; i < spans.length; i++) if (/^(Тривалість|Продолжительность|Тривалість серії|Duration)/.test((spans[i].textContent || '').trim())) { dur = spans[i]; break; }
+            if (!dur) return;
+            dur.style.setProperty('background', '#e53935', 'important');
+            dur.style.setProperty('color', '#fff', 'important');
+            var box = dur.parentNode && dur.parentNode.parentNode;
+            if (!box) return;
+            var tags = box.querySelectorAll('span'), k = 1;
+            for (var j = 0; j < tags.length; j++) {
+                var sp = tags[j];
+                if (sp === dur || sp.children.length || !(sp.textContent || '').trim() || sp.textContent.length > 25) continue;
+                var c = PAL[k++ % PAL.length];
+                sp.style.setProperty('background', c, 'important');
+                sp.style.setProperty('color', c === '#c0ca33' ? '#111' : '#fff', 'important');
+            }
+        };
+        [100, 800, 2500].forEach(function (ms) { setTimeout(paint, ms); });
+
         // колір статусу за змістом
         var st = root.querySelector('.full-start__status');
         if (st) {
