@@ -702,6 +702,13 @@
 
         /* мітки у рядку рейтингу */
         'body.ls-on .full-start__pg,body.ls-on .full-start__status,body.ls-on .ls-full-quality{border-radius:.35em;padding:.25em .55em;font-size:1em}',
+        // яскраві плашки на повній картці: вік і статус — кожна своїм кольором
+        'body.ls-on .full-start__pg{background:#ff7a1a !important;border-color:#ff7a1a !important;color:#fff !important;font-weight:700}',
+        'body.ls-on .full-start__status{border:0 !important;color:#fff !important;font-weight:700;background:#16a34a}',
+        'body.ls-on .full-start__status.ls-st--prod{background:#f59e0b}',
+        'body.ls-on .full-start__status.ls-st--plan{background:#a855f7}',
+        'body.ls-on .full-start__status.ls-st--end{background:#e11d48}',
+        'body.ls-on .full-start__status.ls-st--on{background:#06b6d4}',
         '.ls-full-quality{display:inline-block;margin:0 .5em;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.25);font-weight:700}',
 
         /* кнопки */
@@ -2518,6 +2525,16 @@
 
         var root = body.jquery ? body[0] : body;
         var line = root.querySelector('.full-start-new__rate-line');
+        // колір статусу за змістом
+        var st = root.querySelector('.full-start__status');
+        if (st) {
+            var t = (st.textContent || '').toLowerCase();
+            st.classList.remove('ls-st--prod', 'ls-st--plan', 'ls-st--end', 'ls-st--on');
+            if (/виробн|производ|production|знімаєть|post/.test(t)) st.classList.add('ls-st--prod');
+            else if (/заплан|план|анонс|planned|rumor/.test(t)) st.classList.add('ls-st--plan');
+            else if (/скасов|отмен|cancel|заверш|ended|закінч/.test(t)) st.classList.add('ls-st--end');
+            else if (/виход|триває|продовж|returning|онгоїнг/.test(t)) st.classList.add('ls-st--on');
+        }
         var q = qualityOf(movie);
 
         if (line && q && !line.querySelector('.ls-full-quality')) {
