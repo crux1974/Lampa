@@ -2,7 +2,7 @@
  * Стильний інтерфейс 3.0 — «🔥 Каганець світить»: своя головна сторінка
  *   • плашки: рулетка «Що подивитися?», Популярне зараз, Найбільше оцінок,
  *     Набирає оберти, Класична головна
- *   • ряди: Топ Каганця, Українська полиця, Марафон на вихідні (нова серія
+ *   • ряди: Топ тижня Каганця, Українська полиця, Марафон на вихідні (нова серія
  *     щотижня), настрої: думати / родина / нерви / тихий вечір
  *   • дані — TMDB (як і решта Каганця)
  * ========================================================================== */
@@ -32,6 +32,7 @@
     function clean(list) {
         return (list || []).filter(function (m) { return m && m.poster_path && !m.adult; }).map(function (m) {
             if (!m.media_type) m.media_type = m.first_air_date && !m.release_date ? 'tv' : 'movie';
+            m.source = 'tmdb';   // теми (Obsidian…) оформлюють лише картки tmdb/cub
             return m;
         });
     }
@@ -57,7 +58,8 @@
         if (url === 'top') return ['discover/movie', '&sort_by=vote_average.desc&vote_count.gte=5000'];
         if (url === 'pop') return ['movie/popular', ''];
         if (url === 'votes') return ['discover/movie', '&sort_by=vote_count.desc'];
-        if (url === 'trend') return ['trending/movie/week', ''];
+        if (url === 'week') return ['trending/movie/week', ''];
+        if (url === 'day') return ['trending/movie/day', ''];
         if (url === 'ua') return ['discover/movie', '&with_original_language=uk&sort_by=popularity.desc&vote_count.gte=3'];
         if (/^mood\//.test(url)) return ['discover/movie', '&sort_by=popularity.desc' + mood(url.split('/')[1]).q];
         return null;
@@ -71,8 +73,8 @@
         return { id: -1, title: '', kg_sv: act, img: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) };
     }
     function chips() {
-        var l = [chip('🎲 Що подивитися?', 'roulette', true), chip('🔥 Популярне зараз', 'pop'), chip('👥 Найбільше оцінок', 'votes'),
-            chip('📈 Набирає оберти', 'trend'), chip('📺 Класична головна', 'classic')];
+        var l = [chip('🎲 Що подивитися?', 'roulette', true), chip('🔥 Популярне зараз', 'pop'), chip('★ За рейтингом', 'top'), chip('👥 Найбільше оцінок', 'votes'),
+            chip('📅 Топ дня', 'day'), chip('📺 Класична головна', 'classic')];
         l.forEach(function (c, i) { c.id = -100 - i; });
         return l;
     }
@@ -88,7 +90,7 @@
     var KGSV = {
         category: function (params, oncomplete) {
             var plan = [
-                { title: '🏆 Топ Каганця', url: 'top' },
+                { title: '🏆 Топ тижня Каганця', url: 'week' },
                 { title: '🇺🇦 Українська полиця', url: 'ua' },
                 { title: '🍿 Марафон на вихідні', col: weekCol() }
             ].concat(MOODS.map(function (m) { return { title: m.title, url: 'mood/' + m.id }; }));
@@ -124,7 +126,7 @@
         person: function (p, a, b) { Lampa.Api.sources.tmdb.person(p, a, b); }
     };
 
-    var TITLES = { pop: '🔥 Популярне зараз', votes: '👥 Найбільше оцінок', trend: '📈 Набирає оберти' };
+    var TITLES = { top: '★ За рейтингом', pop: '🔥 Популярне зараз', votes: '👥 Найбільше оцінок', day: '📅 Топ дня Каганця', week: '🏆 Топ тижня Каганця' };
 
     function homeObj() { return { url: '', title: '🔥 Каганець світить', component: 'category', source: SRC, page: 1, kg_sv_home: true }; }
 
@@ -159,13 +161,30 @@
         });
     }
 
+    /* після підміни класична головна ще дозавантажується й забирає пульт — повертаємо фокус на нашу сторінку */
+    function refocus() {
+        [700, 1500, 3000, 6000].forEach(function (ms) {
+            setTimeout(function () {
+                try {
+                    var cur = Lampa.Activity.active();
+                    if (!cur || cur.source !== SRC) return;
+                    var en = Lampa.Controller.enabled().name;
+                    if (en !== 'items_line' && en !== 'content') return;   // меню, налаштування тощо — не чіпаємо
+                    var r = cur.activity.render();
+                    if (r.find('.focus').length) return;
+                    Lampa.Controller.toggle('content');
+                } catch (e) { }
+            }, ms);
+        });
+    }
+
     /* ---------------- старт ---------------- */
     function start() {
         try { Lampa.Api.sources[SRC] = KGSV; } catch (e) { }
         var A = Lampa.Activity;
         if (!A.__kgSv) {
             A.__kgSv = true;
-            var push = A.push;
+            var push = A.__kgSvPush = A.push;
             A.push = function (o) {
                 var c = o && o.card;
                 if (c && c.kg_sv) {
@@ -178,16 +197,21 @@
                 return push.apply(A, arguments);
             };
         }
+        // «Головна» в меню завжди веде на «Каганець світить», навіть після класичної
+        Lampa.Listener.follow('menu', function (e) {
+            if (e.type === 'action' && e.action === 'main' && on('svityt_main', true)) { try { e.abort(); } catch (er) { } (A.__kgSvPush || A.push).call(A, homeObj()); }
+        });
         Lampa.Listener.follow('activity', function (e) {
             if (e.type === 'start' && e.object && e.object.source === SRC) { try { var r = e.object.activity.render(); r.addClass('kg-svityt'); markChips(r); } catch (er) { } }
             // класична головна відкрилась в обхід push (старт застосунку, «Головна» в меню) — підміняємо
             if (e.type === 'start' && e.object && e.object.component === 'main' && !e.object.kg_classic && on('svityt_main', true)) {
-                setTimeout(function () { try { var cur = Lampa.Activity.active(); if (cur && cur.component === 'main' && !cur.kg_classic) Lampa.Activity.replace(homeObj()); } catch (er) { } }, 50);
+                document.documentElement.classList.add('kg-sv-wait');   // класичну не показуємо, поки не підмінимо
+                setTimeout(function () { try { var cur = Lampa.Activity.active(); if (cur && cur.component === 'main' && !cur.kg_classic) { Lampa.Activity.replace(homeObj()); refocus(); } } catch (er) { } document.documentElement.classList.remove('kg-sv-wait'); }, 1500);
             }
         });
         try {
             var st = document.createElement('style');
-            st.textContent = '.kg-svityt .card.kg-chip{width:15em !important}.kg-svityt .card.kg-chip .card__view{padding-bottom:26.6% !important;border-radius:3em}' +
+            st.textContent = 'html.kg-sv-wait .activity--active .scroll{opacity:0 !important}.kg-svityt .card.kg-chip{width:15em !important}.kg-svityt .card.kg-chip .card__view{padding-bottom:26.6% !important;border-radius:3em}' +
                 '.kg-svityt .card.kg-chip .card__title,.kg-svityt .card.kg-chip .card__age,.kg-svityt .card.kg-chip .card__vote,.kg-svityt .card.kg-chip .card__quality{display:none !important}';
             document.head.appendChild(st);
         } catch (e) { }
@@ -199,7 +223,7 @@
         setTimeout(function () {
             try {
                 var cur = Lampa.Activity.active();
-                if (on('svityt_main', true) && cur && cur.component === 'main' && !cur.kg_classic) Lampa.Activity.replace(homeObj());
+                if (on('svityt_main', true) && cur && cur.component === 'main' && !cur.kg_classic) { Lampa.Activity.replace(homeObj()); refocus(); }
             } catch (e) { }
         }, 300);
     }
