@@ -703,8 +703,8 @@
         /* мітки у рядку рейтингу */
         'body.ls-on .full-start__pg,body.ls-on .full-start__status,body.ls-on .ls-full-quality{border-radius:.35em;padding:.25em .55em;font-size:1em}',
         // яскраві плашки на повній картці: вік і статус — кожна своїм кольором
-        'body.ls-on .full-start__pg{background:#1e6fff !important;border-color:#1e6fff !important;color:#fff !important;font-weight:700}',
-        'body.ls-on .full-start__status{border:0 !important;color:#fff !important;font-weight:700;background:#16a34a}',
+        'body.ls-on .full-start__pg{background:#e53935 !important;border-color:#e53935 !important;color:#fff !important;font-weight:700}',
+        'body.ls-on .full-start__status{border:0 !important;color:#1a1a1a !important;font-weight:700;background:#c49a6c}',
         '.ls-full-quality{display:inline-block;margin:0 .5em;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.25);font-weight:700}',
 
         /* кнопки */
@@ -2522,12 +2522,12 @@
         var root = body.jquery ? body[0] : body;
         var line = root.querySelector('.full-start-new__rate-line');
         // яскраві кольори для тривалості й жанрів (їх малює інший плагін — перефарбовуємо, щоб не було однотонно)
-        var PAL = ['#facc15', '#c49a6c', '#ff7a1a', '#1e6fff', '#e53935', '#16a34a'];
+        var PAL = ['#facc15', '#16a34a', '#ff7a1a', '#c49a6c', '#e53935', '#1e6fff'];
         var paint = function () {
             var spans = root.querySelectorAll('span'), dur = null;
             for (var i = 0; i < spans.length; i++) if (/^(Тривалість|Продолжительность|Тривалість серії|Duration)/.test((spans[i].textContent || '').trim())) { dur = spans[i]; break; }
             if (!dur) return;
-            dur.style.setProperty('background', '#e53935', 'important');
+            dur.style.setProperty('background', '#1e6fff', 'important');
             dur.style.setProperty('color', '#fff', 'important');
             var box = dur.parentNode && dur.parentNode.parentNode;
             if (!box) return;
