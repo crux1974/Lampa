@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12241544';
+    var SUI_VERSION = '3.0.12241549';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -5952,12 +5952,8 @@
         /* мітки у рядку рейтингу */
         'body.ls-on .full-start__pg,body.ls-on .full-start__status,body.ls-on .ls-full-quality{border-radius:.35em;padding:.25em .55em;font-size:1em}',
         // яскраві плашки на повній картці: вік і статус — кожна своїм кольором
-        'body.ls-on .full-start__pg{background:#ff7a1a !important;border-color:#ff7a1a !important;color:#fff !important;font-weight:700}',
+        'body.ls-on .full-start__pg{background:#1e6fff !important;border-color:#1e6fff !important;color:#fff !important;font-weight:700}',
         'body.ls-on .full-start__status{border:0 !important;color:#fff !important;font-weight:700;background:#16a34a}',
-        'body.ls-on .full-start__status.ls-st--prod{background:#f59e0b}',
-        'body.ls-on .full-start__status.ls-st--plan{background:#a855f7}',
-        'body.ls-on .full-start__status.ls-st--end{background:#e11d48}',
-        'body.ls-on .full-start__status.ls-st--on{background:#06b6d4}',
         '.ls-full-quality{display:inline-block;margin:0 .5em;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.25);font-weight:700}',
 
         /* кнопки */
@@ -7775,7 +7771,7 @@
         var root = body.jquery ? body[0] : body;
         var line = root.querySelector('.full-start-new__rate-line');
         // яскраві кольори для тривалості й жанрів (їх малює інший плагін — перефарбовуємо, щоб не було однотонно)
-        var PAL = ['#e53935', '#8e24aa', '#00a884', '#f4511e', '#3949ab', '#d81b60', '#43a047', '#fb8c00', '#039be5', '#c0ca33'];
+        var PAL = ['#facc15', '#c49a6c', '#ff7a1a', '#1e6fff', '#e53935', '#16a34a'];
         var paint = function () {
             var spans = root.querySelectorAll('span'), dur = null;
             for (var i = 0; i < spans.length; i++) if (/^(Тривалість|Продолжительность|Тривалість серії|Duration)/.test((spans[i].textContent || '').trim())) { dur = spans[i]; break; }
@@ -7784,13 +7780,13 @@
             dur.style.setProperty('color', '#fff', 'important');
             var box = dur.parentNode && dur.parentNode.parentNode;
             if (!box) return;
-            var tags = box.querySelectorAll('span'), k = 1;
+            var tags = box.querySelectorAll('span'), k = 0;
             for (var j = 0; j < tags.length; j++) {
                 var sp = tags[j];
                 if (sp === dur || sp.children.length || !(sp.textContent || '').trim() || sp.textContent.length > 25) continue;
                 var c = PAL[k++ % PAL.length];
                 sp.style.setProperty('background', c, 'important');
-                sp.style.setProperty('color', c === '#c0ca33' ? '#111' : '#fff', 'important');
+                sp.style.setProperty('color', (c === '#facc15' || c === '#c49a6c') ? '#1a1a1a' : '#fff', 'important');
             }
         };
         [100, 800, 2500].forEach(function (ms) { setTimeout(paint, ms); });
