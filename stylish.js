@@ -3661,10 +3661,13 @@
             img.onload = function () {
                 logoDbg('картинка завантажена (спроба ' + (step + 1) + ')');
                 var w = S('logo_w', 'auto'), h = S('logo_h', kind === 'logos' ? '15vh' : '40vh');
-                img.style.width = w === 'auto' ? 'auto' : w;
-                img.style.maxWidth = w === 'auto' ? (kind === 'logos' ? (landscape() ? '32vw' : '70vw') : '100%') : w;
-                img.style.maxHeight = h === 'auto' ? (kind === 'logos' ? '16vh' : '60vh') : h;
-                if (kind !== 'logos') { img.style.height = h === 'auto' ? (kind === 'posters' ? '45vh' : '30vh') : h; img.style.aspectRatio = kind === 'posters' ? '2/3' : '16/9'; img.style.objectFit = 'cover'; img.style.borderRadius = '.6em'; }
+                // «Розмір логотипа»: множник до всіх обмежень (0.5 … 2)
+                var k = parseFloat(S('logo_scale', '1')) || 1;
+                var sc = function (v) { var mm = /^([\d.]+)(vw|vh|px|em)$/.exec(String(v)); return (mm && k !== 1) ? (Math.round(parseFloat(mm[1]) * k * 10) / 10) + mm[2] : v; };
+                img.style.width = w === 'auto' ? 'auto' : sc(w);
+                img.style.maxWidth = w === 'auto' ? (kind === 'logos' ? sc(landscape() ? '32vw' : '70vw') : '100%') : sc(w);
+                img.style.maxHeight = h === 'auto' ? sc(kind === 'logos' ? '16vh' : '60vh') : sc(h);
+                if (kind !== 'logos') { img.style.height = h === 'auto' ? sc(kind === 'posters' ? '45vh' : '30vh') : sc(h); img.style.aspectRatio = kind === 'posters' ? '2/3' : '16/9'; img.style.objectFit = 'cover'; img.style.borderRadius = '.6em'; }
                 img.style.filter = 'drop-shadow(2px 2px 4px rgba(0,0,0,.55)) saturate(' + S('logo_sat', '1') + ')';
                 if (kind === 'logos' && on('logo_white')) whiten(img);
                 t.empty().append(img);
@@ -5106,6 +5109,7 @@
         trg(LOGO, 'logo_white', 'Автоматичне біле лого', 'Робити темне лого білим', true);
         sel(LOGO, 'logo_mode', 'Режим заміни', '', { '1': 'Текст (вимкнути картинку)', '0': 'Картинка (Лого/Постер)' }, '0');
         sel(LOGO, 'logo_type', 'Що показувати?', 'Логотип або постер фільму', { logo: 'Логотип (текстовий дизайн)', poster_ua: 'Вертикальний постер (UA -> EN)', poster_en: 'Вертикальний постер (Тільки EN)', backdrop_ua: 'Горизонтальний постер (UA -> EN)', backdrop_en: 'Горизонтальний постер (Тільки EN)' }, 'logo');
+        sel(LOGO, 'logo_scale', 'Розмір логотипа', 'Зменшити або збільшити лого в повній картці', { '0.5': '50%', '0.6': '60%', '0.7': '70%', '0.8': '80%', '0.9': '90%', '1': '100% (звичайний)', '1.15': '115%', '1.3': '130%', '1.5': '150%', '1.75': '175%', '2': '200%' }, '1');
         sel(LOGO, 'logo_text_size', 'Розмір назви (текст)', "Якщо вибрано 'Текст'", SIZES, '3.0em');
         sel(LOGO, 'logo_lang', 'Мова логотипа', 'Пріоритет мови', { '': 'Як у Lampa', en: 'English', uk: 'Українська' }, 'uk');
         sel(LOGO, 'logo_quality', 'Якість TMDB', '', { w300: 'w300', w500: 'w500', w780: 'w780', original: 'Оригінал' }, 'original');
