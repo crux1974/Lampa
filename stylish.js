@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12240028';
+    var SUI_VERSION = '3.0.12240039';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -10099,19 +10099,22 @@
 
     /* після підміни класична головна ще дозавантажується й забирає пульт — повертаємо фокус на нашу сторінку */
     function refocus() {
-        [700, 1500, 3000, 6000].forEach(function (ms) {
-            setTimeout(function () {
-                try {
-                    var cur = Lampa.Activity.active();
-                    if (!cur || cur.source !== SRC) return;
-                    var en = Lampa.Controller.enabled().name;
-                    if (en !== 'items_line' && en !== 'content') return;   // меню, налаштування тощо — не чіпаємо
-                    var r = cur.activity.render();
-                    if (r.find('.focus').length) return;
-                    Lampa.Controller.toggle('content');
-                } catch (e) { }
-            }, ms);
-        });
+        var t0 = Date.now(), okCount = 0;
+        var tick = function () {
+            if (Date.now() - t0 > 25000) return;
+            try {
+                var cur = Lampa.Activity.active();
+                if (!cur || cur.source !== SRC) return;
+                var en = Lampa.Controller.enabled().name;
+                if (en !== 'items_line' && en !== 'content') return setTimeout(tick, 600);   // меню, налаштування — чекаємо
+                var r = cur.activity.render();
+                if (!r.find('.items-line').length) return setTimeout(tick, 400);          // наша сторінка ще будується
+                if (r.find('.focus').length) { if (++okCount >= 3) return; }              // фокус є — ще трохи стежимо
+                else { okCount = 0; try { cur.activity.toggle(); } catch (er) { Lampa.Controller.toggle('content'); } }
+            } catch (e) { }
+            setTimeout(tick, 500);
+        };
+        setTimeout(tick, 300);
     }
 
     /* ---------------- старт ---------------- */
