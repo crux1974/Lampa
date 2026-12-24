@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12240039';
+    var SUI_VERSION = '3.0.12240050';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -9938,7 +9938,7 @@
  * Стильний інтерфейс 3.0 — «🔥 Каганець світить»: своя головна сторінка
  *   • плашки: рулетка «Що подивитися?», Популярне зараз, Найбільше оцінок,
  *     Набирає оберти, Класична головна
- *   • ряди: Топ тижня Каганця, Українська полиця, Марафон на вихідні (нова серія
+ *   • ряди: 🕯 Вогник дня (хто з кіно народився сьогодні), Топ тижня Каганця, Українська полиця, Марафон на вихідні (нова серія
  *     щотижня), настрої: думати / родина / нерви / тихий вечір
  *   • дані — TMDB (як і решта Каганця)
  * ========================================================================== */
@@ -10017,15 +10017,133 @@
     function markChips(root) {
         var mark = function () {
             root.find('.card').each(function () { if (this.card_data && this.card_data.kg_sv && !$(this).hasClass('kg-chip')) $(this).addClass('kg-chip'); });
+            evCaptions(root);
         };
         mark();
-        try { var mo = new MutationObserver(mark); mo.observe(root[0], { childList: true, subtree: true }); setTimeout(function () { mo.disconnect(); }, 20000); } catch (e) { }
+        try { var mo = new MutationObserver(mark); mo.observe(root[0], { childList: true, subtree: true }); setTimeout(function () { mo.disconnect(); }, 60000); } catch (e) { }
+    }
+
+
+    /* ---------------- 🕯 Вогник дня: хто з кіно народився сьогодні (Вікіпедія «Цього дня» + TMDB) ---------------- */
+    var UA_MON = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
+    function xget(url, ok, ms) {
+        var x = new XMLHttpRequest(), fin = false;
+        var end = function (v) { if (!fin) { fin = true; ok(v); } };
+        try {
+            x.open('GET', url, true);
+            x.timeout = ms || 10000;
+            x.onload = function () { var j = null; try { j = JSON.parse(x.responseText); } catch (e) { } end(x.status === 200 ? j : null); };
+            x.onerror = x.ontimeout = function () { end(null); };
+            x.send();
+        } catch (e) { end(null); }
+    }
+    function plural(n, a, b, c) { var m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? b : c); }
+    // цікавий факт: друге речення статті (перше — зазвичай визначення), коротко
+    function factOf(t) {
+        t = (t || '').replace(/\s*\([^()]*\)/g, '').replace(/\s+/g, ' ').trim();
+        var ss = t.match(/[^.!?]+[.!?]+/g) || (t ? [t] : []);
+        var f = (ss[1] && ss[1].length > 25 ? ss[1] : ss[0]) || '';
+        f = f.trim();
+        if (f.length > 150) f = f.slice(0, 147).replace(/\s+\S*$/, '') + '…';
+        return f;
+    }
+    function fireToday(cb) {
+        var d = new Date(), mm = d.getMonth() + 1, dd = d.getDate(), key = d.getFullYear() + '-' + mm + '-' + dd;
+        try { var c = JSON.parse(localStorage.getItem('kg_sv_fire') || 'null'); if (c && c.d === key && c.r) return cb(c.r, mm, dd); } catch (e) { }
+        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+        var feeds = [['uk', /актор|акторк|режисер|кінорежисер|сценарист|кінематограф/i], ['en', /\b(actor|actress|film director|filmmaker|director|screenwriter)\b/i]];
+        var tryFeed = function (i) {
+            if (i >= feeds.length) return cb([], mm, dd);
+            xget('https://' + feeds[i][0] + '.wikipedia.org/api/rest_v1/feed/onthisday/births/' + pad(mm) + '/' + pad(dd), function (j) {
+                var list = [];
+                ((j && j.births) || []).forEach(function (b) {
+                    var p = b.pages && b.pages[0];
+                    if (p && p.wikibase_item && feeds[i][1].test(p.description || '')) list.push({ y: b.year, q: p.wikibase_item, ex: feeds[i][0] === 'uk' ? (p.extract || '') : '', t: feeds[i][0] === 'uk' ? (p.normalizedtitle || '') : '' });
+                });
+                if (!list.length) return tryFeed(i + 1);
+                // рівномірно по роках (і нові зірки, і класики), не більше 40 людей (раз на добу, далі з кешу)
+                var pick = list.length <= 40 ? list : list.filter(function (x, k) { return k % Math.ceil(list.length / 40) === 0; });
+                build(pick);
+            }, 12000);
+        };
+        var build = function (pick) {
+            var got = [], left = pick.length;
+            var fin = function () {
+                if (--left > 0) return;
+                got.sort(function (a, b) { return b.pop - a.pop; });
+                // 2 класики (народжені до 1960) + сучасні; щонайменше один режисер, якщо є
+                var old = got.filter(function (g) { return g.by < 1960; }).slice(0, 2);
+                var out = old.concat(got.filter(function (g) { return old.indexOf(g) < 0; })).slice(0, 5);
+                if (!out.some(function (g) { return g.dep === 'Directing'; })) { var dir = got.filter(function (g) { return g.dep === 'Directing'; })[0]; if (dir) out[out.length - 1] = dir; }
+                var left2 = out.length;
+                var save = function () {
+                    if (--left2 > 0) return;
+                    var r = out.map(function (g) { return g.card; });
+                    if (r.length) try { localStorage.setItem('kg_sv_fire', JSON.stringify({ d: key, r: r })); } catch (e) { }
+                    cb(r, mm, dd);
+                };
+                if (!out.length) { left2 = 1; return save(); }
+                // українське ім'я і факт — зі статті української Вікіпедії
+                out.forEach(function (g) {
+                    var apply = function (title, ex) {
+                        if (title) g.card.kg_ev.w = title.replace(/\s*\([^)]*\)\s*$/, '') + ' · ' + g.when;
+                        if (!g.card.kg_ev.f && ex) g.card.kg_ev.f = factOf(ex);
+                        save();
+                    };
+                    if (g.t && g.card.kg_ev.f) return apply(g.t, '');
+                    xget('https://www.wikidata.org/w/api.php?action=wbgetentities&ids=' + g.q + '&props=sitelinks&sitefilter=ukwiki&format=json&origin=*', function (w) {
+                        var sl = w && w.entities && w.entities[g.q] && w.entities[g.q].sitelinks && w.entities[g.q].sitelinks.ukwiki;
+                        if (!sl || !sl.title) return apply(g.t, '');
+                        xget('https://uk.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(sl.title.replace(/ /g, '_')), function (sm) {
+                            apply(sl.title, sm && sm.extract);
+                        }, 8000);
+                    }, 8000);
+                });
+            };
+            pick.forEach(function (c) {
+                tGet('find/' + c.q, '&external_source=wikidata_id', function (j) {
+                    var pr = (j.person_results || [])[0];
+                    if (!pr) return fin();
+                    tGet('person/' + pr.id, '&append_to_response=combined_credits', function (pp) {
+                        var dep = pp.known_for_department || pr.known_for_department || 'Acting';
+                        var cr = ((pp.combined_credits || {})[dep === 'Acting' ? 'cast' : 'crew'] || []).filter(function (m) {
+                            return m.poster_path && !m.adult && (dep === 'Acting' ? (m.order === undefined || m.order <= 2) : m.department === dep) && (m.media_type === 'movie' || (m.media_type === 'tv' && (m.episode_count || 0) > 5));
+                        });
+                        cr.sort(function (a, b) { return (b.vote_count || 0) - (a.vote_count || 0); });
+                        var m = cr.filter(function (x) { return x.media_type === 'movie'; })[0] || cr[0];   // фільм, а серіал — лише якщо фільмів немає
+                        if (!m) return fin();
+                        var by = parseInt((pp.birthday || '').slice(0, 4), 10) || c.y, age = new Date().getFullYear() - by;
+                        var fem = pp.gender === 1;
+                        var kind = dep === 'Directing' ? '🎬 ' + (fem ? 'Режисерка' : 'Режисер') : dep === 'Writing' ? '✍️ ' + (fem ? 'Сценаристка' : 'Сценарист') : '⭐ ' + (fem ? 'Акторка' : 'Актор');
+                        var when = pp.deathday ? age + ' ' + plural(age, 'рік', 'роки', 'років') + ' від народження' : age + ' ' + plural(age, 'рік', 'роки', 'років');
+                        var fact = factOf(c.ex) || factOf(pp.biography);
+                        var card = clean([m])[0];
+                        card.kg_ev = { k: kind, w: (pp.name || pr.name) + ' · ' + when, f: fact };
+                        got.push({ pop: (m.vote_count || 0) + (pp.popularity || 0) * 50, dep: dep, card: card, q: c.q, t: c.t, nm: pp.name || pr.name, when: when, by: by });
+                        fin();
+                    });
+                });
+            });
+        };
+        tryFeed(0);
+    }
+    function evCaptions(root) {
+        root.find('.card').each(function () {
+            var d = this.card_data;
+            if (!d || !d.kg_ev || this.__kgEv) return;
+            this.__kgEv = true;
+            var el = document.createElement('div');
+            el.className = 'kg-ev';
+            el.innerHTML = '<b>' + d.kg_ev.k + '</b><span>' + d.kg_ev.w + '</span>' + (d.kg_ev.f ? '<i>💡 ' + d.kg_ev.f + '</i>' : '');
+            this.appendChild(el);
+        });
     }
 
     /* ---------------- джерело для екрана ---------------- */
     var KGSV = {
         category: function (params, oncomplete) {
             var plan = [
+                { fire: true },
                 { title: '🏆 Топ тижня Каганця', url: 'week' },
                 { title: '🇺🇦 Українська полиця', url: 'ua' },
                 { title: '🍿 Марафон на вихідні', col: weekCol() }
@@ -10038,6 +10156,11 @@
                 oncomplete(out);
             };
             plan.forEach(function (p, i) {
+                if (p.fire) {
+                    var once = false, give = function (r, mm, dd) { if (once) return; once = true; rows[i] = { title: '🕯 Вогник дня · ' + dd + ' ' + UA_MON[mm - 1], results: r || [] }; done(); };
+                    setTimeout(function () { give([], new Date().getMonth() + 1, new Date().getDate()); }, 15000);   // не тримаємо головну довше 15 с
+                    return fireToday(give);
+                }
                 if (p.col) return tGet('collection/' + p.col, '', function (j) {
                     var parts = clean(j.parts).sort(function (a, b) { return (a.release_date || '9').localeCompare(b.release_date || '9'); });
                     parts = parts.filter(function (m) { return m.release_date && m.release_date <= new Date().toISOString().slice(0, 10); });
@@ -10151,6 +10274,7 @@
         try {
             var st = document.createElement('style');
             st.textContent = 'html.kg-sv-wait .activity--active .scroll{opacity:0 !important}.kg-svityt .card.kg-chip{width:15em !important}.kg-svityt .card.kg-chip .card__view{padding-bottom:26.6% !important;border-radius:3em}' +
+                '.kg-svityt .card .kg-ev{font-size:.82em;line-height:1.28;margin-top:.35em;white-space:normal}.kg-svityt .kg-ev b{display:block;color:#ffc81e}.kg-svityt .kg-ev span{display:block;font-weight:600}.kg-svityt .kg-ev i{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font-style:normal;opacity:.75;margin-top:.2em}' +
                 '.kg-svityt .card.kg-chip .card__title,.kg-svityt .card.kg-chip .card__age,.kg-svityt .card.kg-chip .card__vote,.kg-svityt .card.kg-chip .card__quality{display:none !important}';
             document.head.appendChild(st);
         } catch (e) { }
