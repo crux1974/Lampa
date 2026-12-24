@@ -125,6 +125,9 @@
         person: function (p, a, b) { Lampa.Api.sources.tmdb.person(p, a, b); }
     };
 
+    // підміняємо лише звичайну головну (CUB/TMDB); чужі головні (SURS та ін.) не чіпаємо
+    function isPlainMain(o) { return !!o && o.component === 'main' && !o.kg_classic && (!o.source || o.source === 'cub' || o.source === 'tmdb'); }
+
     function homeObj() { return { url: '', title: '🔥 Каганець світить', component: 'category', source: SRC, page: 1, kg_sv_home: true }; }
 
     /* після підміни класична головна ще дозавантажується й забирає пульт — повертаємо фокус на нашу сторінку */
@@ -155,20 +158,20 @@
             A.__kgSv = true;
             var push = A.__kgSvPush = A.push;
             A.push = function (o) {
-                if (o && o.component === 'main' && !o.kg_classic && on('svityt_main', true)) return push.call(A, homeObj());
+                if (isPlainMain(o) && on('svityt_main', true)) return push.call(A, homeObj());
                 return push.apply(A, arguments);
             };
         }
         // «Головна» в меню завжди веде на «Каганець світить», навіть після класичної
         Lampa.Listener.follow('menu', function (e) {
-            if (e.type === 'action' && e.action === 'main' && on('svityt_main', true)) { try { e.abort(); } catch (er) { } (A.__kgSvPush || A.push).call(A, homeObj()); }
+            if (e.type === 'action' && e.action === 'main' && on('svityt_main', true) && /^(cub|tmdb|)$/.test(Lampa.Storage.field('source') || '')) { try { e.abort(); } catch (er) { } (A.__kgSvPush || A.push).call(A, homeObj()); }
         });
         Lampa.Listener.follow('activity', function (e) {
             if (e.type === 'start' && e.object && e.object.source === SRC) { try { var r = e.object.activity.render(); r.addClass('kg-svityt'); } catch (er) { } }
             // класична головна відкрилась в обхід push (старт застосунку, «Головна» в меню) — підміняємо
-            if (e.type === 'start' && e.object && e.object.component === 'main' && !e.object.kg_classic && on('svityt_main', true)) {
+            if (e.type === 'start' && isPlainMain(e.object) && on('svityt_main', true)) {
                 document.documentElement.classList.add('kg-sv-wait');   // класичну не показуємо, поки не підмінимо
-                setTimeout(function () { try { var cur = Lampa.Activity.active(); if (cur && cur.component === 'main' && !cur.kg_classic) { Lampa.Activity.replace(homeObj()); refocus(); } } catch (er) { } document.documentElement.classList.remove('kg-sv-wait'); }, 1500);
+                setTimeout(function () { try { var cur = Lampa.Activity.active(); if (isPlainMain(cur)) { Lampa.Activity.replace(homeObj()); refocus(); } } catch (er) { } document.documentElement.classList.remove('kg-sv-wait'); }, 1500);
             }
         });
         try {
@@ -184,7 +187,7 @@
         setTimeout(function () {
             try {
                 var cur = Lampa.Activity.active();
-                if (on('svityt_main', true) && cur && cur.component === 'main' && !cur.kg_classic) { Lampa.Activity.replace(homeObj()); refocus(); }
+                if (on('svityt_main', true) && isPlainMain(cur)) { Lampa.Activity.replace(homeObj()); refocus(); }
             } catch (e) { }
         }, 300);
     }
