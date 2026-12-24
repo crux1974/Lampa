@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12240805';
+    var SUI_VERSION = '3.0.12240837';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -10070,7 +10070,7 @@
     function refocus() {
         var t0 = Date.now(), okCount = 0;
         var tick = function () {
-            if (Date.now() - t0 > 25000) return;
+            if (Date.now() - t0 > 40000) return;
             try {
                 var cur = Lampa.Activity.active();
                 if (!cur || cur.source !== SRC) return;
@@ -10078,7 +10078,7 @@
                 if (en !== 'items_line' && en !== 'content') return setTimeout(tick, 600);   // меню, налаштування — чекаємо
                 var r = cur.activity.render();
                 if (!r.find('.items-line').length) return setTimeout(tick, 400);          // наша сторінка ще будується
-                if (r.find('.focus').length) { if (++okCount >= 3) return; }              // фокус є — ще трохи стежимо
+                if (r.find('.focus').length) { okCount++; }                               // фокус є — стежимо далі (повільна класична може вкрасти)
                 else { okCount = 0; try { cur.activity.toggle(); } catch (er) { Lampa.Controller.toggle('content'); } }
             } catch (e) { }
             setTimeout(tick, 500);
@@ -10109,9 +10109,30 @@
         } catch (e) { }
     }
 
+    /* запобіжник: якщо стрілка натиснута, а на нашій сторінці фокусу немає — повертаємо пульт сторінці */
+    function navGuard() {
+        if (window.__kgSvGuard) return;
+        window.__kgSvGuard = true;
+        var keys = { 37: 1, 38: 1, 39: 1, 40: 1, 13: 1 };
+        window.addEventListener('keydown', function (e) {
+            if (!keys[e.keyCode]) return;
+            try {
+                var cur = Lampa.Activity.active();
+                if (!cur || cur.source !== SRC) return;
+                var en = Lampa.Controller.enabled().name;
+                if (en !== 'items_line' && en !== 'content') return;
+                var r = cur.activity.render();
+                if (!r.find('.items-line').length || r.find('.focus').length) return;
+                e.stopImmediatePropagation(); e.preventDefault();
+                cur.activity.toggle();
+            } catch (er) { }
+        }, true);
+    }
+
     /* ---------------- старт ---------------- */
     function start() {
         try { Lampa.Api.sources[SRC] = KGSV; } catch (e) { }
+        navGuard();
         // тема може завантажитись пізніше — переставляємо обгортку поверх неї
         [0, 2000, 6000, 15000].forEach(function (ms) { setTimeout(themeForeign, ms); });
         var A = Lampa.Activity;
