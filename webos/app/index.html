@@ -92,7 +92,9 @@
 </script>
 <script>
 window.ALCO_DEFAULT_URL = 'http://92-5-178-165.sslip.io';
-window.KG_FRIENDS = false;   // версія для друзів: одразу kaganets.pp.ua, без пошуку роутера
+window.KG_FRIENDS = false;
+// нова версія застосунку — знову пробуємо мікрофон (раніше міг запам'ятатись відказ)
+try { if (localStorage.getItem('kg_app_ver') !== '1.0.24') { localStorage.removeItem('kg_tv_sr'); localStorage.setItem('kg_app_ver', '1.0.24'); } } catch (e) { }   // версія для друзів: одразу kaganets.pp.ua, без пошуку роутера
 window.ALCO_START = window.location.href.split('#')[0].split('?')[0];
 </script>
 <script src="menu.js"></script>

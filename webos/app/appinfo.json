@@ -1,6 +1,6 @@
 {
     "id": "com.crux1974.kaganets",
-    "version": "1.0.23",
+    "version": "1.0.24",
     "vendor": "crux1974",
     "type": "web",
     "main": "index.html",
@@ -13,5 +13,6 @@
     "iconColor": "#7a1020",
     "resolution": "1920x1080",
     "disableBackHistoryAPI": true,
-    "requiredPermissions": []
+    "requiredPermissions": [],
+    "allowAudioCapture": true
 }
