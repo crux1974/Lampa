@@ -24,6 +24,8 @@ small{color:#888}
 <div class="row" id="gum"></div>
 <button id="b1" autofocus>1. Звук з мікрофона</button>
 <button id="b2">2. Розпізнати слова</button>
+<button id="b3">3. Як у Каганці</button>
+<button id="b4">4. З навантаженням</button>
 <div id="meter"><div id="lvl"></div></div>
 <div class="row" id="res"></div>
 <div id="heard"></div>
@@ -72,10 +74,31 @@ $('b2').onclick = function () {
   } catch (e) { res('bad', 'Не запустилось: ' + e.message); }
 };
 
-// стрілки пульта між кнопками
+// 3: як у Каганці — запуск із натискання OK (keydown), безперервний режим, maxAlternatives, таймер-сторож
+function kgStyle(load) {
+  if (!SR) return res('bad', 'Розпізнавання мови немає');
+  var t0 = Date.now(), ticks = 0;
+  var iv = setInterval(function () { ticks++; $('heard').textContent = 'Таймер живий: ' + ticks + ' с' + (window.__h ? ' · «' + window.__h + '»' : ''); }, 1000);
+  if (load) { // імітація важкої сторінки: анімація на весь екран
+    var c = document.createElement('canvas'); c.width = 1920; c.height = 1080; c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;opacity:.25;z-index:-1'; document.body.appendChild(c);
+    var g = c.getContext('2d');
+    (function fr() { g.clearRect(0, 0, 1920, 1080); for (var i = 0; i < 300; i++) { g.fillStyle = 'hsl(' + (i * 7 + Date.now() / 10) % 360 + ',90%,60%)'; g.beginPath(); g.arc((i * 97 + Date.now() / 5) % 1920, (i * 53) % 1080, 6, 0, 7); g.fill(); } requestAnimationFrame(fr); })();
+  }
+  try {
+    var r = new SR(); r.lang = 'uk-UA'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    r.onaudiostart = function () { res('ok', 'мікрофон увімкнено'); };
+    r.onresult = function (ev) { var t = ''; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript; window.__h = t; };
+    r.onerror = function (ev) { res('bad', 'Помилка: ' + ev.error); };
+    r.onend = function () { clearInterval(iv); res('ok', 'Кінець через ' + Math.round((Date.now() - t0) / 1000) + ' с: «' + (window.__h || '') + '»'); };
+    r.start(); res('wait', 'Слухаю (як у Каганці)…');
+    setTimeout(function () { try { r.stop(); } catch (e) { } }, 8000);
+  } catch (e) { res('bad', 'Не запустилось: ' + e.message); }
+}
+var btns = ['b1', 'b2', 'b3', 'b4'], cur = 0;
 document.addEventListener('keydown', function (e) {
-  if (e.keyCode === 37) $('b1').focus();
-  if (e.keyCode === 39) $('b2').focus();
+  if (e.keyCode === 37) { cur = Math.max(0, cur - 1); $(btns[cur]).focus(); e.preventDefault(); }
+  if (e.keyCode === 39) { cur = Math.min(3, cur + 1); $(btns[cur]).focus(); e.preventDefault(); }
+  if (e.keyCode === 13 && (document.activeElement.id === 'b3' || document.activeElement.id === 'b4')) { e.preventDefault(); kgStyle(document.activeElement.id === 'b4'); }
 });
 </script>
 </body>
