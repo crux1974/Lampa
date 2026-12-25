@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12252145';
+    var SUI_VERSION = '3.0.12252205';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4780,6 +4780,15 @@
             rec.start();
         } catch (x) { return false; }
         Lampa.Noty.show('🎤 Говоріть…');
+        // ТВ: показуємо, що відбувається з мікрофоном (для налагодження LG)
+        if (onTV()) {
+            var dbg = function (t) { try { Lampa.Noty.show('🎤 ' + t); } catch (x) { } };
+            rec.onaudiostart = function () { dbg('мікрофон увімкнено'); };
+            rec.onspeechstart = function () { dbg('чую голос…'); };
+            rec.onnomatch = function () { dbg('не розібрав слова'); };
+            var oe = null;
+            setTimeout(function () { oe = rec.onerror; rec.onerror = function (ev) { dbg('помилка: ' + (ev && ev.error)); if (oe) oe(ev); }; var on = rec.onend; rec.onend = function () { dbg('кінець, почуто: «' + (heard || '') + '»'); if (on) on(); }; }, 0);
+        }
         var heard = '', sent = false, quiet = 0;
         var send = function () { if (sent || !heard) return; sent = true; putSearch(heard); };
         // довге речення: слухаємо, поки людина говорить; зупиняємось після 2 с тиші
