@@ -98,8 +98,10 @@ var btns = ['b1', 'b2', 'b3', 'b4'], cur = 0;
 document.addEventListener('keydown', function (e) {
   if (e.keyCode === 37) { cur = Math.max(0, cur - 1); $(btns[cur]).focus(); e.preventDefault(); }
   if (e.keyCode === 39) { cur = Math.min(3, cur + 1); $(btns[cur]).focus(); e.preventDefault(); }
-  if (e.keyCode === 13 && (document.activeElement.id === 'b3' || document.activeElement.id === 'b4')) { e.preventDefault(); kgStyle(document.activeElement.id === 'b4'); }
 });
+// OK на пульті LG приходить як натискання кнопки
+$('b3').onclick = function () { kgStyle(false); };
+$('b4').onclick = function () { kgStyle(true); };
 </script>
 </body>
 </html>
