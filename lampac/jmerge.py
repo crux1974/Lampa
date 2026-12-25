@@ -643,6 +643,35 @@ def polish_results(params):
     return out
 
 
+_health = {"t": 0, "v": None}
+
+
+def tracker_health():
+    """Стан польських трекерів у Jackett (без логінів і ключів) — для щомісячної перевірки. Кеш 1 год."""
+    import time as _t
+    if _health["v"] and _t.time() - _health["t"] < 3600:
+        return _health["v"]
+    out = {"jackett": "down", "trackers": {}}
+    key = api_key()
+    if key:
+        url = "%s/api/v2.0/indexers/all/results?apikey=%s&Query=%s" % (
+            JACKETT, urllib.parse.quote(key), urllib.parse.quote("Gladiator %d" % int(_t.time())))
+        status, _, body = fetch(url, {"Accept-Encoding": "identity"}, 60)
+        if status == 200:
+            try:
+                d = json.loads(body.decode("utf-8", "replace"))
+                out["jackett"] = "ok"
+                for i in d.get("Indexers") or []:
+                    tid = (i.get("ID") or "").lower()
+                    if tid in PL_TRACKERS:
+                        err = i.get("Error") or ""
+                        out["trackers"][tid] = "ok" if not err else ("login" if re.search(r"login", err, re.I) else "error")
+            except Exception:
+                pass
+    _health.update(t=_t.time(), v=out)
+    return out
+
+
 def btih(item):
     m = BTIH.search(item.get("MagnetUri") or "")
     return m.group(1).lower() if m else None
@@ -1803,6 +1832,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         qs = self.path.split("?", 1)[1] if "?" in self.path else ""
         params = urllib.parse.parse_qs(qs, keep_blank_values=True)
+        if self.path.startswith("/jm/health"):
+            return self.reply(200, json.dumps(tracker_health()).encode("utf-8"), "application/json; charset=utf-8")
         if self.path.startswith("/jm/owners"):
             return self.owners_api(params)
         if self.path.startswith("/jm/friends"):
