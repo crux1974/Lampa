@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12252211';
+    var SUI_VERSION = '3.0.12252205';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4779,7 +4779,7 @@
             rec.lang = srLang(); rec.continuous = !onTV(); rec.interimResults = true; rec.maxAlternatives = 1;   // LG: безперервний режим не дає результату — як у тесті, одна фраза
             rec.start();
         } catch (x) { return false; }
-        Lampa.Noty.show(onTV() ? '🎤 Говоріть… (ТВ)' : '🎤 Говоріть…');
+        Lampa.Noty.show('🎤 Говоріть…');
         // ТВ: показуємо, що відбувається з мікрофоном (для налагодження LG)
         if (onTV()) {
             var dbg = function (t) { try { Lampa.Noty.show('🎤 ' + t); } catch (x) { } };
@@ -4787,8 +4787,6 @@
             rec.onspeechstart = function () { dbg('чую голос…'); };
             rec.onnomatch = function () { dbg('не розібрав слова'); };
             var oe = null;
-            var gotAudio = false, oa = rec.onaudiostart; rec.onaudiostart = function () { gotAudio = true; if (oa) oa(); };
-            setTimeout(function () { if (!gotAudio) dbg('звуку немає 6 с — мікрофон не відкрився'); }, 6000);
             setTimeout(function () { oe = rec.onerror; rec.onerror = function (ev) { dbg('помилка: ' + (ev && ev.error)); if (oe) oe(ev); }; var on = rec.onend; rec.onend = function () { dbg('кінець, почуто: «' + (heard || '') + '»'); if (on) on(); }; }, 0);
         }
         var heard = '', sent = false, quiet = 0;
@@ -4865,8 +4863,6 @@
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         var ok = false;
         if (SR || appVoice()) ok = aiDictate();   // одразу, поки триває натискання — інакше браузер може не дати мікрофон
-        // ТВ: пошук відкриємо вже з почутою фразою — відкрита клавіатура/поле вводу забирає мікрофон у розпізнавання
-        if (ok && onTV()) return;
         try { Lampa.Search.open({ input: '' }); } catch (x) { }
         if (ok) return;
         if (onTV()) {
