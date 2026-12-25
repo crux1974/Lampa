@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12252119';
+    var SUI_VERSION = '3.0.12252127';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4588,7 +4588,7 @@
         if (window.Android && Android.voiceStart) {
             try { window.voiceResult = function (t) { if (trim(t)) aiOpen(t); }; Android.voiceStart(); return; } catch (e) { }
         }
-        if (SR) {
+        if (SR && !(onTV() && !tvSR())) {
             try {
                 if (aiRec) try { aiRec.abort(); } catch (e) { }
                 aiRec = new SR();
@@ -4599,7 +4599,8 @@
                 aiRec.onresult = function (ev) { var t = ''; try { t = ev.results[ev.resultIndex][0].transcript; } catch (e) { } got = true; if (trim(t)) { Lampa.Noty.show('🎤 ' + t); aiOpen(t); } };
                 aiRec.onerror = function (ev) {
                     got = true;
-                    if (ev && ev.error === 'not-allowed') Lampa.Noty.show('Немає доступу до мікрофона');
+                    if (ev && ev.error === 'not-allowed' && onTV()) { try { localStorage.setItem('kg_tv_sr', '0'); } catch (x) { } aiInput('integrate'); }   // LG у застосунку не дає мікрофон — клавіатура телевізора (мікрофон пульта пише в неї)
+                    else if (ev && ev.error === 'not-allowed') Lampa.Noty.show('Немає доступу до мікрофона');
                     else if (ev && ev.error === 'no-speech') Lampa.Noty.show('Нічого не почуто — спробуйте ще');
                     else { Lampa.Noty.show('Голос недоступний — відкриваю клавіатуру з мікрофоном'); aiInput('integrate'); }
                 };
