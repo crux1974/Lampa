@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12241553';
+    var SUI_VERSION = '3.0.12252046';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -10031,9 +10031,10 @@
     function rnd(n) { return 1 + Math.floor(Math.random() * n); }
     function shuffle(l) { for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } return l; }
     function feed(url) {
-        if (url === 'pop') return ['movie/popular', ''];
+        // «Гаряче» — свіжі прем'єри останніх ~2 місяців (а не загальна популярність, що дублює «Хіти тижня»)
+        if (url === 'pop') { var d = new Date(), t = d.toISOString().slice(0, 10); d.setDate(d.getDate() - 60); return ['discover/movie', '&sort_by=popularity.desc&primary_release_date.gte=' + d.toISOString().slice(0, 10) + '&primary_release_date.lte=' + t + '&vote_count.gte=10']; }
         if (url === 'week') return ['trending/movie/week', ''];
-        if (url === 'day') return ['trending/movie/day', ''];
+        if (url === 'day') return ['trending/tv/day', '']; // серіали дня — не повторюють фільмові ряди вище
         if (url === 'top') return ['discover/movie', '&sort_by=vote_average.desc&vote_count.gte=5000'];
         if (url === 'rand') return ['discover/movie', '&sort_by=popularity.desc&vote_average.gte=6.8&vote_count.gte=800', 60];
         if (url === 'kids') return ['discover/movie', '&sort_by=popularity.desc&with_genres=16|10751&without_genres=27,53,80&vote_average.gte=6.5&vote_count.gte=300', 15];
@@ -10051,7 +10052,7 @@
             var plan = [
                 { title: '🔥 Гаряче в Каганці', url: 'pop' },
                 { title: '🏆 Хіти тижня', url: 'week' },
-                { title: '💬 Сьогодні на вустах', url: 'day' },
+                { title: '💬 Серіали на вустах', url: 'day' },
                 { title: '⭐ Золотий фонд Каганця', url: 'top' },
                 { title: '🎲 Випадкові фільми', url: 'rand' },
                 { title: MOODS[0].title, url: 'mood/calm' },
@@ -10066,8 +10067,15 @@
             var rows = new Array(plan.length), left = plan.length;
             var done = function () {
                 if (--left > 0) return;
-                var out = [];
-                rows.forEach(function (r) { if (r && r.results && r.results.length) out.push(r); });
+                var out = [], seen = {};
+                // без повторів: фільм, уже показаний у ряду вище, у нижчих рядах не повторюємо
+                rows.forEach(function (r) {
+                    if (!r || !r.results || !r.results.length) return;
+                    var uniq = r.results.filter(function (m) { return !seen[(m.media_type || 'movie') + m.id]; });
+                    if (uniq.length >= 4) r.results = uniq;
+                    r.results.forEach(function (m) { seen[(m.media_type || 'movie') + m.id] = 1; });
+                    out.push(r);
+                });
                 oncomplete(out);
             };
             plan.forEach(function (p, i) {
