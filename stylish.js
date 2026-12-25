@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12252211';
+    var SUI_VERSION = '3.0.12252244';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4748,6 +4748,52 @@
     window.__kgTvVoice = function (cb) { tvVoice(cb); };
     window.__kgBigTv = function () { return bigTv(); };
     function appVoice() { try { return !!(window.KgApp && KgApp.voice && (!KgApp.canVoice || KgApp.canVoice())); } catch (x) { return false; } }
+    /* ТВ (LG у браузері): мікрофон дається лише після натискання справжньої кнопки сторінки.
+       Показуємо віконце з кнопкою; OK → слухаємо; LG не вміє зупиняти розпізнавання, тож фразу забираємо самі після паузи */
+    function tvDictate(SR) {
+        var box = $('<div class="kg-tvmic"><div class="kg-tvmic__w"><button class="kg-tvmic__b">🎤 Натисніть OK і говоріть</button><div class="kg-tvmic__t">Назва фільму, серіалу чи актора</div><div class="kg-tvmic__h"></div></div></div>');
+        if (!$('#kg-tvmic-css').length) $('head').append('<style id="kg-tvmic-css">.kg-tvmic{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center}.kg-tvmic__w{background:#1b1f27;border-radius:1em;padding:1.6em 2.4em;text-align:center;min-width:30em}.kg-tvmic__b{font-size:1.6em;padding:.6em 1.4em;border:0;border-radius:.6em;background:#16a34a;color:#fff;outline:.15em solid #fff}.kg-tvmic__t{margin-top:1em;color:#aaa;font-size:1.1em}.kg-tvmic__h{margin-top:.8em;font-size:1.6em;color:#93c5fd;min-height:1.4em}</style>');
+        $('body').append(box);
+        var btn = box.find('button')[0], hint = box.find('.kg-tvmic__h'), rec = null, heard = '', quiet = 0, idle = 0, done = false;
+        var keys = function (e) {
+            var k = e.keyCode;
+            if (k === 461 || k === 8 || k === 27 || k === 10009) { e.preventDefault(); close(); }
+            else if (k !== 13) { e.preventDefault(); }
+            e.stopImmediatePropagation(); e.stopPropagation();   // Lampa не бачить натискань, поки відкрите віконце
+        };
+        var close = function (text) {
+            if (done) return; done = true;
+            clearTimeout(quiet); clearTimeout(idle);
+            try { if (rec) rec.abort(); } catch (x) { }
+            window.removeEventListener('keydown', keys, true); window.removeEventListener('keyup', keys, true);
+            box.remove();
+            if (text) putSearch(text); else { try { Lampa.Controller.toggle('content'); } catch (x) { } }
+        };
+        window.addEventListener('keydown', keys, true); window.addEventListener('keyup', keys, true);
+        btn.onclick = function () {
+            if (rec) return;
+            try {
+                rec = new SR(); rec.lang = srLang(); rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+                rec.onaudiostart = function () { btn.textContent = '🎤 Слухаю…'; };
+                rec.onresult = function (ev) {
+                    var t = ''; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+                    heard = trim(t); hint.text(heard ? '«' + heard + '»' : '');
+                    clearTimeout(quiet); quiet = setTimeout(function () { close(heard); }, 1600);   // 1,6 с тиші — фраза готова
+                };
+                rec.onerror = function (ev) {
+                    var er = ev && ev.error;
+                    if (er === 'not-allowed' || er === 'service-not-allowed' || er === 'audio-capture') { try { localStorage.setItem('kg_tv_sr', '0'); } catch (x) { } Lampa.Noty.show('Мікрофон недоступний'); close(); }
+                    else if (er === 'no-speech') { hint.text('Нічого не почуто — натисніть OK ще раз'); rec = null; btn.textContent = '🎤 Натисніть OK і говоріть'; }
+                };
+                rec.onend = function () { if (!done && heard) close(heard); else if (!done) { rec = null; btn.textContent = '🎤 Натисніть OK і говоріть'; } };
+                rec.start();
+                btn.textContent = '🎤 Говоріть…';
+                clearTimeout(idle); idle = setTimeout(function () { if (!heard) close(); }, 12000);
+            } catch (x) { rec = null; hint.text('Не вдалося ввімкнути мікрофон'); }
+        };
+        setTimeout(function () { try { btn.focus(); } catch (x) { } }, 50);
+        return true;
+    }
     function aiDictate() {
         // застосунок «Каганець UA» 1.4.6+: системне розпізнавання Android
         if (appVoice()) {
@@ -4770,27 +4816,16 @@
         }
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) return false;
-        if (onTV()) { if (!tvSR()) return false; }   // ТВ: розпізнавання браузера, якщо прошивка його дає
+        if (onTV()) { if (!tvSR()) return false; return tvDictate(SR); }   // ТВ: віконце зі справжньою кнопкою (LG дає мікрофон лише після натискання кнопки сторінки)
         else if (inApp()) return false;   // у застосунку на телефоні (WebView) розпізнавання не працює — одразу клавіатура телефону
         var rec;
         try {
             if (micRec) { try { micRec.abort(); } catch (x) { } micRec = null; }
             rec = micRec = new SR();
-            rec.lang = srLang(); rec.continuous = !onTV(); rec.interimResults = true; rec.maxAlternatives = 1;   // LG: безперервний режим не дає результату — як у тесті, одна фраза
+            rec.lang = srLang(); rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
             rec.start();
         } catch (x) { return false; }
-        Lampa.Noty.show(onTV() ? '🎤 Говоріть… (ТВ)' : '🎤 Говоріть…');
-        // ТВ: показуємо, що відбувається з мікрофоном (для налагодження LG)
-        if (onTV()) {
-            var dbg = function (t) { try { Lampa.Noty.show('🎤 ' + t); } catch (x) { } };
-            rec.onaudiostart = function () { dbg('мікрофон увімкнено'); };
-            rec.onspeechstart = function () { dbg('чую голос…'); };
-            rec.onnomatch = function () { dbg('не розібрав слова'); };
-            var oe = null;
-            var gotAudio = false, oa = rec.onaudiostart; rec.onaudiostart = function () { gotAudio = true; if (oa) oa(); };
-            setTimeout(function () { if (!gotAudio) dbg('звуку немає 6 с — мікрофон не відкрився'); }, 6000);
-            setTimeout(function () { oe = rec.onerror; rec.onerror = function (ev) { dbg('помилка: ' + (ev && ev.error)); if (oe) oe(ev); }; var on = rec.onend; rec.onend = function () { dbg('кінець, почуто: «' + (heard || '') + '»'); if (on) on(); }; }, 0);
-        }
+        Lampa.Noty.show('🎤 Говоріть…');
         var heard = '', sent = false, quiet = 0;
         var send = function () { if (sent || !heard) return; sent = true; putSearch(heard); };
         // довге речення: слухаємо, поки людина говорить; зупиняємось після 2 с тиші
