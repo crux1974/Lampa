@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12252244';
+    var SUI_VERSION = '3.0.12252258';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4770,25 +4770,35 @@
             if (text) putSearch(text); else { try { Lampa.Controller.toggle('content'); } catch (x) { } }
         };
         window.addEventListener('keydown', keys, true); window.addEventListener('keyup', keys, true);
+        // діагностика: чи це справжнє розпізнавання браузера, і які події приходять
+        var log = [], note = function (t) { log.push(t); box.find('.kg-tvmic__t').text(log.join(' · ')); };
+        var nat = /\[native code\]/.test(String(SR));
+        note(nat ? 'SR рідне' : 'SR підмінене!');
+        try { if (micRec) { micRec.abort(); micRec = null; note('старе зупинено'); } } catch (x) { }
+        try { if (aiRec) { aiRec.abort(); aiRec = null; note('AI зупинено'); } } catch (x) { }
+        var vids = document.querySelectorAll('video,audio'), playing = 0; for (var vi = 0; vi < vids.length; vi++) if (!vids[vi].paused) { playing++; try { vids[vi].pause(); } catch (x) { } }
+        if (playing) note('звук на сторінці призупинено: ' + playing);
         btn.onclick = function () {
             if (rec) return;
             try {
                 rec = new SR(); rec.lang = srLang(); rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
-                rec.onaudiostart = function () { btn.textContent = '🎤 Слухаю…'; };
+                rec.onstart = function () { note('start'); };
+                rec.onspeechstart = function () { note('голос'); };
+                rec.onaudiostart = function () { note('audio'); btn.textContent = '🎤 Слухаю…'; };
                 rec.onresult = function (ev) {
                     var t = ''; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
                     heard = trim(t); hint.text(heard ? '«' + heard + '»' : '');
                     clearTimeout(quiet); quiet = setTimeout(function () { close(heard); }, 1600);   // 1,6 с тиші — фраза готова
                 };
                 rec.onerror = function (ev) {
-                    var er = ev && ev.error;
+                    var er = ev && ev.error; note('помилка ' + er);
                     if (er === 'not-allowed' || er === 'service-not-allowed' || er === 'audio-capture') { try { localStorage.setItem('kg_tv_sr', '0'); } catch (x) { } Lampa.Noty.show('Мікрофон недоступний'); close(); }
                     else if (er === 'no-speech') { hint.text('Нічого не почуто — натисніть OK ще раз'); rec = null; btn.textContent = '🎤 Натисніть OK і говоріть'; }
                 };
                 rec.onend = function () { if (!done && heard) close(heard); else if (!done) { rec = null; btn.textContent = '🎤 Натисніть OK і говоріть'; } };
                 rec.start();
                 btn.textContent = '🎤 Говоріть…';
-                clearTimeout(idle); idle = setTimeout(function () { if (!heard) close(); }, 12000);
+                clearTimeout(idle); idle = setTimeout(function () { if (!heard) close(); }, 30000);
             } catch (x) { rec = null; hint.text('Не вдалося ввімкнути мікрофон'); }
         };
         setTimeout(function () { try { btn.focus(); } catch (x) { } }, 50);
