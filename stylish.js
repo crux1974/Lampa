@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12252119';
+    var SUI_VERSION = '3.0.12252145';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4776,7 +4776,7 @@
         try {
             if (micRec) { try { micRec.abort(); } catch (x) { } micRec = null; }
             rec = micRec = new SR();
-            rec.lang = srLang(); rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+            rec.lang = srLang(); rec.continuous = !onTV(); rec.interimResults = true; rec.maxAlternatives = 1;   // LG: безперервний режим не дає результату — як у тесті, одна фраза
             rec.start();
         } catch (x) { return false; }
         Lampa.Noty.show('🎤 Говоріть…');
