@@ -1832,6 +1832,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         qs = self.path.split("?", 1)[1] if "?" in self.path else ""
         params = urllib.parse.parse_qs(qs, keep_blank_values=True)
+        if self.path.startswith("/jm/mic"):
+            # тестова сторінка мікрофона з GitHub Pages, але на адресі kaganets.pp.ua (перевірка, чи LG дає мікрофон цьому сайту)
+            st, _, body = fetch("https://crux1974.github.io/Lampa/tv/mic.html?t=%d" % int(__import__("time").time()), {"Accept-Encoding": "identity"}, 15)
+            return self.reply(200 if st == 200 else 502, body or b"no page", "text/html; charset=utf-8")
         if self.path.startswith("/jm/health"):
             return self.reply(200, json.dumps(tracker_health()).encode("utf-8"), "application/json; charset=utf-8")
         if self.path.startswith("/jm/owners"):
