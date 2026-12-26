@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12261027';
+    var SUI_VERSION = '3.0.12261039';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -9231,7 +9231,7 @@
         var ua = navigator.userAgent || '';
         return Lampa.Platform.is('webos') || Lampa.Platform.is('tizen') || Lampa.Platform.is('android') || /Android|AlcopacUA|Kaganets/i.test(ua) ? 'full' : 'off';
     }
-    function nbMode() { return NB.player === 'system' ? 'off' : 'full'; }   // Каганець — завжди без смуг
+    function nbMode() { return (NB.player === 'system' || NB.player === 'lampa') ? 'off' : 'full'; }   // Каганець — завжди без смуг
     // «Чорні смуги»: auto — шукати самому; z185 / z239 — смуги вшиті у відео (кіно 1.85 / 2.39), обрізати; off — як є
     var ZOOM_NAMES = { auto: 'Авто', z185: 'Обрізати смуги (1.85)', z200: 'Обрізати смуги (2.00)', z239: 'Обрізати смуги (2.39)', z276: 'Обрізати смуги (2.76)', off: 'Як є' };
     var ZOOM_R = { z185: 1.85, z200: 2.0, z239: 2.39, z276: 2.76 };
@@ -9510,10 +9510,10 @@
                     });
                     return;
                 }
-                // ТИМЧАСОВО (тест): на LG завжди системний плеєр телевізора — перевіряємо, які формати він відкриває
-                var LG_SYS_TEST = true;
-                var sys = (LG_SYS_TEST && Lampa.Platform.is('webos')) || (Lampa.Storage.get('kg_player', askDef()) === 'system' && hasSystem());
-                NB.player = sys ? 'system' : 'kaganets';
+                var sys = Lampa.Storage.get('kg_player', askDef()) === 'system' && hasSystem();
+                // LG: «Звичайний» — вбудований плеєр Lampa як є, без обрізання чорних смуг
+                var plain = !sys && Lampa.Platform.is('webos') && Lampa.Storage.get('kg_player', '') === 'lampa';
+                NB.player = sys ? 'system' : plain ? 'lampa' : 'kaganets';
                 NB.data = data;
                 if (!sys) data.launch_player = 'inner';
                 else if (Lampa.Platform.is('webos')) data.launch_player = 'webos';
@@ -9553,7 +9553,7 @@
         playersHook();
         var c = Lampa.Storage.get('kg_player', '') + '';
         if (c && c !== 'kaganets' && c !== 'system' && c !== 'ask') Lampa.Storage.set('kg_player', 'kaganets');
-        if (Lampa.Platform.is('webos') && c && c !== 'kaganets') Lampa.Storage.set('kg_player', 'kaganets');   // LG: лише плеєр Каганець
+        if (Lampa.Platform.is('webos') && c && c !== 'kaganets' && c !== 'lampa') Lampa.Storage.set('kg_player', 'kaganets');   // LG: Каганець або звичайний Lampa
         /* відео в Каганці не грає — пропонуємо системний плеєр (Android) */
         try {
             Lampa.PlayerVideo.listener.follow('error', function (ev) {
@@ -9579,7 +9579,8 @@
         } catch (e) { }
         Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_zoom', type: 'select', values: ZOOM_NAMES, 'default': 'auto' }, field: { name: 'Чорні смуги', description: 'Авто — фільми обрізаються під 2.39, серіали — як є; кнопка «Смуги» в плеєрі запам’ятовує вибір для кожного фільму окремо. Інше значення — для всіх відео' }, onChange: function () { NB.applied = ''; NB.luna = ''; nbApply(); } });
         if (!hasSystem()) {
-            Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_player', type: 'select', values: { kaganets: 'Каганець' }, 'default': 'kaganets' }, field: { name: 'Плеєр', description: 'Каганець — вбудований плеєр без чорних смуг' + (Lampa.Platform.is('webos') ? '. Системний плеєр LG на цій прошивці не грає мережеве відео' : '') } });
+            var v1 = { kaganets: 'Каганець' }; if (Lampa.Platform.is('webos')) v1.lampa = 'Звичайний (Lampa)';
+            Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_player', type: 'select', values: v1, 'default': 'kaganets' }, field: { name: 'Плеєр', description: 'Каганець — вбудований плеєр без чорних смуг' + (Lampa.Platform.is('webos') ? '. Звичайний — той самий плеєр Lampa, але без обрізання смуг. Системний плеєр LG на цій прошивці не грає мережеве відео' : '') } });
         }
         if (hasSystem()) {
             var vals = { kaganets: 'Каганець', system: 'Системний' };
