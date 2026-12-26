@@ -138,6 +138,17 @@
 
     function homeObj() { return { url: '', title: '🔥 Каганець світить', component: 'category', source: SRC, page: 1, kg_sv_home: true }; }
 
+    /* фокус стоїть поза нашою сторінкою — у пошуку чи іншому вікні поверх головної; тоді пульт не чіпаємо */
+    function focusElsewhere(r) {
+        var root = r && r[0], f = document.querySelectorAll('.focus');
+        for (var i = 0; i < f.length; i++) {
+            if (root && root.contains(f[i])) continue;
+            if (f[i].closest && f[i].closest('.head, .menu, .wrap__left')) continue;
+            if (f[i].offsetWidth || f[i].offsetHeight) return true;
+        }
+        return false;
+    }
+
     /* після підміни класична головна ще дозавантажується й забирає пульт — повертаємо фокус на нашу сторінку */
     function refocus() {
         var t0 = Date.now(), okCount = 0;
@@ -150,7 +161,7 @@
                 if (en !== 'items_line' && en !== 'content') return setTimeout(tick, 600);   // меню, налаштування — чекаємо
                 var r = cur.activity.render();
                 if (!r.find('.items-line').length) return setTimeout(tick, 400);          // наша сторінка ще будується
-                if (r.find('.focus').length) { okCount++; }                               // фокус є — стежимо далі (повільна класична може вкрасти)
+                if (r.find('.focus').length || focusElsewhere(r)) { okCount++; }   // фокус на сторінці або в пошуку / іншому вікні поверх                               // фокус є — стежимо далі (повільна класична може вкрасти)
                 else { okCount = 0; try { cur.activity.toggle(); } catch (er) { Lampa.Controller.toggle('content'); } }
             } catch (e) { }
             setTimeout(tick, 500);
@@ -194,7 +205,7 @@
                 var en = Lampa.Controller.enabled().name;
                 if (en !== 'items_line' && en !== 'content') return;
                 var r = cur.activity.render();
-                if (!r.find('.items-line').length || r.find('.focus').length) return;
+                if (!r.find('.items-line').length || r.find('.focus').length || focusElsewhere(r)) return;
                 e.stopImmediatePropagation(); e.preventDefault();
                 cur.activity.toggle();
             } catch (er) { }
