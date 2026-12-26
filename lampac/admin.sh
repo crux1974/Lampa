@@ -18,7 +18,7 @@ systemctl restart jmerge; sleep 2
 echo "   ок"
 
 echo "2) Caddy: перевірка доступу перед онлайн-джерелами й пошуком торентів"
-NEWPATHS="/lite/* /lifeevents* /jm/kgfilmix* /api/v2.0/* /ts /ts/* /sisi /sisi/*"
+NEWPATHS="/lite/* /lifeevents* /api/v2.0/* /ts /ts/* /sisi /sisi/*"
 if grep -q "kg-gate" "$CF"; then
   sed -i "s#^\(\s*@kg_gated path\).*#\1 $NEWPATHS#" "$CF"
   echo "   уже є — шляхи оновлено: $NEWPATHS"
@@ -27,7 +27,7 @@ else
 import re, sys
 p = sys.argv[1]; lines = open(p, encoding="utf-8").read().split("\n"); out = []; n = 0
 snip = ["\t# kg-gate: чужим (коли «Закрито для чужих») — без онлайн-джерел і пошуку торентів",
-        "\t@kg_gated path /lite/* /lifeevents* /jm/kgfilmix* /api/v2.0/* /ts /ts/* /sisi /sisi/*",
+        "\t@kg_gated path /lite/* /lifeevents* /api/v2.0/* /ts /ts/* /sisi /sisi/*",
         "\tforward_auth @kg_gated 127.0.0.1:9120 {",
         "\t\turi /jm/gate",
         "\t}"]

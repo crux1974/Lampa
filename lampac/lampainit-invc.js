@@ -106,7 +106,7 @@ try {
   } catch (e) {}
 })();
 
-/* 4) Наші плагіни для всіх пристроїв, що відкривають цей сервер: «Filmix» (активація свого акаунта) і редактор кнопок LampaUA */
+/* 4) Наші плагіни для всіх пристроїв, що відкривають цей сервер: «ID для сервера» (ключ пристрою і розділ «Доступ») і редактор кнопок LampaUA */
 lampainit_invc.appload = function () {
   function has(n) { var a = document.scripts; for (var i = 0; i < a.length; i++) if ((a[i].src || '').indexOf(n) >= 0) return true; return false; }
   function add(u) {

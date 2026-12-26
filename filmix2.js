@@ -1,8 +1,7 @@
 /*!
- * «Filmix» для Каганця: Filmix бачить лише пристрій, де увійшли у свій акаунт (новий Filmix, логін і пароль).
- * Активація прив'язана до самого пристрою (номер телевізора LG / номер Android),
- * тому лишається після оновлення й перевстановлення застосунку.
- * Налаштування → Filmix.
+ * «ID для сервера» Каганця: постійний ключ пристрою (телевізор LG / Samsung / Android),
+ * який додається до запитів на свій сервер — за ним сервер упізнає пристрій (адмін / друг / чужий),
+ * плюс розділ «Доступ» у налаштуваннях. Filmix звідси прибрано.
  */
 (function () {
     'use strict';
@@ -56,22 +55,16 @@
     }
     function settle() {
         hardwareId(function (hw) {
-            var cur = devKey(), olds = [];
-            try { var legacy = localStorage.getItem('srv_device_id'); if (legacy) olds.push(legacy); } catch (e) { }
-            if (hw && hw !== cur) { olds.unshift(cur); save(hw); }
-            var me = devKey(), doneKey = 'kg_fx_adopted_' + me;
-            // старий вхід переносимо лише один раз (щоб після «Вийти» він не повертався сам)
-            try { if (localStorage.getItem(doneKey)) return; localStorage.setItem(doneKey, '1'); } catch (e) { }
-            olds.forEach(function (o) { if (o && o !== me) fx('adopt&from=' + encodeURIComponent(o), function () { }); });
+            var cur = devKey();
+            if (hw && hw !== cur) save(hw);
         });
     }
 
-    /* ---------- ключ — у запити до свого сервера (за ним Lampac бере Filmix саме цього пристрою) ---------- */
+    /* ---------- ключ — у запити до свого сервера (за ним сервер упізнає пристрій) ---------- */
     function ours(url) {
-        if (url.indexOf('/fxproxy/') >= 0) return false;
         // онлайн-джерела, їх список і пошук торентів — завжди з ID пристрою (і з домашньої адреси, коли сервер інший):
         // за ним сервер вирішує, чи пускати (Доступ: адміни / друзі)
-        if (/\/lite\/|\/lifeevents|\/jm\/kgfilmix|\/api\/v2\.0\//.test(url)) return true;
+        if (/\/lite\/|\/lifeevents|\/api\/v2\.0\//.test(url)) return true;
         if (/^\//.test(url) && !/^\/\//.test(url)) return true;
         try { return url.indexOf(location.origin + '/') === 0; } catch (e) { return false; }
     }
@@ -89,150 +82,19 @@
         } catch (x) { }
         return url;
     }
-    /* ---------- «Filmix 👑» у списку джерел — лише на пристрої з входом (код або логін) ---------- */
-    var FX_ON = false;
-    var rtGet = (Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'responseText') || {}).get;
-    function fxItem(url) {
-        var origin = location.origin;
-        try { var m = /^(https?:\/\/[^\/]+)/.exec(url); if (m) origin = m[1]; } catch (e) { }
-        return { name: 'Filmix \ud83d\udc51', url: origin + '/jm/kgfilmix', index: 0, show: true, balanser: 'kgfilmix', rch: false };
-    }
-    function patchList(text, url) {
-        var d = JSON.parse(text), it = fxItem(url);
-        var has = function (arr) { return arr.some(function (x) { return x && x.balanser === 'kgfilmix'; }); };
-        if (Array.isArray(d)) { if (!has(d)) d.unshift(it); return JSON.stringify(d); }
-        if (d && Array.isArray(d.online)) { if (!has(d.online)) d.online.unshift(it); return JSON.stringify(d); }
-        return null;
-    }
-    function hookList(x, url) {
-        x.addEventListener('readystatechange', function () {
-            if (x.readyState !== 4 || !FX_ON || !rtGet) return;
-            try {
-                var t = patchList(rtGet.call(x), url);
-                if (t === null) return;
-                Object.defineProperty(x, 'responseText', { configurable: true, value: t });
-                if (!x.responseType || x.responseType === 'text') Object.defineProperty(x, 'response', { configurable: true, value: t });
-            } catch (e) { }
-        });
-    }
     var xo = XMLHttpRequest.prototype.open;
     XMLHttpRequest.prototype.open = function (m, url) {
         var a = Array.prototype.slice.call(arguments);
         a[1] = addKey(url);
-        try { if (typeof url === 'string' && /\/(lifeevents|lite\/events)\?/.test(url)) hookList(this, url); } catch (e) { }
         return xo.apply(this, a);
     };
     if (window.fetch) {
         var f0 = window.fetch;
         window.fetch = function (input, init) {
             if (typeof input === 'string') input = addKey(input);
-            var u = typeof input === 'string' ? input : (input && input.url) || '';
-            var pr = f0.call(this, input, init);
-            if (!/\/(lifeevents|lite\/events)\?/.test(u) || !window.Response) return pr;
-            // список джерел через fetch: так само додаємо «Filmix 👑»
-            return pr.then(function (res) {
-                if (!FX_ON || !res || !res.ok) return res;
-                return res.clone().text().then(function (t) {
-                    try {
-                        var p = patchList(t, u);
-                        if (p === null) return res;
-                        return new Response(p, { status: res.status, statusText: res.statusText, headers: res.headers });
-                    } catch (e) { return res; }
-                }, function () { return res; });
-            });
+            return f0.call(this, input, init);
         };
     }
-
-    /* ---------- запити до сервера ---------- */
-    function fx(path, ok) {
-        var x = new XMLHttpRequest(), extra = '', amp = path.indexOf('&');
-        if (amp >= 0) { extra = path.slice(amp); path = path.slice(0, amp); }
-        xo.call(x, 'GET', '/jm/filmix/' + path + '?token=' + encodeURIComponent(devKey()) + '&box_mac=' + encodeURIComponent(devKey()) + extra, true);
-        x.timeout = 20000;
-        x.onload = function () { var d = {}; try { d = JSON.parse(x.responseText); } catch (e) { } ok(d, x.status); };
-        x.onerror = x.ontimeout = function () { ok({ ok: false, msg: 'Сервер не відповів' }, 0); };
-        x.send();
-    }
-
-    /* ---------- інтерфейс ---------- */
-    function esc(t) { return (t + '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-    var timer = null;
-    function back() { try { Lampa.Controller.toggle('settings_component'); } catch (e) { } }
-    var CROWN = '<svg viewBox="0 0 24 24" style="width:1em !important;height:1em !important;display:inline-block;vertical-align:-0.12em;margin-right:.3em"><path fill="#ffc81e" d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5z"/><rect x="5" y="19" width="14" height="2" rx="1" fill="#ffc81e"/></svg>';
-    function planText(d) {
-        if (!d || !d.on) return 'Не виконано вхід — Filmix на цьому пристрої не показується';
-        var t = (d.login || '?'), plan = d.plan || (d.pro ? 'PRO' : '');
-        if (plan) t += ' · ' + plan;
-        if (d.until) t += ' · діє до ' + d.until;
-        return t;
-    }
-    function statusHtml(d) { return (d && d.on && d.pro ? CROWN : '') + esc(planText(d)); }
-    function css() {
-        if (document.getElementById('kg-fx-css')) return;
-        var st = document.createElement('style'); st.id = 'kg-fx-css';
-        st.textContent = '.kg-fx{padding:1em 1.2em;text-align:center}' +
-            '.kg-fx__code{font-size:4.2em;font-weight:900;letter-spacing:.18em;line-height:1.1;color:#ffc81e;margin:.1em 0 .35em;font-family:monospace}' +
-            '.kg-fx__hint{font-size:1.05em;opacity:.85;text-align:left;line-height:1.6;max-width:34em;margin:0 auto}.kg-fx__hint b{color:#fff}' +
-            '.kg-fx__qr{margin:.8em auto 0;width:15em;height:15em;background:#fff;border-radius:.6em;padding:.6em;box-sizing:border-box}.kg-fx__qr img{width:100%;height:100%;display:block}' +
-            '.kg-fx__wait{margin-top:1em;font-size:.95em;opacity:.6}.kg-fx__ok{font-size:1.6em;font-weight:700;margin:.3em 0}' +
-            '.kg-fx__btn{display:inline-block;margin-top:1.1em;padding:.6em 1.4em;border-radius:.6em;background:rgba(255,255,255,.12)}.kg-fx__btn.focus{background:#fff;color:#000}';
-        document.head.appendChild(st);
-    }
-    function modal(html) {
-        css();
-        var body = $('<div class="kg-fx">' + html + '</div>');
-        Lampa.Modal.open({ title: 'Filmix', html: body, size: 'medium', onBack: function () { clearInterval(timer); Lampa.Modal.close(); back(); } });
-        return body;
-    }
-    function done(body, r) {
-        r.on = true;
-        body.html('<div class="kg-fx__ok">' + (r.pro ? CROWN : '') + esc(r.login || '') + '</div>' +
-            '<div class="kg-fx__hint" style="text-align:center">' +
-            'Вхід виконано' +
-            '<br>Перезапустіть Каганець — «Filmix 👑» з\'явиться серед джерел</div>' +
-            '<div class="kg-fx__btn selector">Перезапустити</div>');
-        body.find('.kg-fx__btn').on('hover:enter click', function () { location.reload(); });
-        try { Lampa.Controller.collectionSet(body); Lampa.Controller.collectionFocus(body.find('.selector')[0], body); } catch (e) { }
-    }
-    /* Прив'язка через сайт Filmix: телевізор показує QR, людина відкриває його телефоном,
-       входить у СВІЙ акаунт Filmix і підтверджує. Пароль у Каганець не вводиться. */
-    function isPhone() {
-        try { if (Lampa.Platform.is('webos') || Lampa.Platform.is('tizen')) return false; } catch (e) { }
-        return !!(window.KgApp || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0);
-    }
-    function qrLogin() {
-        var phone = isPhone();
-        var body = modal('<div class="kg-fx__wait">Отримую QR-код…</div>');
-        fx('qrstart', function (r) {
-            if (!r || !r.ok) { body.html('<div class="kg-fx__hint" style="text-align:center">' + esc((r && r.msg) || 'Сервер не відповів') + '</div>'); return; }
-            var site = 'kaganets.pp.ua/jm/fx';
-            var codeHtml = r.short ? '<div class="kg-fx__code">' + esc(r.short) + '</div>' : '';
-            body.html(phone || !r.svg ?
-                '<div class="kg-fx__hint">1. Відкрийте в браузері (Chrome) <b>' + site + '</b><br>2. Введіть код:</div>' + codeHtml +
-                '<div class="kg-fx__hint">3. Увійдіть у <b>свій</b> акаунт Filmix і підтвердіть — Каганець прив\'яжеться сам.</div>' :
-                '<div class="kg-fx__hint">Наведіть камеру телефона на QR-код, увійдіть у <b>свій</b> акаунт Filmix і підтвердіть</div>' +
-                '<div class="kg-fx__qr"><img src="' + r.svg + '"></div>' +
-                (r.short ? '<div class="kg-fx__hint" style="text-align:center;margin-top:.7em">або відкрийте <b>' + site + '</b> і введіть код <b style="color:#ffc81e;letter-spacing:.12em">' + esc(r.short) + '</b></div>' : '') +
-                '<div class="kg-fx__wait">Чекаю підтвердження на сайті Filmix…</div>' +
-                '<div class="kg-fx__btn selector">Скасувати</div>');
-            body.find('.kg-fx__btn').on('hover:enter click', function () { clearInterval(timer); Lampa.Modal.close(); back(); });
-            try { Lampa.Controller.collectionSet(body); Lampa.Controller.collectionFocus(body.find('.selector')[0], body); } catch (e) { }
-            var t0 = Date.now();
-            clearInterval(timer);
-            timer = setInterval(function () {
-                if (Date.now() - t0 > 900000) {
-                    clearInterval(timer);
-                    body.find('.kg-fx__wait').text('QR-код застарів. Закрийте вікно і візьміть новий.');
-                    return;
-                }
-                fx('qrcheck', function (d) {
-                    if (d && d.ok) { clearInterval(timer); FX_ON = true; done(body, d); }
-                    else if (d && d.msg && !d.wait) { clearInterval(timer); body.find('.kg-fx__wait').text(d.msg); }
-                });
-            }, 3000);
-        });
-    }
-
 
     /* ---------------- Доступ: адміни / друзі / чужі (Налаштування → Доступ) ---------------- */
     function jm(path, cb) {
@@ -444,22 +306,6 @@
     function start() {
         settle();
         try { accessStart(); } catch (e) { }
-        fx('status', function (r) { FX_ON = !!(r && r.on); });
-        var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>';
-        Lampa.SettingsApi.addComponent({ component: 'kg_filmix', name: 'Filmix', icon: ICON });
-        Lampa.SettingsApi.addParam({
-            component: 'kg_filmix', param: { name: 'kg_filmix_status', type: 'static' }, field: { name: 'Стан', description: 'Перевіряю…' },
-            onRender: function (item) { var d = item.find('.settings-param__descr'); fx('status', function (r) { d.html(statusHtml(r)); }); }
-        });
-        Lampa.SettingsApi.addParam({
-            component: 'kg_filmix', param: { name: 'kg_filmix_qr', type: 'button' },
-            field: { name: 'Прив\'язати через сайт Filmix', description: 'Покажу QR-код і код із 6 цифр — увійдіть у свій акаунт Filmix і підтвердіть' }, onChange: qrLogin
-        });
-        Lampa.SettingsApi.addParam({
-            component: 'kg_filmix', param: { name: 'kg_filmix_out', type: 'button' },
-            field: { name: 'Вийти з Filmix на цьому пристрої' },
-            onChange: function () { fx('logout', function () { Lampa.Noty.show('Filmix на цьому пристрої вимкнено. Перезапустіть Каганець'); }); }
-        });
     }
     if (window.appready) start();
     else Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') start(); });
