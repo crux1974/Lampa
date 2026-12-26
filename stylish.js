@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12261102';
+    var SUI_VERSION = '3.0.12261214';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4177,7 +4177,7 @@
         }
     }
     /* Obsidian, Netflix, Матрікс: усе після кнопок («Детально», «Режисер», «Актори»…) починається за нижнім краєм екрана — видно лише після прокрутки */
-    function foldOn() { return (styleIs('obsidian') || styleIs('netflix') || styleIs('matrix')) && landscape(); }
+    function foldOn() { return (styleIs('obsidian') || styleIs('netflix') || styleIs('matrix') || styleIs('kaganets')) && landscape(); }
     function foldFit(root) {
         var hero = root.find('.full-start-new').first();
         if (!hero.length) return;
@@ -4244,7 +4244,8 @@
         { id: 'obsidian', no: '3.2', name: 'Стиль Obsidian', author: '@levende', url: 'https://levende.github.io/lampa-plugins/obsidian.js', comp: 'obsidian_settings' },
         { id: 'appletv', no: '3.3', name: 'Стиль Apple TV', author: 'Applecation, @darkestclouds', url: 'https://darkestclouds.github.io/plugins/applecation/applecation.min.js', comp: 'applecation_settings' },
         { id: 'netflix', no: '3.4', name: 'Стиль Netflix', author: '@adambenhassen', url: 'https://adambenhassen.github.io/netflix.js', comp: 'netflix' },
-        { id: 'matrix', no: '3.5', name: 'Стиль Матрікс', author: 'Каганець', url: 'https://crux1974.github.io/Lampa/matrix.js' }
+        { id: 'matrix', no: '3.5', name: 'Стиль Матрікс', author: 'Каганець', url: 'https://crux1974.github.io/Lampa/matrix.js' },
+        { id: 'kaganets', no: '3.6', name: 'Стиль Каганець', author: 'Каганець', url: 'https://crux1974.github.io/Lampa/kaganets_theme.js' }
     ];
     function styleById(id) { for (var i = 0; i < STYLE_LIST.length; i++) if (STYLE_LIST[i].id === id) return STYLE_LIST[i]; return null; }
     function activeStyle() { var s = styleById(S('style_active', '')); return s && styleUrl(s) ? s : null; }
