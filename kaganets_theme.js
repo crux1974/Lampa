@@ -90,8 +90,8 @@
     var WIDE = '@media (min-width: 1000px) and (orientation: landscape)';
     var wideCss = WIDE + '{\n' + [
         // ліве меню Lampa сховане; відкривається лише через «Ще» поверх екрана
-        H + 'body:not(.menu--open) .wrap__left{display:none!important}',
-        H + 'body.menu--open .wrap__left{position:fixed!important;left:0;top:0;bottom:0;z-index:60;background:' + PANEL + '!important;box-shadow:1em 0 3em rgba(0,0,0,.6)}',
+        H + '.wrap__left{position:fixed!important;left:0;top:0;bottom:0;z-index:60;background:' + PANEL + '!important;box-shadow:1em 0 3em rgba(0,0,0,.6);transform:translateX(-105%)!important;transition:transform .2s}',
+        H + 'body.menu--open .wrap__left{transform:none!important}',
         // верхня навігація як в онлайн-кінотеатрі
         H + '.head__title,' + H + '.head__menu-icon,' + H + '.head__action.full--screen,' + H + '.ls-hclock__date{display:none!important}',
         H + '.head__actions .head__action{margin-left:.35em!important;margin-right:.35em!important}',
@@ -116,22 +116,23 @@
         H + 'body.menu--open .wrap__left .menu::before{content:"КАГАНЕЦЬ";display:block;height:3em;margin:.4em .5em 1em;background:url("' + FLAME + '") .9em center/2.6em no-repeat;background-position:.9em center;padding-left:4.1em;line-height:3em;font-family:' + HEAD + ';font-weight:700;font-size:1.05em;letter-spacing:.08em;color:' + Y + '}',
 
         // банер на головній: великий кадр вибраного фільму, лого, рейтинг, опис
-        H + '.activity.kg-hero-on > .activity__body{padding-top:40vh;box-sizing:border-box}',
-        H + '.kg-hero{position:absolute;left:0;right:0;height:60vh;z-index:0;pointer-events:none;overflow:hidden}',
+        H + '.activity.kg-hero-on > .activity__body{box-sizing:border-box}',
+        H + '.activity.kg-hero-on .card__title,' + H + '.activity.kg-hero-on .card__age{display:none!important}',
+        H + '.kg-hero{position:absolute;left:0;right:0;height:56vh;z-index:0;pointer-events:none;overflow:hidden}',
         H + '.activity.kg-hero-on > .activity__body{position:relative;z-index:1}',
         H + '.activity:not(.activity--active) .kg-hero{visibility:hidden}',
         H + '.kg-hero__bg{position:absolute;right:0;top:0;width:72%;height:100%;background:center 20%/cover no-repeat;opacity:0;transition:opacity .45s;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 38%),linear-gradient(180deg,#000 55%,transparent);mask-image:linear-gradient(90deg,transparent 0,#000 38%);}',
         H + '.kg-hero__bg.on{opacity:1}',
         H + '.kg-hero__shade{position:absolute;left:0;right:0;bottom:0;height:45%;background:linear-gradient(180deg,rgba(10,18,32,0),' + BG + ')}',
-        H + '.kg-hero__info{position:absolute;left:3em;bottom:22%;width:44%;color:' + TX + '}',
-        H + '.kg-hero__label{display:inline-block;font-family:' + HEAD + ';font-size:.85em;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:' + Y + ';margin-bottom:.8em}',
+        H + '.kg-hero__info{position:absolute;left:3em;bottom:1.4em;width:44%;color:' + TX + '}',
+        H + '.kg-hero__label{display:inline-block;font-family:' + HEAD + ';font-size:.85em;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:' + Y + ';margin-bottom:.45em}',
         H + '.kg-hero__label::before{content:"";display:inline-block;width:1em;height:1em;margin-right:.45em;vertical-align:-.12em;background:url("' + FLAME + '") center/contain no-repeat}',
-        H + '.kg-hero__logo{display:block;max-width:80%;max-height:7.5em;margin-bottom:.7em;filter:drop-shadow(0 .2em .6em rgba(0,0,0,.6))}',
-        H + '.kg-hero__title{font-family:' + HEAD + ';font-size:3em;font-weight:700;line-height:1.1;margin-bottom:.35em;text-shadow:0 .1em .5em rgba(0,0,0,.6)}',
-        H + '.kg-hero__meta{display:flex;flex-wrap:wrap;gap:.5em;align-items:center;margin-bottom:.8em;font-size:1.05em}',
+        H + '.kg-hero__logo{display:block;max-width:70%;max-height:5em;margin-bottom:.5em;filter:drop-shadow(0 .2em .6em rgba(0,0,0,.6))}',
+        H + '.kg-hero__title{font-family:' + HEAD + ';font-size:2.4em;font-weight:700;line-height:1.1;margin-bottom:.35em;text-shadow:0 .1em .5em rgba(0,0,0,.6)}',
+        H + '.kg-hero__meta{display:flex;flex-wrap:wrap;gap:.5em;align-items:center;margin-bottom:.55em;font-size:1em}',
         H + '.kg-hero__chip{padding:.2em .65em;border-radius:.5em;background:rgba(255,255,255,.1);color:' + TX + '}',
         H + '.kg-hero__chip--r{background:' + Y + ';color:' + BG + ';font-weight:700}',
-        H + '.kg-hero__descr{font-size:1.1em;line-height:1.45;color:#c9d4ea;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}'
+        H + '.kg-hero__descr{font-size:1em;line-height:1.45;color:#c9d4ea;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
     ].join('\n') + '\n}';
 
     /* ---------- банер на головній ---------- */
@@ -180,10 +181,20 @@
         act.insertBefore(h, act.firstChild);
         act.classList.add('kg-hero-on');
         placeHero(act, h);
+        setTimeout(function () { placeHero(act, h); try { Lampa.Layer.update(); } catch (e) { } }, 300);
         try { Lampa.Layer.update(); } catch (e) { }
         return h;
     }
-    function placeHero(act, h) { var t = act.getBoundingClientRect().top; h.style.top = (-t) + 'px'; }
+    // банер займає все, що лишається над першим рядом, щоб ряд з постерами влазив повністю
+    function placeHero(act, h) {
+        var t = act.getBoundingClientRect().top, ih = window.innerHeight;
+        var line = act.querySelector('.items-line'), L = line ? line.offsetHeight : ih * 0.45;
+        var pad = Math.max(ih * 0.2, Math.min(ih * 0.44, ih - t - L - ih * 0.015));
+        var body = act.querySelector(':scope > .activity__body');
+        if (body) body.style.paddingTop = Math.round(pad) + 'px';
+        h.style.top = (-t) + 'px';
+        h.style.height = Math.round(t + pad) + 'px';
+    }
     var heroTimer = null, heroCur = 0;
     function showHero(act, card) {
         var d = card.card_data;
@@ -272,8 +283,7 @@
             if (wide() && navEl) {
                 var cur = '';
                 try { cur = C.enabled().name; } catch (e) { }
-                if (name === 'menu' && !allowMenu) name = 'kg_nav';
-                else if (name === 'head' && cur !== 'kg_nav') name = 'kg_nav';
+                if (name === 'head' && cur !== 'kg_nav') name = 'kg_nav';
                 else if (name === 'content' && cur === 'head' && !toContent) name = 'kg_nav';
                 arguments[0] = name;
             }
