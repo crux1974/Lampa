@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12261223';
+    var SUI_VERSION = '3.0.12261302';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -981,7 +981,7 @@
         add({
             component: SUI,
             param: { name: 'stylish_ui_open_styles', type: 'button' },
-            field: { name: '3. Стилі', description: 'Увімкнено: ' + ({ cardify: 'Стиль Cardify', obsidian: 'Стиль Obsidian', appletv: 'Стиль Apple TV', netflix: 'Стиль Netflix' }[SUI_STYLE] || 'жоден стиль') },
+            field: { name: '3. Теми й стилі', description: 'Увімкнено: ' + ((function () { try { return Lampa.Storage.get('sui_theme', '') === 'kaganets'; } catch (e) { return false; } })() ? 'Тема Каганець' : ({ cardify: 'Стиль Cardify', obsidian: 'Стиль Obsidian', appletv: 'Стиль Apple TV', netflix: 'Стиль Netflix', matrix: 'Стиль Матрікс' }[SUI_STYLE] || 'стандартна Lampa')) },
             onChange: function () { if (window.SUI_open) window.SUI_open('stylish_ui_styles'); }
         });
 
@@ -4177,7 +4177,7 @@
         }
     }
     /* Obsidian, Netflix, Матрікс: усе після кнопок («Детально», «Режисер», «Актори»…) починається за нижнім краєм екрана — видно лише після прокрутки */
-    function foldOn() { return (styleIs('obsidian') || styleIs('netflix') || styleIs('matrix') || styleIs('kaganets')) && landscape(); }
+    function foldOn() { return (styleIs('obsidian') || styleIs('netflix') || styleIs('matrix') || themeOn()) && landscape(); }
     function foldFit(root) {
         var hero = root.find('.full-start-new').first();
         if (!hero.length) return;
@@ -4244,8 +4244,7 @@
         { id: 'obsidian', no: '3.2', name: 'Стиль Obsidian', author: '@levende', url: 'https://levende.github.io/lampa-plugins/obsidian.js', comp: 'obsidian_settings' },
         { id: 'appletv', no: '3.3', name: 'Стиль Apple TV', author: 'Applecation, @darkestclouds', url: 'https://darkestclouds.github.io/plugins/applecation/applecation.min.js', comp: 'applecation_settings' },
         { id: 'netflix', no: '3.4', name: 'Стиль Netflix', author: '@adambenhassen', url: 'https://adambenhassen.github.io/netflix.js', comp: 'netflix' },
-        { id: 'matrix', no: '3.5', name: 'Стиль Матрікс', author: 'Каганець', url: 'https://crux1974.github.io/Lampa/matrix.js' },
-        { id: 'kaganets', no: '3.6', name: 'Тема Каганець', author: 'Каганець', url: 'https://crux1974.github.io/Lampa/kaganets_theme.js' }
+        { id: 'matrix', no: '3.5', name: 'Стиль Матрікс', author: 'Каганець', url: 'https://crux1974.github.io/Lampa/matrix.js' }
     ];
     function styleById(id) { for (var i = 0; i < STYLE_LIST.length; i++) if (STYLE_LIST[i].id === id) return STYLE_LIST[i]; return null; }
     function activeStyle() { var s = styleById(S('style_active', '')); return s && styleUrl(s) ? s : null; }
@@ -4259,11 +4258,32 @@
         if (location.protocol === 'https:' && /^http:\/\//i.test(u)) u = HTTPS_MIRROR[st.id] || u.replace(/^http:/i, 'https:');
         return u;
     }
+    /* ---- ТЕМИ: повністю інший інтерфейс (меню, головна, картка). Тема замінює стиль. ---- */
+    var THEME_LIST = [
+        { id: 'kaganets', name: 'Тема Каганець', descr: 'Синьо-жовта: панель меню з вогником, банер на головній, картка з лого на весь екран', url: 'https://crux1974.github.io/Lampa/kaganets_theme.js' }
+    ];
+    function activeTheme() { var id = S('theme', ''); for (var i = 0; i < THEME_LIST.length; i++) if (THEME_LIST[i].id === id) return THEME_LIST[i]; return null; }
+    function themeOn() { return !!activeTheme(); }
+    function setTheme(id) {
+        if ((S('theme', '') || '') === (id || '')) return;
+        setS('theme', id || '');
+        if (id) setS('style_active', '');
+        Lampa.Noty.show(id ? 'Тему увімкнено — перезапуск Lampa…' : 'Стандартна тема Lampa — перезапуск…');
+        setTimeout(function () { try { window.location.reload(); } catch (e) { } }, 600);
+    }
+    (function loadTheme() {
+        var th = activeTheme();
+        if (!th || window.__kg_theme_loaded) return;
+        window.__kg_theme_loaded = th.id;
+        document.documentElement.className += ' kg-theme kg-theme-' + th.id;
+        var url = th.url + '?v=' + Math.floor(Date.now() / 6e5);
+        try { var sc = document.createElement('script'); sc.src = url; (document.head || document.documentElement).appendChild(sc); } catch (e) { }
+    })();
     window.__sui_style_state = 'none';
     // Завантаження активного стилю якомога раніше (до появи головної сторінки)
     (function loadStyle() {
         var st = activeStyle();
-        if (!st || window.__sui_style_loaded) return;
+        if (!st || window.__sui_style_loaded || themeOn()) return;
         window.__sui_style_loaded = st.id;
         window.__sui_style_state = 'loading';
         document.documentElement.className += ' sui-style-' + st.id;
@@ -4291,6 +4311,7 @@
         var prev = S('style_active', '');
         if (prev === id) return;
         setS('style_active', id);
+        if (id) setS('theme', '');
         setS('style_just', id || '');
         Lampa.Noty.show(id ? 'Стиль змінено — перезапуск Lampa…' : 'Стиль вимкнено — перезапуск Lampa…');
         setTimeout(function () { try { window.location.reload(); } catch (e) { } }, 600);
@@ -5159,7 +5180,21 @@
         // ---- 3. Стилі: вибір одним натисканням ----
         Lampa.Template.add('settings_' + STYLES_C, '<div></div>');
         Lampa.Template.add('settings_stylish_ui_style_urls', '<div></div>');
-        var actSt = activeStyle(), mark = function (on) { return on ? '✓ ' : ''; };
+        var actSt = themeOn() ? null : activeStyle(), mark = function (on) { return on ? '✓ ' : ''; };
+        var actTh = activeTheme();
+        ttl(STYLES_C, 'themes_head', 'Теми — новий інтерфейс: меню, головна, картка фільму');
+        btn(STYLES_C, 'theme_go_none', mark(!actTh) + 'Стандартна Lampa', !actTh ? 'Активна' : 'Звичайний інтерфейс Lampa. Lampa перезапуститься', function () {
+            if (!actTh) return Lampa.Noty.show('Уже стандартна тема');
+            setTheme('');
+        });
+        THEME_LIST.forEach(function (th) {
+            var on = !!(actTh && actTh.id === th.id);
+            btn(STYLES_C, 'theme_go_' + th.id, mark(on) + th.name, on ? 'Активна' : th.descr + '. Lampa перезапуститься', function () {
+                if (on) return Lampa.Noty.show('Ця тема вже увімкнена');
+                setTheme(th.id);
+            });
+        });
+        ttl(STYLES_C, 'styles_head', 'Стилі — лише оформлення стандартного інтерфейсу' + (actTh ? ' (вимкнені, поки ввімкнена тема)' : ''));
         ttl(STYLES_C, 'styles_status', actSt ? 'Активний: ' + actSt.name : 'Активний: без стилю (стандартна Lampa)');
         if (actSt && actSt.comp) btn(STYLES_C, 'style_settings', '⚙ Налаштування: ' + actSt.name, 'Власне меню активного стилю від автора', function () {
             openStyleSettings(actSt, function () { open(STYLES_C); });
