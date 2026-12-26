@@ -754,13 +754,12 @@
         } catch (e) { }
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         var tv = /Web0S|webOS|Tizen|SMART-TV|SmartTV|NetCast/i.test(navigator.userAgent || '');
-        var tvOk = false; try { tvOk = tv && !!SR && localStorage.getItem('kg_tv_sr') !== '0'; } catch (x) { }
-        if (!SR || (tv && !tvOk) || (!tv && /; wv\)/.test(navigator.userAgent || ''))) return personType(cb, 'Скажіть ім’я (мікрофон на пульті) або наберіть');
+        if (!SR || tv || /; wv\)/.test(navigator.userAgent || '')) return personType(cb, 'Скажіть ім’я (мікрофон на пульті) або наберіть');
         try {
             var rec = new SR(), heard = '', sent = false;
             rec.lang = lang; rec.interimResults = true; rec.continuous = false;
             rec.onresult = function (ev) { heard = ''; for (var i = 0; i < ev.results.length; i++) heard += ev.results[i][0].transcript; if (heard) Lampa.Noty.show('🎤 ' + heard); };
-            rec.onerror = function (ev) { if (ev && /not-allowed|service|network|audio/.test(ev.error)) { sent = true; if (tv) try { localStorage.setItem('kg_tv_sr', '0'); } catch (x) { } personType(cb, 'Пошук особи'); } };
+            rec.onerror = function (ev) { if (ev && /not-allowed|service|network|audio/.test(ev.error)) { sent = true; personType(cb, 'Пошук особи'); } };
             rec.onend = function () { if (!sent && heard.trim()) { sent = true; cb(heard.trim()); } else if (!sent) Lampa.Noty.show('Нічого не почуто — спробуйте ще раз'); };
             rec.start();
             Lampa.Noty.show('🎤 Скажіть ім’я…');
