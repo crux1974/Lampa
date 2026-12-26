@@ -1618,6 +1618,7 @@
     function sayStart() {
         if (!sayLG()) return;
         window.__kgSayShow = sayShow;
+        window.__kgSayCode = function () { if (!SAY.code) sayPair(); SAY.last = Date.now(); return SAY.code || ''; };   // для голосу через браузер LG
         try { SAY.code = localStorage.getItem('kg_say_code') || ''; } catch (e) { }
         if (!SAY.code) sayPair();
         // після команди з телефона — опитуємо часто (пульт), інакше раз на 3 с

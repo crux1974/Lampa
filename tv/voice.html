@@ -31,7 +31,26 @@ button:focus{background:#15b84f}
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var btn = $('b'), hint = $('h'), rec = null, heard = '', quiet = 0, idle = 0, gone = false;
 
+  var code = (q.code || '').replace(/\D/g, '');
+  if (code) document.querySelector('.b').textContent = 'Після фрази натисніть «Назад» — пошук відкриється в Каганці';
+  // режим застосунку LG: фразу надсилаємо на сервер за кодом телевізора, Каганець сам відкриє пошук
+  function send(text) {
+    if (gone) return; gone = true;
+    try { if (rec) rec.abort(); } catch (e) { }
+    btn.textContent = '📤 Надсилаю…';
+    var x = new XMLHttpRequest();
+    x.open('POST', 'https://kaganets.pp.ua/jm/say', true);
+    x.setRequestHeader('Content-Type', 'application/json');
+    x.onload = function () {
+      var d = {}; try { d = JSON.parse(x.responseText); } catch (e) { }
+      if (d.ok) { btn.textContent = '✓ Надіслано в Каганець'; $('t').textContent = 'Натисніть «Назад», щоб повернутися'; }
+      else { btn.textContent = '⚠ Не надіслано'; $('t').textContent = d.msg || 'Помилка сервера'; gone = false; rec = null; }
+    };
+    x.onerror = function () { btn.textContent = '⚠ Немає звʼязку з сервером'; gone = false; rec = null; };
+    x.send(JSON.stringify({ code: code, text: text }));
+  }
   function go(text) {
+    if (code) { if (text) send(text); else history.back(); return; }
     if (gone) return; gone = true;
     try { if (rec) rec.abort(); } catch (e) { }
     btn.textContent = text ? '🔍 Шукаю…' : '↩ Повертаюсь…';
@@ -63,7 +82,7 @@ button:focus{background:#15b84f}
   };
   document.addEventListener('keydown', function (e) {
     var k = e.keyCode;
-    if (k === 461 || k === 8 || k === 27 || k === 10009) { e.preventDefault(); go(''); }
+    if (k === 461 || k === 8 || k === 27 || k === 10009) { if (code) return; e.preventDefault(); go(''); }
   });
   setTimeout(function () { try { btn.focus(); } catch (e) { } }, 100);
 })();
