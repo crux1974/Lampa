@@ -1188,7 +1188,9 @@
                     });
                     return;
                 }
-                var sys = Lampa.Storage.get('kg_player', askDef()) === 'system' && hasSystem();
+                // ТИМЧАСОВО (тест): на LG завжди системний плеєр телевізора — перевіряємо, які формати він відкриває
+                var LG_SYS_TEST = true;
+                var sys = (LG_SYS_TEST && Lampa.Platform.is('webos')) || (Lampa.Storage.get('kg_player', askDef()) === 'system' && hasSystem());
                 NB.player = sys ? 'system' : 'kaganets';
                 NB.data = data;
                 if (!sys) data.launch_player = 'inner';
