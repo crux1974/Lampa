@@ -702,7 +702,7 @@ def claude_ask(q):
               "ALWAYS return 15 to 18 REAL, existing films or series, best match first — never fewer than 12. "
               'type is "movie" or "tv". If the user describes or names one specific film, put that film first and fill the rest with the most similar films. '
               'If the user asks for series, return only "tv". No comments, no markdown.')
-    body = json.dumps({"model": CLAUDE_MODEL, "max_tokens": 1500,
+    body = json.dumps({"model": CLAUDE_MODEL, "max_tokens": 1500, "temperature": 0.6,
                        "messages": [{"role": "user", "content": prompt}]}).encode("utf-8")
     req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, method="POST", headers={
         "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
