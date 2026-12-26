@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12260730';
+    var SUI_VERSION = '3.0.12260737';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4754,7 +4754,7 @@
         try { if (location.protocol === 'file:' || Lampa.Platform.is('webos') || Lampa.Platform.is('tizen') || Lampa.Platform.is('orsay')) return false; } catch (x) { }
         return /^https?:$/.test(location.protocol);
     }
-    function tvTry() { try { return tvBrowser() ? tvSR() : true; } catch (x) { return false; } }   // застосунок LG: пробуємо віконце завжди
+    function tvTry() { try { return tvBrowser() && tvSR(); } catch (x) { return false; } }   // застосунок LG мікрофона не має (not-allowed) — там як раніше
     function tvDictate() {
         // голосова сторінка вбудована віконцем (iframe) — Каганець лишається на екрані, без перезавантаження
         var src = 'https://crux1974.github.io/Lampa/tv/voice.html?embed=1&lang=' + encodeURIComponent(srLang());
@@ -4766,7 +4766,8 @@
             if (done) return; done = true;
             window.removeEventListener('message', onMsg); window.removeEventListener('keydown', keys, true);
             box.remove();
-            if (text) putSearch(text); else { try { Lampa.Controller.toggle('content'); } catch (x) { } }
+            if (text) { Lampa.Noty.show('🎤 «' + text + '»'); setTimeout(function () { putSearch(text); }, 200); }
+            else { Lampa.Noty.show('🎤 фраза не прийшла'); try { Lampa.Controller.toggle('content'); } catch (x) { } }
         };
         var onMsg = function (e) { if (e && e.data && typeof e.data.kgq === 'string' && /github\.io$/.test(String(e.origin).replace(/^https?:\/\//, ''))) close(trim(e.data.kgq)); };
         var keys = function (e) {   // поки віконце відкрите, Lampa не бачить натискань; «Назад» закриває
@@ -4812,7 +4813,7 @@
         }
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) return false;
-        if (onTV()) { if (tvBrowser() && !tvSR()) return false; return tvDictate(); }   // ТВ (браузер і застосунок LG): голосова сторінка у віконці
+        if (onTV()) { if (!tvTry()) return false; return tvDictate(); }   // ТВ (браузер і застосунок LG): голосова сторінка у віконці
         else if (inApp()) return false;   // у застосунку на телефоні (WebView) розпізнавання не працює — одразу клавіатура телефону
         var rec;
         try {
