@@ -1,5 +1,5 @@
-/* Каганець — стиль «Каганець» для Lampa (власний, без чужого коду).
- * Підключається зі «Стильного інтерфейсу» → 3. Стилі → «Стиль Каганець».
+/* Каганець — тема «Каганець» для Lampa (власний, без чужого коду).
+ * Підключається зі «Стильного інтерфейсу» → 3. Стилі → «Тема Каганець».
  * Синьо-жовта гама іконки «КАГАНЕЦЬ UA»: глибокий темно-синій фон, вогняно-жовтий акцент,
  * м'яке жовте сяйво навколо вибраного, кнопки-пігулки, заокруглені постери.
  * Повернутися до звичайної Lampa: 3. Стилі → «Без стилю». */
@@ -31,6 +31,7 @@
         H + '.menu__item.focus,' + H + '.menu__item.traverse,' + H + '.menu__item.hover{background:' + YS + '!important;color:' + YL + '!important;box-shadow:inset .2em 0 0 ' + Y + '!important}',
         H + '.menu__item.focus .menu__ico,' + H + '.menu__item.traverse .menu__ico{color:' + Y + '!important}',
         H + '.menu__item.active{color:' + TX + '!important}',
+        H + 'body.menu--open .wrap__left{border-right:1px solid rgba(255,199,44,.18)}',
 
         // заголовки рядів
         H + '.items-line__title{font-family:' + HEAD + '!important;font-weight:500!important;color:#fff!important;letter-spacing:.01em}',
@@ -82,11 +83,20 @@
         H + '.player-panel .button.focus{background:' + Y + '!important;color:' + BG + '!important}'
     ].join('\n');
 
+    // тонка панель іконок — лише на широкому екрані (телевізор, планшет горизонтально); на телефоні меню як було
+    var rail = '@media (min-width: 1000px) and (orientation: landscape){\n' + [
+        H + '.wrap__left.wrap__left--hidden{display:block!important;width:5.2em!important;min-width:5.2em!important;max-width:5.2em!important;margin-left:0!important;transform:none!important;opacity:1!important;visibility:visible!important;background:' + PANEL + '!important;border-right:1px solid rgba(255,255,255,.05)}',
+        H + 'body:not(.menu--open) .wrap__left .menu__text{display:none!important}',
+        H + 'body:not(.menu--open) .wrap__left .menu__item{padding-left:0!important;padding-right:0!important;justify-content:center!important;margin-left:.5em!important;margin-right:.5em!important}',
+        H + 'body:not(.menu--open) .wrap__left .menu__ico{margin:0!important}',
+        H + 'body:not(.menu--open) .wrap__left .menu__split{opacity:.3}'
+    ].join('\n') + '\n}';
+
     function inject() {
         if (document.getElementById('kg-theme-css')) return;
         var st = document.createElement('style');
         st.id = 'kg-theme-css';
-        st.textContent = css;
+        st.textContent = css + '\n' + rail;
         (document.head || document.documentElement).appendChild(st);
         // шрифт заголовків (кирилиця): Unbounded + Manrope
         try {
