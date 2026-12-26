@@ -90,8 +90,9 @@
     var WIDE = '@media (min-width: 1000px) and (orientation: landscape)';
     var wideCss = WIDE + '{\n' + [
         // ліве меню Lampa сховане; відкривається лише через «Ще» поверх екрана
-        H + '.wrap__left{position:fixed!important;left:0;top:0;bottom:0;z-index:60;background:' + PANEL + '!important;box-shadow:1em 0 3em rgba(0,0,0,.6);transform:translateX(-105%)!important;transition:transform .2s}',
-        H + 'body.menu--open .wrap__left{transform:none!important}',
+        H + '.wrap__left{position:fixed!important;left:0;top:0;bottom:0;z-index:60;background:' + PANEL + '!important;box-shadow:1em 0 3em rgba(0,0,0,.6);margin-left:0!important;width:15em!important;transform:translateX(-105%)!important;transition:transform .2s}',
+        H + 'body.menu--open .wrap__left{transform:none!important;visibility:visible!important}',
+        H + 'body.menu--open .wrap__content{transform:none!important}',
         // верхня навігація як в онлайн-кінотеатрі
         H + '.head__title,' + H + '.head__menu-icon,' + H + '.head__action.full--screen,' + H + '.ls-hclock__date{display:none!important}',
         H + '.head__actions .head__action{margin-left:.35em!important;margin-right:.35em!important}',
