@@ -1,5 +1,5 @@
 #!/bin/bash
-# «Лише для своїх»: Filmix і польські роздачі бачать тільки вказані ID.
+# «Лише для своїх»: польські роздачі бачать тільки вказані ID.
 # Запуск: ... | sudo bash -s -- 'ID1' 'ID2' ...
 #   ID — це «ID пристрою» або «Акаунт CUB» з плагіна «Мій ID».
 # --only перед ID — замінити весь список (старі ID, наприклад пошта CUB, прибираються).
@@ -48,10 +48,6 @@ for i in ids:
     if i not in allids:
         allids.append(i)
 me["id"], me["ids"], me["group"] = allids[0], allids[1:], 1
-for k in ("Filmix", "FilmixTV", "FilmixPartner"):
-    sec = c.setdefault(k, {})
-    sec["group"] = 1
-    sec["group_hide"] = True
 json.dump(c, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 open("/etc/jmerge-owners", "w").write("\n".join(allids) + "\n")
 print("Свої ID: %d" % len(allids))
@@ -65,4 +61,4 @@ if [ -n "$SVC" ] && ! systemctl is-active -q "$SVC"; then
   cp "$CONF.before-access" "$CONF"; systemctl restart "$SVC"; exit 1
 fi
 echo "Lampac: $( [ -n "$SVC" ] && systemctl is-active "$SVC")  jmerge: $(systemctl is-active jmerge)"
-echo "Готово. Filmix і польські роздачі — лише для своїх. Резервна копія: $CONF.before-access"
+echo "Готово. Польські роздачі — лише для своїх. Резервна копія: $CONF.before-access"
