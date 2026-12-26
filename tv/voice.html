@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Каганець — голосовий пошук</title>
+<style>
+html,body{height:100%;margin:0}
+body{background:#14171d;color:#eee;font:30px/1.4 sans-serif;display:flex;align-items:center;justify-content:center}
+.w{text-align:center}
+button{font-size:46px;padding:28px 60px;border:0;border-radius:24px;background:#16a34a;color:#fff;outline:6px solid #fff}
+button:focus{background:#15b84f}
+.t{margin-top:30px;color:#9ca3af}
+.h{margin-top:24px;font-size:52px;color:#93c5fd;min-height:70px}
+.b{margin-top:40px;color:#6b7280;font-size:24px}
+</style>
+</head>
+<body>
+<div class="w">
+  <button id="b" autofocus>🎤 Натисніть OK і говоріть</button>
+  <div class="t" id="t">Назва фільму, серіалу чи актора</div>
+  <div class="h" id="h"></div>
+  <div class="b">«Назад» — повернутися в Каганець</div>
+</div>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var q = {}; location.search.replace(/^\?/, '').split('&').forEach(function (p) { var a = p.split('='); if (a[0]) q[a[0]] = decodeURIComponent((a[1] || '').replace(/\+/g, ' ')); });
+  var back = /^https?:\/\//.test(q.back || '') ? q.back : 'https://kaganets.pp.ua/';
+  var lang = q.lang || 'uk-UA';
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var btn = $('b'), hint = $('h'), rec = null, heard = '', quiet = 0, idle = 0, gone = false;
+
+  function go(text) {
+    if (gone) return; gone = true;
+    try { if (rec) rec.abort(); } catch (e) { }
+    btn.textContent = text ? '🔍 Шукаю…' : '↩ Повертаюсь…';
+    var u = back + (back.indexOf('?') < 0 ? '?' : '&') + 'kgq=' + encodeURIComponent(text || '');
+    location.replace(u);
+  }
+  if (!SR) { $('t').textContent = 'Цей браузер не вміє розпізнавати мову'; setTimeout(function () { go(''); }, 2500); return; }
+
+  btn.onclick = function () {
+    if (rec || gone) return;
+    try {
+      rec = new SR(); rec.lang = lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+      rec.onaudiostart = function () { btn.textContent = '🎤 Слухаю…'; };
+      rec.onresult = function (ev) {
+        var t = ''; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+        heard = t.replace(/^\s+|\s+$/g, ''); hint.textContent = heard ? '«' + heard + '»' : '';
+        clearTimeout(quiet); quiet = setTimeout(function () { go(heard); }, 1600);   // 1,6 с тиші — фраза готова
+      };
+      rec.onerror = function (ev) {
+        var er = ev && ev.error;
+        if (er === 'no-speech') { hint.textContent = 'Нічого не почуто — натисніть OK ще раз'; rec = null; btn.textContent = '🎤 Натисніть OK і говоріть'; }
+        else if (er !== 'aborted') { hint.textContent = 'Помилка: ' + er; rec = null; btn.textContent = '🎤 Натисніть OK і говоріть'; }
+      };
+      rec.onend = function () { if (heard) go(heard); else if (!gone) { rec = null; btn.textContent = '🎤 Натисніть OK і говоріть'; } };
+      rec.start();
+      btn.textContent = '🎤 Говоріть…';
+      clearTimeout(idle); idle = setTimeout(function () { if (!heard) go(''); }, 30000);
+    } catch (e) { rec = null; hint.textContent = 'Не вдалося ввімкнути мікрофон'; }
+  };
+  document.addEventListener('keydown', function (e) {
+    var k = e.keyCode;
+    if (k === 461 || k === 8 || k === 27 || k === 10009) { e.preventDefault(); go(''); }
+  });
+  setTimeout(function () { try { btn.focus(); } catch (e) { } }, 100);
+})();
+</script>
+</body>
+</html>
