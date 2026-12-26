@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12261039';
+    var SUI_VERSION = '3.0.12261056';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -9511,6 +9511,12 @@
                     return;
                 }
                 var sys = Lampa.Storage.get('kg_player', askDef()) === 'system' && hasSystem();
+                // LG: «Системний LG» — програма «Фото та відео» грає лише торренти (TorrServer у домашній мережі); онлайн — у Каганці
+                if (!sys && Lampa.Platform.is('webos') && Lampa.Storage.get('kg_player', '') === 'system') {
+                    var torr = !!(data.torrent_hash || data.torrent) || /:8090\/|\/stream\b|torrserver/i.test(data.url || '');
+                    if (torr) sys = true;
+                    else Lampa.Noty.show('Онлайн-відео системний плеєр LG не відкриває — граю в Каганці');
+                }
                 // LG: «Звичайний» — вбудований плеєр Lampa як є, без обрізання чорних смуг
                 var plain = !sys && Lampa.Platform.is('webos') && Lampa.Storage.get('kg_player', '') === 'lampa';
                 NB.player = sys ? 'system' : plain ? 'lampa' : 'kaganets';
@@ -9553,7 +9559,7 @@
         playersHook();
         var c = Lampa.Storage.get('kg_player', '') + '';
         if (c && c !== 'kaganets' && c !== 'system' && c !== 'ask') Lampa.Storage.set('kg_player', 'kaganets');
-        if (Lampa.Platform.is('webos') && c && c !== 'kaganets' && c !== 'lampa') Lampa.Storage.set('kg_player', 'kaganets');   // LG: Каганець або звичайний Lampa
+        if (Lampa.Platform.is('webos') && c && c !== 'kaganets' && c !== 'lampa' && c !== 'system') Lampa.Storage.set('kg_player', 'kaganets');   // LG: Каганець, звичайний Lampa або системний (торренти)
         /* відео в Каганці не грає — пропонуємо системний плеєр (Android) */
         try {
             Lampa.PlayerVideo.listener.follow('error', function (ev) {
@@ -9579,8 +9585,8 @@
         } catch (e) { }
         Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_zoom', type: 'select', values: ZOOM_NAMES, 'default': 'auto' }, field: { name: 'Чорні смуги', description: 'Авто — фільми обрізаються під 2.39, серіали — як є; кнопка «Смуги» в плеєрі запам’ятовує вибір для кожного фільму окремо. Інше значення — для всіх відео' }, onChange: function () { NB.applied = ''; NB.luna = ''; nbApply(); } });
         if (!hasSystem()) {
-            var v1 = { kaganets: 'Каганець' }; if (Lampa.Platform.is('webos')) v1.lampa = 'Звичайний (Lampa)';
-            Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_player', type: 'select', values: v1, 'default': 'kaganets' }, field: { name: 'Плеєр', description: 'Каганець — вбудований плеєр без чорних смуг' + (Lampa.Platform.is('webos') ? '. Звичайний — той самий плеєр Lampa, але без обрізання смуг. Системний плеєр LG на цій прошивці не грає мережеве відео' : '') } });
+            var v1 = { kaganets: 'Каганець' }; if (Lampa.Platform.is('webos')) { v1.lampa = 'Звичайний (Lampa)'; v1.system = 'Системний LG (торренти)'; }
+            Lampa.SettingsApi.addParam({ component: 'player', param: { name: 'kg_player', type: 'select', values: v1, 'default': 'kaganets' }, field: { name: 'Плеєр', description: 'Каганець — вбудований плеєр без чорних смуг' + (Lampa.Platform.is('webos') ? '. Звичайний — той самий плеєр Lampa, але без обрізання смуг. Системний LG — плеєр телевізора (HDR/Dolby Vision), лише для торрентів; онлайн все одно грає в Каганці' : '') } });
         }
         if (hasSystem()) {
             var vals = { kaganets: 'Каганець', system: 'Системний' };
