@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12260709';
+    var SUI_VERSION = '3.0.12260718';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4755,9 +4755,27 @@
         return /^https?:$/.test(location.protocol);
     }
     function tvDictate() {
-        var back = location.origin + location.pathname;
-        Lampa.Noty.show('🎤 Відкриваю голосовий пошук…');
-        setTimeout(function () { location.href = 'https://crux1974.github.io/Lampa/tv/voice.html?lang=' + encodeURIComponent(srLang()) + '&back=' + encodeURIComponent(back); }, 150);
+        // голосова сторінка вбудована віконцем (iframe) — Каганець лишається на екрані, без перезавантаження
+        var src = 'https://crux1974.github.io/Lampa/tv/voice.html?embed=1&lang=' + encodeURIComponent(srLang());
+        var box = $('<div class="kg-tvmic"><iframe class="kg-tvmic__f" allow="microphone; autoplay" src="' + src + '"></iframe></div>');
+        if (!$('#kg-tvmic-css').length) $('head').append('<style id="kg-tvmic-css">.kg-tvmic{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center}.kg-tvmic__f{width:60vw;height:55vh;border:0;border-radius:1em;background:#14171d;box-shadow:0 0 3em rgba(0,0,0,.6)}</style>');
+        $('body').append(box);
+        var frame = box.find('iframe')[0], done = false;
+        var close = function (text) {
+            if (done) return; done = true;
+            window.removeEventListener('message', onMsg); window.removeEventListener('keydown', keys, true);
+            box.remove();
+            if (text) putSearch(text); else { try { Lampa.Controller.toggle('content'); } catch (x) { } }
+        };
+        var onMsg = function (e) { if (e && e.data && typeof e.data.kgq === 'string' && /github\.io$/.test(String(e.origin).replace(/^https?:\/\//, ''))) close(trim(e.data.kgq)); };
+        var keys = function (e) {   // поки віконце відкрите, Lampa не бачить натискань; «Назад» закриває
+            var k = e.keyCode; e.stopImmediatePropagation(); e.stopPropagation();
+            if (k === 461 || k === 8 || k === 27 || k === 10009) { e.preventDefault(); close(); }
+            else { try { frame.focus(); frame.contentWindow.focus(); } catch (x) { } }
+        };
+        window.addEventListener('message', onMsg); window.addEventListener('keydown', keys, true);
+        frame.onload = function () { try { frame.focus(); frame.contentWindow.focus(); } catch (x) { } };
+        setTimeout(function () { try { frame.focus(); } catch (x) { } }, 300);
         return true;
     }
     // повернулися з голосової сторінки: ?kgq=фраза → пошук
