@@ -68,7 +68,8 @@ try:
     locked = open("/var/lib/jmerge/locked").read().strip() == "1"
 except Exception:
     locked = False
-c["accsdb"]["enable"] = locked
+# Lampac лишається відкритим: чужих відсікає наш захист (Caddy + jmerge), бо Lampac упізнає пристрої інакше
+c["accsdb"]["enable"] = False
 
 # Filmix прибрано: старий запис «Filmix: свій вхід» — геть, модулі Filmix у Lampac вимкнені, токени стерті
 xu = next((u for u in users if (u.get("comment") or "") == "Filmix: свій вхід"), None)
