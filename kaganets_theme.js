@@ -104,6 +104,31 @@
         H + '.kg-nav__item.active::after{content:"";position:absolute;left:30%;right:30%;bottom:.05em;height:.18em;border-radius:.2em;background:' + Y + '}',
         H + '.kg-nav__item.focus,' + H + '.kg-nav__item:hover{background:' + Y + ';color:' + BG + ';box-shadow:0 0 1.2em ' + YG + '}',
         H + '.kg-nav__item.focus::after{display:none}',
+        // меню «Вітрина-мозаїка»: плитка на весь екран
+        H + '.kg-mosaic{position:fixed;left:0;top:0;right:0;bottom:0;z-index:80;background:rgba(5,8,15,.94);padding:2.2em 4em 2.6em;box-sizing:border-box;display:flex;flex-direction:column;opacity:0;visibility:hidden;transition:opacity .18s}',
+        H + '.kg-mosaic.on{opacity:1;visibility:visible}',
+        H + 'html.kg-mosaic-open .wrap__left{visibility:hidden!important}',
+        H + '.kg-mosaic__head{display:flex;align-items:center;margin-bottom:1.4em;font-family:' + HEAD + ';font-weight:700;font-size:1.3em;letter-spacing:.1em;color:' + Y + '}',
+        H + '.kg-mosaic__head i{display:block;width:1.5em;height:1.7em;margin-right:.5em;background:url("' + FLAME + '") center/contain no-repeat}',
+        H + '.kg-mosaic__head span{margin-left:auto;font-family:inherit;font-size:.6em;font-weight:400;letter-spacing:0;color:' + TX2 + '}',
+        H + '.kg-mosaic__grid{flex:1;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:1fr 1fr .62fr;gap:1em;min-height:0}',
+        H + '.kg-tile{position:relative;border-radius:1em;overflow:hidden;background:' + BG2 + ' center/cover no-repeat;color:' + TX + ';display:flex;flex-direction:column;justify-content:flex-end;padding:1em 1.1em;box-sizing:border-box;border:.18em solid transparent;transition:transform .15s,border-color .15s,box-shadow .15s;cursor:pointer}',
+        H + '.kg-tile::before{content:"";position:absolute;left:0;right:0;bottom:0;height:75%;background:linear-gradient(180deg,rgba(7,13,24,0),rgba(7,13,24,.92));pointer-events:none}',
+        H + '.kg-tile > *{position:relative}',
+        H + '.kg-tile--big{grid-row:span 2;grid-column:span 2;padding:1.6em}',
+        H + '.kg-tile__ico{position:absolute!important;left:1em;top:1em;width:2.2em;height:2.2em;color:' + Y + '}',
+        H + '.kg-tile__ico svg{width:100%;height:100%}',
+        H + '.kg-tile__name{font-family:' + HEAD + ';font-weight:700;font-size:1.25em;line-height:1.15}',
+        H + '.kg-tile--big .kg-tile__name{font-size:2.1em}',
+        H + '.kg-tile__sub{margin-top:.35em;font-size:.9em;color:' + TX2 + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        H + '.kg-tile--big .kg-tile__sub{font-size:1.1em;color:#c9d4ea}',
+        H + '.kg-tile--small{flex-direction:row;align-items:center;justify-content:flex-start;padding:.8em 1em}',
+        H + '.kg-tile--small::before{display:none}',
+        H + '.kg-tile--small .kg-tile__ico{position:static!important;width:1.8em;height:1.8em;margin-right:.7em;flex:none}',
+        H + '.kg-tile--small .kg-tile__name{font-size:1.05em}',
+        H + '.kg-tile.focus{border-color:' + Y + ';transform:scale(1.035);box-shadow:0 0 2em ' + YG + ';z-index:2}',
+        H + '.kg-tile--small.focus{background:' + Y + ';color:' + BG + '}',
+        H + '.kg-tile--small.focus .kg-tile__ico{color:' + BG + '}',
         // нова картка фільму: без постера зліва, кадр на весь екран, лого й інформація зліва
         H + '.full-start-new__left{display:none!important}',
         H + '.full-start-new__right{padding-left:1em!important}',
@@ -227,8 +252,151 @@
             li.src = u;
         });
     }
+    /* ---------- меню «Вітрина-мозаїка» ---------- */
+    var ICO = {
+        play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg>',
+        movie: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
+        tv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 3l4 4 4-4"/></svg>',
+        kid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0"/></svg>',
+        anime: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>',
+        heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/></svg>',
+        hist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
+        torrent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
+        rel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+        search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+        gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+        all: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'
+    };
+    // плитки: [дія, назва, іконка, розмір, запит TMDB для живого кадру]
+    var TILES = [
+        ['continue', 'Продовжити', 'play', 'big'],
+        ['movie', 'Фільми', 'movie', 'mid', 'trending/movie/week'],
+        ['tv', 'Серіали', 'tv', 'mid', 'trending/tv/week'],
+        ['cartoon', 'Мультфільми', 'kid', 'mid', 'discover/movie?with_genres=16&sort_by=popularity.desc'],
+        ['anime', 'Аніме', 'anime', 'mid', 'discover/tv?with_genres=16&with_original_language=ja&sort_by=popularity.desc'],
+        ['favorite', 'Вибране', 'heart', 'mid', 'fav'],
+        ['history', 'Історія', 'hist', 'mid', 'hist'],
+        ['mytorrents', 'Торренти', 'torrent', 'small'],
+        ['relise', 'Релізи', 'rel', 'small'],
+        ['search', 'Пошук', 'search', 'small'],
+        ['settings', 'Налаштування', 'gear', 'small'],
+        ['all', 'Усі розділи', 'all', 'small']
+    ];
+    var mosEl = null, mosOpen = false, mosLast = null, allowMenu = false, bgCache = {};
+    function lampaList(type) { try { return (Lampa.Favorite.get({ type: type }) || []).filter(function (c) { return c && c.id; }); } catch (e) { return []; } }
+    function cardName(c) { return c.title || c.name || c.original_title || c.original_name || ''; }
+    function setBg(tile, path) { if (path) tile.style.backgroundImage = 'url("' + img('w780', path) + '")'; }
+    function tmdbFirst(q, cb) {
+        if (bgCache[q] !== undefined) return cb(bgCache[q]);
+        var x = new XMLHttpRequest();
+        x.open('GET', tmdb(q + (q.indexOf('?') < 0 ? '?' : '&') + 'language=uk'), true);
+        x.timeout = 8000;
+        x.onload = function () { var r = null; try { r = (JSON.parse(x.responseText).results || []).filter(function (c) { return c.backdrop_path; })[0] || null; } catch (e) { } bgCache[q] = r; cb(r); };
+        x.onerror = x.ontimeout = function () { cb(null); };
+        x.send();
+    }
+    function fillTile(tile, t) {
+        var sub = tile.querySelector('.kg-tile__sub');
+        if (t[0] === 'continue') {
+            var h = lampaList('history')[0];
+            if (h) { setBg(tile, h.backdrop_path || h.poster_path); sub.textContent = cardName(h); tile.__card = h; }
+            else {
+                sub.textContent = 'Популярне сьогодні';
+                tmdbFirst('trending/all/day', function (c) { if (!c) return; setBg(tile, c.backdrop_path); sub.textContent = cardName(c); tile.__card = c; });
+            }
+            return;
+        }
+        if (t[4] === 'fav' || t[4] === 'hist') {
+            var l = lampaList(t[4] === 'fav' ? 'book' : 'history');
+            if (t[4] === 'fav' && !l.length) l = lampaList('like');
+            if (l.length) { setBg(tile, (l[t[4] === 'hist' ? 1 : 0] || l[0]).backdrop_path); sub.textContent = l.length + ' ' + (t[4] === 'fav' ? 'збережено' : 'переглянуто'); }
+            else sub.textContent = t[4] === 'fav' ? 'поки порожньо' : 'ще нічого';
+            return;
+        }
+        if (t[4]) tmdbFirst(t[4], function (c) { if (!c) return; setBg(tile, c.backdrop_path); sub.textContent = cardName(c); });
+    }
+    function buildMosaic() {
+        if (mosEl) return mosEl;
+        mosEl = document.createElement('div');
+        mosEl.className = 'kg-mosaic';
+        mosEl.innerHTML = '<div class="kg-mosaic__head"><i></i>КАГАНЕЦЬ<span>OK — відкрити · Назад — закрити</span></div><div class="kg-mosaic__grid"></div>';
+        var grid = mosEl.querySelector('.kg-mosaic__grid');
+        TILES.forEach(function (t) {
+            if (['continue', 'search', 'all'].indexOf(t[0]) < 0 && !menuItem(t[0])) return;
+            var d = document.createElement('div');
+            d.className = 'kg-tile kg-tile--' + t[3] + ' selector';
+            d.setAttribute('data-act', t[0]);
+            d.innerHTML = '<div class="kg-tile__ico">' + ICO[t[2]] + '</div><div class="kg-tile__name">' + t[1] + '</div>' + (t[3] !== 'small' ? '<div class="kg-tile__sub"></div>' : '');
+            d.__t = t;
+            var go = function () { mosAct(d); };
+            d.addEventListener('hover:enter', go);
+            d.addEventListener('click', go);
+            d.addEventListener('hover:focus', function () { mosLast = d; });
+            grid.appendChild(d);
+        });
+        document.body.appendChild(mosEl);
+        return mosEl;
+    }
+    function mosClose(toContent) {
+        if (!mosEl) return;
+        mosOpen = false;
+        mosEl.classList.remove('on');
+        document.documentElement.classList.remove('kg-mosaic-open');
+        if (toContent !== false) { try { Lampa.Controller.toggle('content'); } catch (e) { } }
+    }
+    function mosShow() {
+        buildMosaic();
+        [].forEach.call(mosEl.querySelectorAll('.kg-tile'), function (d) { if (d.__t[3] !== 'small') fillTile(d, d.__t); });
+        document.body.classList.remove('menu--open');
+        document.documentElement.classList.add('kg-mosaic-open');
+        mosEl.classList.add('on');
+        mosOpen = true;
+        var C = Lampa.Controller;
+        C.add('kg_mosaic', {
+            toggle: function () {
+                C.collectionSet(mosEl);
+                C.collectionFocus(mosLast && mosEl.contains(mosLast) ? mosLast : mosEl.querySelector('.kg-tile'), mosEl);
+            },
+            up: function () { if (Navigator.canmove('up')) Navigator.move('up'); },
+            down: function () { if (Navigator.canmove('down')) Navigator.move('down'); },
+            left: function () { if (Navigator.canmove('left')) Navigator.move('left'); },
+            right: function () { if (Navigator.canmove('right')) Navigator.move('right'); else mosClose(); },
+            back: function () { mosClose(); }
+        });
+        C.toggle('kg_mosaic');
+    }
+    function mosAct(d) {
+        var a = d.getAttribute('data-act');
+        if (a === 'all') { mosClose(false); allowMenu = true; try { Lampa.Controller.toggle('menu'); } catch (e) { } allowMenu = false; return; }
+        if (a === 'continue') {
+            var c = d.__card;
+            mosClose();
+            if (c) Lampa.Activity.push({ url: '', component: 'full', id: c.id, method: (c.name || c.first_air_date || c.media_type === 'tv') ? 'tv' : 'movie', card: c, source: c.source || 'tmdb' });
+            return;
+        }
+        if (a === 'search') {
+            mosClose();
+            var b = document.querySelector('.head .open--search');
+            try { if (b) $(b).trigger('hover:enter'); else if (Lampa.Search && Lampa.Search.open) Lampa.Search.open(); } catch (e) { }
+            return;
+        }
+        var mi = menuItem(a);
+        mosClose();
+        if (!mi) return;
+        if (TABS.some(function (t) { return t[0] === a; })) { setActive(a); navPending = a; }
+        try { $(mi).trigger('hover:enter'); } catch (e) { }
+    }
+    function mosaicInit() {
+        // коли Lampa відкриває бокове меню (стрілка вліво з краю), показуємо мозаїку замість нього
+        try {
+            Lampa.Controller.listener.follow('toggle', function (e) {
+                if (!e || e.name !== 'menu' || allowMenu || mosOpen || !wide()) return;
+                setTimeout(function () { try { if (Lampa.Controller.enabled().name === 'menu') mosShow(); } catch (x) { } }, 0);
+            });
+        } catch (e) { }
+    }
     /* ---------- верхня навігація ---------- */
-    var TABS = [['main', 'Головна'], ['movie', 'Фільми'], ['tv', 'Серіали'], ['cartoon', 'Мультфільми'], ['favorite', 'Вибране'], ['more', 'Ще']];
+    var TABS = [['main', 'Головна'], ['movie', 'Фільми'], ['tv', 'Серіали'], ['cartoon', 'Мультфільми'], ['favorite', 'Вибране'], ['more', 'Усе ▦']];
     var navEl = null, navCur = 'main', navPending = null;
     function menuItem(act) { return document.querySelector('.menu .menu__item[data-action="' + act + '"]'); }
     function setActive(id) {
@@ -236,7 +404,7 @@
         if (!navEl) return;
         [].forEach.call(navEl.querySelectorAll('.kg-nav__item'), function (e) { e.classList.toggle('active', e.getAttribute('data-id') === id); });
     }
-    function openMenu() { try { Lampa.Controller.toggle('menu'); } catch (e) { } }
+    function openMenu() { try { mosShow(); } catch (e) { } }
     function buildNav() {
         if (navEl && document.body.contains(navEl)) return true;
         var body = document.querySelector('.head__body'), acts = body && body.querySelector('.head__actions');
@@ -313,5 +481,5 @@
     }
     inject();
     heroInit();
-    var w = setInterval(function () { if (window.Lampa && Lampa.Listener) { clearInterval(w); if (wide()) { try { navInit(); } catch (e) { } } } }, 300);
+    var w = setInterval(function () { if (window.Lampa && Lampa.Listener) { clearInterval(w); if (wide()) { try { navInit(); } catch (e) { } try { mosaicInit(); } catch (e) { } } } }, 300);
 })();
