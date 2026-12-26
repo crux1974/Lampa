@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12260652';
+    var SUI_VERSION = '3.0.12260709';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4847,6 +4847,15 @@
         return true;
     }
     // натискання мікрофона в пошуку — наш надійний диктант (текст одразу в рядок, без «…», пошук запускається сам)
+    // ТВ у браузері: OK на клавіші 🎤 клавіатури пошуку → голосова сторінка (Lampa обробляє цю клавішу сама, без кліку)
+    window.addEventListener('keydown', function (e) {
+        if (e.keyCode !== 13) return;
+        try { if (!onTV() || !tvSR() || !tvBrowser()) return; } catch (x) { return; }
+        var f = document.querySelector('.simple-keyboard .focus[data-skbtn="{mic}"], .simple-keyboard .focus[data-skbtn="{MIC}"], .simple-keyboard-mic.focus, .focus .simple-keyboard-mic');
+        if (!f) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        aiDictate();
+    }, true);
     function aiMicHook() {
         $('.simple-keyboard [data-skbtn="{mic}"], .simple-keyboard [data-skbtn="{MIC}"], .simple-keyboard-mic').each(function () {
             if (this.__suiMic) return; this.__suiMic = true;
