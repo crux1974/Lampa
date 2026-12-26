@@ -672,67 +672,6 @@ def tracker_health():
     return out
 
 
-# ---------- Розумний пошук через Claude (ключ Anthropic лише на сервері) ----------
-CLAUDE_KEY_FILE = os.environ.get("CLAUDE_KEY_FILE", "/var/lib/jmerge/anthropic.key")
-CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-haiku-5-5")
-_claude_cache = {}
-
-
-def claude_key():
-    try:
-        with open(CLAUDE_KEY_FILE, encoding="utf-8") as f:
-            return f.read().strip()
-    except Exception:
-        return ""
-
-
-def claude_ask(q):
-    key = claude_key()
-    if not key:
-        return 503, {"ok": False, "msg": "На сервері немає ключа Claude"}
-    q = re.sub(r"\s+", " ", q).strip()[:300]
-    if len(q) < 2:
-        return 200, {"ok": False, "msg": "Порожній запит"}
-    hit = _claude_cache.get(q.lower())
-    if hit and time.time() - hit[0] < 3600:
-        return 200, {"ok": True, "items": hit[1], "cached": True}
-    prompt = ("You are a film and TV recommendation engine for a home media player. "
-              "The user writes in Ukrainian, Russian, Polish or English. Request: «" + q + "».\n"
-              'Return ONLY JSON of the form {"items":[{"title":"original title","year":2014,"type":"movie"}]} — '
-              "ALWAYS return 15 to 18 REAL, existing films or series, best match first — never fewer than 12. "
-              'type is "movie" or "tv". If the user describes or names one specific film, put that film first and fill the rest with the most similar films. '
-              'If the user asks for series, return only "tv". No comments, no markdown.')
-    body = json.dumps({"model": CLAUDE_MODEL, "max_tokens": 1500,
-                       "messages": [{"role": "user", "content": prompt}]}).encode("utf-8")
-    req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, method="POST", headers={
-        "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=40) as r:
-            d = json.loads(r.read().decode("utf-8", "replace"))
-    except urllib.error.HTTPError as e:
-        msg = ""
-        try:
-            msg = json.loads(e.read().decode("utf-8", "replace")).get("error", {}).get("message", "")
-        except Exception:
-            pass
-        return 200, {"ok": False, "code": e.code, "msg": "Claude: помилка %s %s" % (e.code, msg[:120])}
-    except Exception as e:
-        return 200, {"ok": False, "msg": "Claude не відповів: %s" % str(e)[:80]}
-    txt = "".join(c.get("text", "") for c in (d.get("content") or []) if c.get("type") == "text")
-    items = []
-    try:
-        m = re.search(r"\{[\s\S]*\}|\[[\s\S]*\]", txt)
-        o = json.loads(m.group(0) if m else txt)
-        items = o if isinstance(o, list) else (o.get("items") or [])
-    except Exception:
-        pass
-    items = [i for i in items if isinstance(i, dict) and i.get("title")][:24]
-    if not items:
-        return 200, {"ok": False, "msg": "Claude не дав списку — сформулюйте інакше"}
-    _claude_cache[q.lower()] = (time.time(), items)
-    return 200, {"ok": True, "items": items}
-
-
 def btih(item):
     m = BTIH.search(item.get("MagnetUri") or "")
     return m.group(1).lower() if m else None
@@ -1897,15 +1836,6 @@ class Handler(BaseHTTPRequestHandler):
             # тестова сторінка мікрофона з GitHub Pages, але на адресі kaganets.pp.ua (перевірка, чи LG дає мікрофон цьому сайту)
             st, _, body = fetch("https://crux1974.github.io/Lampa/tv/mic.html?t=%d" % int(__import__("time").time()), {"Accept-Encoding": "identity"}, 15)
             return self.reply(200 if st == 200 else 502, body or b"no page", "text/html; charset=utf-8")
-        if self.path.startswith("/jm/claude"):
-            # лише адміни (ключ платний); ping — чи доступний Claude цьому пристрою
-            me = (params.get("box_mac") or [""])[0].strip().lower()
-            if not me or me not in owners_list():
-                return self.reply(403, b'{"ok":false,"ready":false}', "application/json")
-            if (params.get("ping") or [""])[0]:
-                return self.reply(200, json.dumps({"ok": True, "ready": bool(claude_key())}).encode("utf-8"), "application/json")
-            code, res = claude_ask((params.get("q") or [""])[0])
-            return self.reply(code, json.dumps(res, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
         if self.path.startswith("/jm/health"):
             return self.reply(200, json.dumps(tracker_health()).encode("utf-8"), "application/json; charset=utf-8")
         if self.path.startswith("/jm/owners"):

@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12260754';
+    var SUI_VERSION = '3.0.12260846';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4319,24 +4319,6 @@
     var AI_BASE = 'https://generativelanguage.googleapis.com/v1beta/';
     var AI_ICON = '<svg viewBox="0 0 24 24" fill="none"><circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M10 6.2l.9 2.2 2.2.9-2.2.9-.9 2.2-.9-2.2-2.2-.9 2.2-.9z" fill="currentColor"/></svg>';
     function aiKey() { return trim(S('ai_key', '')); }
-    /* Claude на сервері Каганця (ключ Anthropic лише там, тільки для адмінів): якщо доступний — розумний пошук іде через нього */
-    var CLAUDE = { ok: false, asked: false };
-    function kgDev() { try { return localStorage.getItem('kg_fx_dev') || ''; } catch (e) { return ''; } }
-    function claudePing() {
-        if (CLAUDE.asked) return; CLAUDE.asked = true;
-        try {
-            var x = new XMLHttpRequest(); x.open('GET', '/jm/claude?ping=1&box_mac=' + encodeURIComponent(kgDev()), true); x.timeout = 10000;
-            x.onload = function () { try { CLAUDE.ok = !!JSON.parse(x.responseText).ready; } catch (e) { } };
-            x.send();
-        } catch (e) { }
-    }
-    function aiReady() { return !!(CLAUDE.ok || aiKey()); }
-    function claudeAsk(q, ok, fail) {
-        var x = new XMLHttpRequest(); x.open('GET', '/jm/claude?box_mac=' + encodeURIComponent(kgDev()) + '&q=' + encodeURIComponent(q), true); x.timeout = 45000;
-        x.onload = function () { var d = {}; try { d = JSON.parse(x.responseText); } catch (e) { } if (d.ok && d.items && d.items.length) ok(d.items.slice(0, 24)); else fail(d.msg || ('Claude: помилка ' + x.status)); };
-        x.onerror = function () { fail('Немає зв’язку з сервером'); }; x.ontimeout = function () { fail('Claude не встиг відповісти'); };
-        x.send();
-    }
     /* Ключ Gemini з телефона: код на телевізорі → kaganets.pp.ua/jm/ai → ключ на сервері → телевізор забирає сам */
     function aiPhone() {
         var timer = null, box = $('<div style="padding:1em 1.2em;text-align:center"><div style="opacity:.6">Отримую код…</div></div>');
@@ -4440,13 +4422,6 @@
         send(true);
     }
     function aiAsk(q, ok, fail) {
-        if (CLAUDE.ok) {
-            try { if (document.getElementById('sui-ai-status')) aiStatus(q, 'Питаю Claude…'); } catch (e) { }
-            return claudeAsk(q, ok, function (m) { if (aiKey()) aiAskGemini(q, ok, fail); else fail(m); });
-        }
-        aiAskGemini(q, ok, fail);
-    }
-    function aiAskGemini(q, ok, fail) {
         if (!aiKey()) return fail('Вкажіть ключ Gemini: Стильний інтерфейс → 4. Розумний пошук');
         aiModels(function (models) {
             var i = 0, discovered = false, retried = false, lastErr = '', finished = false, running = 0, t0 = Date.now();
@@ -4556,7 +4531,7 @@
         var ck = q.toLowerCase();
         var c = cacheGet('sui_ai', ck, 7 * 864e5);
         if (c && c.length) return ok(c);
-        if (!quiet) aiStatus(q, CLAUDE.ok ? 'Питаю Claude…' : 'Питаю нейромережу Gemini…');
+        if (!quiet) aiStatus(q, 'Питаю нейромережу Gemini…');
         aiAsk(q, function (arr) {
             if (!quiet) aiStatus(q, 'Нейромережа запропонувала ' + arr.length + ' — шукаю постери в базі TMDB…');
             var out = new Array(arr.length), left = arr.length, k = 0, run = 0;
@@ -4639,7 +4614,7 @@
         aiInput('integrate');
     }
     function aiStart() {
-        if (!aiReady()) {
+        if (!aiKey()) {
             Lampa.Noty.show('Спершу вкажіть ключ Gemini: Стильний інтерфейс → 4. Розумний пошук');
             return open(AI);
         }
@@ -4693,7 +4668,7 @@
                 var q = trim(decodeURIComponent(params.query || ''));
                 var my = ++aiSeq;
                 src.params.nofound = 'Нічого не знайдено — опишіть інакше';
-                if (!aiReady()) { src.params.nofound = 'Вкажіть ключ Gemini: Стильний інтерфейс → 4. Розумний пошук'; return oncomplite([]); }
+                if (!aiKey()) { src.params.nofound = 'Вкажіть ключ Gemini: Стильний інтерфейс → 4. Розумний пошук'; return oncomplite([]); }
                 if (q.length < 4) return oncomplite([]);
                 aiSearch(q, function (res) {
                     if (my !== aiSeq) return;   // поки шукали, запит змінився
@@ -5029,7 +5004,6 @@
         } catch (e) { console.log('SUI back search', e); }
     }
     function aiInit() {
-        claudePing();
         try { Lampa.Component.add('sui_ai_results', aiComponent); } catch (e) { console.log('SUI ai', e); }
         try { if (Lampa.Search && Lampa.Search.addSource && !window.__sui_ai_src) { window.__sui_ai_src = aiSource(); Lampa.Search.addSource(window.__sui_ai_src); } } catch (e) { console.log('SUI ai source', e); }
         aiBackToSearch();
