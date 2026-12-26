@@ -1,0 +1,485 @@
+/* Каганець — тема «Каганець» для Lampa (власний, без чужого коду).
+ * Тема — це новий інтерфейс, а не лише кольори: панель меню з вогником, банер на головній,
+ * картка фільму з лого на весь екран. Вмикається: Стильний інтерфейс → «Теми й стилі» → «Тема Каганець».
+ * Синьо-жовта гама іконки «КАГАНЕЦЬ UA»: глибокий темно-синій фон, вогняно-жовтий акцент,
+ * м'яке жовте сяйво навколо вибраного, кнопки-пігулки, заокруглені постери.
+ * Повернутися до звичайної Lampa: «Теми й стилі» → «Стандартна Lampa». */
+(function () {
+    'use strict';
+    if (window.__kg_theme) return;
+    window.__kg_theme = true;
+
+    var H = 'html.kg-theme ';
+    var BG = '#0a1220', BG2 = '#101a2e', PANEL = '#070d18';
+    var Y = '#ffc72c', YL = '#ffd75e', YG = 'rgba(255,199,44,.55)', YS = 'rgba(255,199,44,.16)';
+    var TX = '#eef3ff', TX2 = '#9fb0cc';
+    var HEAD = '"Unbounded","Manrope",sans-serif';
+
+    var css = [
+        // фон усього застосунку
+        H + 'body{background:' + BG + '!important;color:' + TX + '}',
+        H + '.background{background:' + BG + '!important}',
+        H + '.background::after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(10,18,32,.86),rgba(10,18,32,.96))}',
+        'html.kg-theme body,html.kg-theme body.ls-on{--ls-accent:' + Y + '!important}',
+        H + '.head{background:linear-gradient(180deg,rgba(7,13,24,.85) 0,rgba(7,13,24,.35) 60%,rgba(7,13,24,0) 100%)!important}',
+        H + 'body .head .head__time-now,' + H + '.ls-hclock__time{color:' + TX + '!important;font-family:' + HEAD + '!important}',
+        H + 'body .head .head__time-date,' + H + 'body .head .head__time-week,' + H + '.ls-hclock__date,' + H + '.ls-hclock__week{color:' + TX2 + '!important}',
+        H + '.head__time,' + H + '.ls-hclock{text-shadow:0 .1em .4em rgba(0,0,0,.7)}',
+        H + '.head__action.focus,' + H + '.head__action.hover{background:' + Y + '!important;color:' + BG + '!important}',
+
+        // ліве меню — темна панель, вибраний пункт з жовтою рискою
+        H + '.menu{background:linear-gradient(90deg,' + PANEL + ' 75%,rgba(7,13,24,.9))!important}',
+        H + '.menu__item{border-radius:.8em!important;color:' + TX2 + '!important}',
+        H + '.menu__item.focus,' + H + '.menu__item.traverse,' + H + '.menu__item.hover{background:' + YS + '!important;color:' + YL + '!important;box-shadow:inset .2em 0 0 ' + Y + '!important}',
+        H + '.menu__item.focus .menu__ico,' + H + '.menu__item.traverse .menu__ico{color:' + Y + '!important}',
+        H + '.menu__item.active{color:' + TX + '!important}',
+        H + 'body.menu--open .wrap__left{border-right:1px solid rgba(255,199,44,.18)}',
+
+        // заголовки рядів
+        H + '.items-line__title{font-family:' + HEAD + '!important;font-weight:500!important;color:#fff!important;letter-spacing:.01em}',
+        H + '.items-line__more{color:' + TX2 + '!important}',
+        H + '.items-line__more.focus{background:' + Y + '!important;color:' + BG + '!important}',
+
+        // постери: заокруглені, жовте сяйво на фокусі
+        H + '.card__view{border-radius:1em!important}',
+        H + '.card__img{border-radius:1em!important}',
+        H + '.card.focus .card__view::after,' + H + '.card.hover .card__view::after{border:.22em solid ' + Y + '!important;border-radius:1.15em!important;box-shadow:0 0 1.4em ' + YG + '!important}',
+        H + '.card__title{color:' + TX + '!important}',
+        H + '.card.focus .card__title{color:#fff!important}',
+        H + '.card__age{color:' + TX2 + '!important}',
+
+        // меню вибору, налаштування, кнопки
+        H + '.selectbox__content,' + H + '.settings__content,' + H + '.modal__content{background:' + BG2 + '!important}',
+        H + '.selectbox-item.focus,' + H + '.settings-folder.focus,' + H + '.settings-param.focus,' + H + '.simple-button.focus,' + H + '.selector.focus.simple-button{background:' + Y + '!important;color:' + BG + '!important}',
+        H + '.selectbox-item.focus *,' + H + '.settings-folder.focus *,' + H + '.settings-param.focus *{color:' + BG + '!important}',
+        H + '.simple-button{border-radius:2em!important}',
+
+        // сторінка фільму: кадр із синім затемненням зліва
+        H + '.full-start__background{filter:brightness(.7) saturate(.85)}',
+        H + '.full-start-new{background:linear-gradient(90deg,rgba(10,18,32,.96) 0,rgba(10,18,32,.8) 35%,rgba(10,18,32,.2) 75%,transparent)!important}',
+        H + '.full-start__background{-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 25%,#000 60%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 25%,#000 60%)}',
+        H + '.full-start-new__title{font-family:' + HEAD + '!important;color:#fff!important}',
+        H + '.full-start-new__head,' + H + '.full-start-new__tagline{color:' + TX2 + '!important}',
+        H + '.full-descr__text{color:#c9d4ea!important}',
+
+        // кнопки «Онлайн / Торренти / …» — пігулки; вибрана — жовта зі сяйвом
+        H + '.full-start-new__buttons .full-start__button{border-radius:2em!important;background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.18)!important;color:' + TX + '!important}',
+        H + '.full-start-new__buttons .full-start__button.focus,' + H + '.full-start-new__buttons .full-start__button:hover{background:' + Y + '!important;border-color:' + Y + '!important;color:' + BG + '!important;box-shadow:0 0 0 .25em rgba(255,199,44,.25),0 .5em 1.8em ' + YG + '!important}',
+        H + '.full-start-new__buttons .full-start__button.focus svg{color:' + BG + '!important}',
+
+        // вкладки й теги під описом
+        H + '.full-descr__tag{border-radius:2em!important;background:rgba(255,255,255,.06)!important}',
+        H + '.full-descr__tag.focus{background:' + Y + '!important;color:' + BG + '!important}',
+        H + '.full-person.focus .full-person__photo{box-shadow:0 0 0 .2em ' + Y + ',0 0 1.2em ' + YG + '!important}',
+
+        // торренти / онлайн-список
+        H + '.torrent-item.focus::after,' + H + '.online.focus::after,' + H + '.online-prestige.focus::after{border-color:' + Y + '!important;box-shadow:0 0 1em ' + YG + '!important}',
+        H + '.torrent-item,' + H + '.online-prestige{border-radius:1em!important}',
+
+        // клавіатура пошуку
+        H + '.simple-keyboard .hg-button.focus{background:' + Y + '!important;color:' + BG + '!important}',
+        H + '.search-source.active{background:' + Y + '!important;color:' + BG + '!important}',
+
+        // повзунки прокрутки й дрібниці
+        H + '.navigation-tabs__button.focus,' + H + '.tabs__button.focus{background:' + Y + '!important;color:' + BG + '!important}',
+        H + '.player-panel .button.focus{background:' + Y + '!important;color:' + BG + '!important}'
+    ].join('\n');
+
+    var FLAME = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23ff9f1a'/%3E%3Cstop offset='1' stop-color='%23ffd75e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M32 4c3 10 14 16 14 30a14 14 0 0 1-28 0c0-7 4-12 7-15 0 5 2 8 5 9-2-9 0-17 2-24z'/%3E%3Cpath fill='%230a1220' opacity='.55' d='M32 30c2 5 7 7 7 13a7 7 0 0 1-14 0c0-4 3-7 5-8 0 3 1 4 2 5 0-4 0-7 0-10z'/%3E%3Cpath fill='%23ffc72c' d='M14 50h36l-4 8H18z'/%3E%3C/svg%3E";
+    // тонка панель іконок — лише на широкому екрані (телевізор, планшет горизонтально); на телефоні меню як було
+    var WIDE = '@media (min-width: 1000px) and (orientation: landscape)';
+    var wideCss = WIDE + '{\n' + [
+        // ліве меню Lampa сховане; відкривається лише через «Ще» поверх екрана
+        H + '.wrap__left{position:fixed!important;left:0;top:0;bottom:0;z-index:60;background:' + PANEL + '!important;box-shadow:1em 0 3em rgba(0,0,0,.6);margin-left:0!important;width:15em!important;transform:translateX(-105%)!important;transition:transform .2s}',
+        H + 'body.menu--open .wrap__left{transform:none!important;visibility:visible!important}',
+        H + 'body.menu--open .wrap__content{transform:none!important}',
+        // верхня навігація як в онлайн-кінотеатрі
+        H + '.head__title,' + H + '.head__menu-icon,' + H + '.head__action.full--screen,' + H + '.ls-hclock__date{display:none!important}',
+        H + '.head__actions .head__action{margin-left:.35em!important;margin-right:.35em!important}',
+        H + '.kg-nav{display:flex;align-items:center;flex:1 1 auto;min-width:0;margin:0 1em 0 1.2em;overflow:hidden}',
+        H + '.kg-nav__logo{display:flex;align-items:center;flex:none;margin-right:.9em;font-family:' + HEAD + ';font-weight:700;font-size:1.05em;letter-spacing:.1em;color:' + Y + '}',
+        H + '.kg-nav__logo i{display:block;width:1.7em;height:1.9em;margin-right:.45em;background:url("' + FLAME + '") center/contain no-repeat}',
+        H + '.kg-nav__item{flex:none;position:relative;padding:.4em .68em;margin-right:.1em;border-radius:2em;font-size:1em;font-weight:600;color:' + TX2 + ';white-space:nowrap;cursor:pointer}',
+        H + '.kg-nav__item.active{color:#fff}',
+        H + '.kg-nav__item.active::after{content:"";position:absolute;left:30%;right:30%;bottom:.05em;height:.18em;border-radius:.2em;background:' + Y + '}',
+        H + '.kg-nav__item.focus,' + H + '.kg-nav__item:hover{background:' + Y + ';color:' + BG + ';box-shadow:0 0 1.2em ' + YG + '}',
+        H + '.kg-nav__item.focus::after{display:none}',
+        // меню «Вітрина-мозаїка»: плитка на весь екран
+        H + '.kg-mosaic{position:fixed;left:0;top:0;right:0;bottom:0;z-index:80;background:rgba(5,8,15,.94);padding:2.2em 4em 2.6em;box-sizing:border-box;display:flex;flex-direction:column;opacity:0;visibility:hidden;transition:opacity .18s}',
+        H + '.kg-mosaic.on{opacity:1;visibility:visible}',
+        H + 'html.kg-mosaic-open .wrap__left{visibility:hidden!important}',
+        H + '.kg-mosaic__head{display:flex;align-items:center;margin-bottom:1.4em;font-family:' + HEAD + ';font-weight:700;font-size:1.3em;letter-spacing:.1em;color:' + Y + '}',
+        H + '.kg-mosaic__head i{display:block;width:1.5em;height:1.7em;margin-right:.5em;background:url("' + FLAME + '") center/contain no-repeat}',
+        H + '.kg-mosaic__head span{margin-left:auto;font-family:inherit;font-size:.6em;font-weight:400;letter-spacing:0;color:' + TX2 + '}',
+        H + '.kg-mosaic__grid{flex:1;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:1fr 1fr .62fr;gap:1em;min-height:0}',
+        H + '.kg-tile{position:relative;border-radius:1em;overflow:hidden;background:' + BG2 + ' center/cover no-repeat;color:' + TX + ';display:flex;flex-direction:column;justify-content:flex-end;padding:1em 1.1em;box-sizing:border-box;border:.18em solid transparent;transition:transform .15s,border-color .15s,box-shadow .15s;cursor:pointer}',
+        H + '.kg-tile::before{content:"";position:absolute;left:0;right:0;bottom:0;height:75%;background:linear-gradient(180deg,rgba(7,13,24,0),rgba(7,13,24,.92));pointer-events:none}',
+        H + '.kg-tile > *{position:relative}',
+        H + '.kg-tile--big{grid-row:span 2;grid-column:span 2;padding:1.6em}',
+        H + '.kg-tile__ico{position:absolute!important;left:1em;top:1em;width:2.2em;height:2.2em;color:' + Y + '}',
+        H + '.kg-tile__ico svg{width:100%;height:100%}',
+        H + '.kg-tile__name{font-family:' + HEAD + ';font-weight:700;font-size:1.25em;line-height:1.15}',
+        H + '.kg-tile--big .kg-tile__name{font-size:2.1em}',
+        H + '.kg-tile__sub{margin-top:.35em;font-size:.9em;color:' + TX2 + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        H + '.kg-tile--big .kg-tile__sub{font-size:1.1em;color:#c9d4ea}',
+        H + '.kg-tile--small{flex-direction:row;align-items:center;justify-content:flex-start;padding:.8em 1em}',
+        H + '.kg-tile--small::before{display:none}',
+        H + '.kg-tile--small .kg-tile__ico{position:static!important;width:1.8em;height:1.8em;margin-right:.7em;flex:none}',
+        H + '.kg-tile--small .kg-tile__name{font-size:1.05em}',
+        H + '.kg-tile.focus{border-color:' + Y + ';transform:scale(1.035);box-shadow:0 0 2em ' + YG + ';z-index:2}',
+        H + '.kg-tile--small.focus{background:' + Y + ';color:' + BG + '}',
+        H + '.kg-tile--small.focus .kg-tile__ico{color:' + BG + '}',
+        // нова картка фільму: без постера зліва, кадр на весь екран, лого й інформація зліва
+        H + '.full-start-new__left{display:none!important}',
+        H + '.full-start-new__right{padding-left:1em!important}',
+        H + '.full-start-new__reactions{display:none!important}',
+        H + '.full-start-new__rate-line,' + H + '.sui-rates{margin-bottom:.6em!important}',
+        H + '.full-start-new__head{font-family:' + HEAD + ';letter-spacing:.02em}',
+        H + '.full-start__pg,' + H + '.full-start__status{border-radius:.5em!important}',
+        H + '.full-start-new__details > div > div{display:inline-flex!important;flex-wrap:wrap;gap:.4em;margin-right:.6em}',
+
+        // вогник угорі панелі; у відкритому меню — з написом
+        H + 'body.menu--open .wrap__left .menu::before{content:"КАГАНЕЦЬ";display:block;height:3em;margin:.4em .5em 1em;background:url("' + FLAME + '") .9em center/2.6em no-repeat;background-position:.9em center;padding-left:4.1em;line-height:3em;font-family:' + HEAD + ';font-weight:700;font-size:1.05em;letter-spacing:.08em;color:' + Y + '}',
+
+        // банер на головній: великий кадр вибраного фільму, лого, рейтинг, опис
+        H + '.activity.kg-hero-on > .activity__body{box-sizing:border-box}',
+        H + '.activity.kg-hero-on .card__title,' + H + '.activity.kg-hero-on .card__age{display:none!important}',
+        H + '.kg-hero{position:absolute;left:0;right:0;height:56vh;z-index:0;pointer-events:none;overflow:hidden}',
+        H + '.activity.kg-hero-on > .activity__body{position:relative;z-index:1}',
+        H + '.activity:not(.activity--active) .kg-hero{visibility:hidden}',
+        H + '.kg-hero__bg{position:absolute;right:0;top:0;width:72%;height:100%;background:center 20%/cover no-repeat;opacity:0;transition:opacity .45s;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 38%),linear-gradient(180deg,#000 55%,transparent);mask-image:linear-gradient(90deg,transparent 0,#000 38%);}',
+        H + '.kg-hero__bg.on{opacity:1}',
+        H + '.kg-hero__shade{position:absolute;left:0;right:0;bottom:0;height:45%;background:linear-gradient(180deg,rgba(10,18,32,0),' + BG + ')}',
+        H + '.kg-hero__info{position:absolute;left:3em;bottom:1.4em;width:44%;color:' + TX + '}',
+        H + '.kg-hero__label{display:inline-block;font-family:' + HEAD + ';font-size:.85em;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:' + Y + ';margin-bottom:.45em}',
+        H + '.kg-hero__label::before{content:"";display:inline-block;width:1em;height:1em;margin-right:.45em;vertical-align:-.12em;background:url("' + FLAME + '") center/contain no-repeat}',
+        H + '.kg-hero__logo{display:block;max-width:70%;max-height:5em;margin-bottom:.5em;filter:drop-shadow(0 .2em .6em rgba(0,0,0,.6))}',
+        H + '.kg-hero__title{font-family:' + HEAD + ';font-size:2.4em;font-weight:700;line-height:1.1;margin-bottom:.35em;text-shadow:0 .1em .5em rgba(0,0,0,.6)}',
+        H + '.kg-hero__meta{display:flex;flex-wrap:wrap;gap:.5em;align-items:center;margin-bottom:.55em;font-size:1em}',
+        H + '.kg-hero__chip{padding:.2em .65em;border-radius:.5em;background:rgba(255,255,255,.1);color:' + TX + '}',
+        H + '.kg-hero__chip--r{background:' + Y + ';color:' + BG + ';font-weight:700}',
+        H + '.kg-hero__descr{font-size:1em;line-height:1.45;color:#c9d4ea;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+    ].join('\n') + '\n}';
+
+    /* ---------- банер на головній ---------- */
+    function wide() { return window.innerWidth >= 1000 && window.innerWidth > window.innerHeight; }
+    function isHome(act) {
+        if (!act) return false;
+        if (act.classList.contains('kg-svityt')) return true;
+        try { var a = Lampa.Activity.active(); return a && a.component === 'main' && a.activity && a.activity.render()[0] === act; } catch (e) { return false; }
+    }
+    function tmdb(path) {
+        var key = '';
+        try { key = Lampa.Storage.get('interface_mod_new_tmdb_api_key', '') || (Lampa.TMDB && Lampa.TMDB.key ? Lampa.TMDB.key() : ''); } catch (e) { }
+        var u = path + (path.indexOf('?') < 0 ? '?' : '&') + 'api_key=' + key;
+        try { if (Lampa.TMDB && Lampa.TMDB.api) return Lampa.TMDB.api(u); } catch (e) { }
+        return 'https://api.themoviedb.org/3/' + u;
+    }
+    function img(size, path) {
+        var u = 'https://image.tmdb.org/t/p/' + size + path;
+        try { if (Lampa.TMDB && Lampa.TMDB.image) u = Lampa.TMDB.image('/t/p/' + size + path); } catch (e) { }
+        return u;
+    }
+    var logoCache = {};
+    function logo(d, cb) {
+        var tv = !!(d.name || d.first_air_date || d.media_type === 'tv'), k = (tv ? 'tv' : 'movie') + d.id;
+        if (k in logoCache) return cb(logoCache[k]);
+        var x = new XMLHttpRequest();
+        x.open('GET', tmdb((tv ? 'tv/' : 'movie/') + d.id + '/images?include_image_language=uk,en,null'), true);
+        x.timeout = 8000;
+        x.onload = function () {
+            var arr = [], pick = null;
+            try { arr = JSON.parse(x.responseText).logos || []; } catch (e) { }
+            ['uk', 'en', null].some(function (l) { for (var i = 0; i < arr.length; i++) if (arr[i].iso_639_1 === l) { pick = arr[i]; return true; } return false; });
+            logoCache[k] = pick ? img('w500', pick.file_path.replace(/\.svg$/, '.png')) : '';
+            cb(logoCache[k]);
+        };
+        x.onerror = x.ontimeout = function () { logoCache[k] = ''; cb(''); };
+        x.send();
+    }
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function ensureHero(act) {
+        var h = act.querySelector(':scope > .kg-hero');
+        if (h) return h;
+        h = document.createElement('div');
+        h.className = 'kg-hero';
+        h.innerHTML = '<div class="kg-hero__bg"></div><div class="kg-hero__shade"></div><div class="kg-hero__info"></div>';
+        act.insertBefore(h, act.firstChild);
+        act.classList.add('kg-hero-on');
+        placeHero(act, h);
+        setTimeout(function () { placeHero(act, h); try { Lampa.Layer.update(); } catch (e) { } }, 300);
+        try { Lampa.Layer.update(); } catch (e) { }
+        return h;
+    }
+    // банер займає все, що лишається над першим рядом, щоб ряд з постерами влазив повністю
+    function placeHero(act, h) {
+        var t = act.getBoundingClientRect().top, ih = window.innerHeight;
+        var line = act.querySelector('.items-line'), L = line ? line.offsetHeight : ih * 0.45;
+        var pad = Math.max(ih * 0.2, Math.min(ih * 0.44, ih - t - L - ih * 0.015));
+        var body = act.querySelector(':scope > .activity__body');
+        if (body) body.style.paddingTop = Math.round(pad) + 'px';
+        h.style.top = (-t) + 'px';
+        h.style.height = Math.round(t + pad) + 'px';
+    }
+    var heroTimer = null, heroCur = 0;
+    function showHero(act, card) {
+        var d = card.card_data;
+        if (!d || !d.id || d.gender !== undefined || !(d.backdrop_path || d.poster_path)) return;
+        var h = ensureHero(act);
+        if (h.__cur === d.id) return;
+        h.__cur = heroCur = d.id;
+        var line = card.closest('.items-line'), lt = line && line.querySelector('.items-line__title');
+        var label = lt ? lt.textContent.replace(/^[^A-Za-zА-Яа-яІіЇїЄєҐґ0-9]+/, '').trim() : 'Вогник дня';
+        var title = d.title || d.name || d.original_title || d.original_name || '';
+        var year = String(d.release_date || d.first_air_date || '').slice(0, 4);
+        var tv = !!(d.name || d.first_air_date || d.media_type === 'tv');
+        var r = parseFloat(d.vote_average) || 0;
+        var info = h.querySelector('.kg-hero__info'), bg = h.querySelector('.kg-hero__bg');
+        info.innerHTML = '<div class="kg-hero__label">' + esc(label) + '</div>' +
+            '<div class="kg-hero__name"><div class="kg-hero__title">' + esc(title) + '</div></div>' +
+            '<div class="kg-hero__meta">' + (r ? '<span class="kg-hero__chip kg-hero__chip--r">★ ' + r.toFixed(1).replace('.', ',') + '</span>' : '') +
+            (year ? '<span class="kg-hero__chip">' + year + '</span>' : '') + '<span class="kg-hero__chip">' + (tv ? 'Серіал' : 'Фільм') + '</span></div>' +
+            (d.overview ? '<div class="kg-hero__descr">' + esc(d.overview) + '</div>' : '');
+        bg.classList.remove('on');
+        var src = img('w1280', d.backdrop_path || d.poster_path), id = d.id;
+        var pic = new Image();
+        pic.onload = function () { if (heroCur !== id) return; bg.style.backgroundImage = 'url("' + src + '")'; bg.classList.add('on'); };
+        pic.src = src;
+        logo(d, function (u) {
+            if (!u || heroCur !== id) return;
+            var li = new Image();
+            li.onload = function () { if (heroCur !== id) return; var n = info.querySelector('.kg-hero__name'); if (n) { n.innerHTML = ''; li.className = 'kg-hero__logo'; li.alt = title; n.appendChild(li); } };
+            li.src = u;
+        });
+    }
+    /* ---------- меню «Вітрина-мозаїка» ---------- */
+    var ICO = {
+        play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg>',
+        movie: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
+        tv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 3l4 4 4-4"/></svg>',
+        kid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0"/></svg>',
+        heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/></svg>',
+        hist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
+        torrent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
+        rel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+        search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+        gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+        cat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+        all: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'
+    };
+    // плитки: [дія, назва, іконка, розмір, запит TMDB для живого кадру]
+    var TILES = [
+        ['continue', 'Продовжити', 'play', 'big'],
+        ['movie', 'Фільми', 'movie', 'mid', 'trending/movie/week'],
+        ['tv', 'Серіали', 'tv', 'mid', 'trending/tv/week'],
+        ['cartoon', 'Мультфільми', 'kid', 'mid', 'discover/movie?with_genres=16&sort_by=popularity.desc'],
+        ['relise', 'Релізи', 'rel', 'mid', 'movie/now_playing'],
+        ['favorite', 'Вибране', 'heart', 'mid', 'fav'],
+        ['history', 'Історія', 'hist', 'mid', 'hist'],
+        ['mytorrents', 'Торренти', 'torrent', 'small'],
+        ['catalog', 'Каталог', 'cat', 'small'],
+        ['search', 'Пошук', 'search', 'small'],
+        ['settings', 'Налаштування', 'gear', 'small'],
+        ['all', 'Усі розділи', 'all', 'small']
+    ];
+    var mosEl = null, mosOpen = false, mosLast = null, allowMenu = false, bgCache = {};
+    function lampaList(type) { try { return (Lampa.Favorite.get({ type: type }) || []).filter(function (c) { return c && c.id; }); } catch (e) { return []; } }
+    function cardName(c) { return c.title || c.name || c.original_title || c.original_name || ''; }
+    function setBg(tile, path) { if (path) tile.style.backgroundImage = 'url("' + img('w780', path) + '")'; }
+    function tmdbFirst(q, cb) {
+        if (bgCache[q] !== undefined) return cb(bgCache[q]);
+        var x = new XMLHttpRequest();
+        x.open('GET', tmdb(q + (q.indexOf('?') < 0 ? '?' : '&') + 'language=uk'), true);
+        x.timeout = 8000;
+        x.onload = function () { var r = null; try { r = (JSON.parse(x.responseText).results || []).filter(function (c) { return c.backdrop_path; })[0] || null; } catch (e) { } bgCache[q] = r; cb(r); };
+        x.onerror = x.ontimeout = function () { cb(null); };
+        x.send();
+    }
+    function fillTile(tile, t) {
+        var sub = tile.querySelector('.kg-tile__sub');
+        if (t[0] === 'continue') {
+            var h = lampaList('history')[0];
+            if (h) { setBg(tile, h.backdrop_path || h.poster_path); sub.textContent = cardName(h); tile.__card = h; }
+            else {
+                sub.textContent = 'Популярне сьогодні';
+                tmdbFirst('trending/all/day', function (c) { if (!c) return; setBg(tile, c.backdrop_path); sub.textContent = cardName(c); tile.__card = c; });
+            }
+            return;
+        }
+        if (t[4] === 'fav' || t[4] === 'hist') {
+            var l = lampaList(t[4] === 'fav' ? 'book' : 'history');
+            if (t[4] === 'fav' && !l.length) l = lampaList('like');
+            if (l.length) { setBg(tile, (l[t[4] === 'hist' ? 1 : 0] || l[0]).backdrop_path); sub.textContent = l.length + ' ' + (t[4] === 'fav' ? 'збережено' : 'переглянуто'); }
+            else sub.textContent = t[4] === 'fav' ? 'поки порожньо' : 'ще нічого';
+            return;
+        }
+        if (t[4]) tmdbFirst(t[4], function (c) { if (!c) return; setBg(tile, c.backdrop_path); sub.textContent = cardName(c); });
+    }
+    function buildMosaic() {
+        if (mosEl) return mosEl;
+        mosEl = document.createElement('div');
+        mosEl.className = 'kg-mosaic';
+        mosEl.innerHTML = '<div class="kg-mosaic__head"><i></i>КАГАНЕЦЬ<span>OK — відкрити · Назад — закрити</span></div><div class="kg-mosaic__grid"></div>';
+        var grid = mosEl.querySelector('.kg-mosaic__grid');
+        TILES.forEach(function (t) {
+            if (['continue', 'search', 'all'].indexOf(t[0]) < 0 && !menuItem(t[0])) return;
+            var d = document.createElement('div');
+            d.className = 'kg-tile kg-tile--' + t[3] + ' selector';
+            d.setAttribute('data-act', t[0]);
+            d.innerHTML = '<div class="kg-tile__ico">' + ICO[t[2]] + '</div><div class="kg-tile__name">' + t[1] + '</div>' + (t[3] !== 'small' ? '<div class="kg-tile__sub"></div>' : '');
+            d.__t = t;
+            var go = function () { mosAct(d); };
+            d.addEventListener('hover:enter', go);
+            d.addEventListener('click', go);
+            d.addEventListener('hover:focus', function () { mosLast = d; });
+            grid.appendChild(d);
+        });
+        document.body.appendChild(mosEl);
+        return mosEl;
+    }
+    function mosClose(toContent) {
+        if (!mosEl) return;
+        mosOpen = false;
+        mosEl.classList.remove('on');
+        document.documentElement.classList.remove('kg-mosaic-open');
+        if (toContent !== false) { try { Lampa.Controller.toggle('content'); } catch (e) { } }
+    }
+    function mosShow() {
+        buildMosaic();
+        [].forEach.call(mosEl.querySelectorAll('.kg-tile'), function (d) { if (d.__t[3] !== 'small') fillTile(d, d.__t); });
+        document.body.classList.remove('menu--open');
+        document.documentElement.classList.add('kg-mosaic-open');
+        mosEl.classList.add('on');
+        mosOpen = true;
+        var C = Lampa.Controller;
+        C.add('kg_mosaic', {
+            toggle: function () {
+                C.collectionSet(mosEl);
+                C.collectionFocus(mosLast && mosEl.contains(mosLast) ? mosLast : mosEl.querySelector('.kg-tile'), mosEl);
+            },
+            up: function () { if (Navigator.canmove('up')) Navigator.move('up'); },
+            down: function () { if (Navigator.canmove('down')) Navigator.move('down'); },
+            left: function () { if (Navigator.canmove('left')) Navigator.move('left'); },
+            right: function () { if (Navigator.canmove('right')) Navigator.move('right'); else mosClose(); },
+            back: function () { mosClose(); }
+        });
+        C.toggle('kg_mosaic');
+    }
+    function mosAct(d) {
+        var a = d.getAttribute('data-act');
+        if (a === 'all') { mosClose(false); allowMenu = true; try { Lampa.Controller.toggle('menu'); } catch (e) { } allowMenu = false; return; }
+        if (a === 'continue') {
+            var c = d.__card;
+            mosClose();
+            if (c) Lampa.Activity.push({ url: '', component: 'full', id: c.id, method: (c.name || c.first_air_date || c.media_type === 'tv') ? 'tv' : 'movie', card: c, source: c.source || 'tmdb' });
+            return;
+        }
+        if (a === 'search') {
+            mosClose();
+            var b = document.querySelector('.head .open--search');
+            try { if (b) $(b).trigger('hover:enter'); else if (Lampa.Search && Lampa.Search.open) Lampa.Search.open(); } catch (e) { }
+            return;
+        }
+        var mi = menuItem(a);
+        mosClose();
+        if (!mi) return;
+        if (TABS.some(function (t) { return t[0] === a; })) { setActive(a); navPending = a; }
+        try { $(mi).trigger('hover:enter'); } catch (e) { }
+    }
+    function mosaicInit() {
+        // коли Lampa відкриває бокове меню (стрілка вліво з краю), показуємо мозаїку замість нього
+        try {
+            Lampa.Controller.listener.follow('toggle', function (e) {
+                if (!e || e.name !== 'menu' || allowMenu || mosOpen || !wide()) return;
+                setTimeout(function () { try { if (Lampa.Controller.enabled().name === 'menu') mosShow(); } catch (x) { } }, 0);
+            });
+        } catch (e) { }
+    }
+    /* ---------- верхня навігація ---------- */
+    var TABS = [['main', 'Головна'], ['movie', 'Фільми'], ['tv', 'Серіали'], ['cartoon', 'Мультфільми'], ['favorite', 'Вибране'], ['more', 'Усе ▦']];
+    var navEl = null, navCur = 'main', navPending = null;
+    function menuItem(act) { return document.querySelector('.menu .menu__item[data-action="' + act + '"]'); }
+    function setActive(id) {
+        navCur = id;
+        if (!navEl) return;
+        [].forEach.call(navEl.querySelectorAll('.kg-nav__item'), function (e) { e.classList.toggle('active', e.getAttribute('data-id') === id); });
+    }
+    function openMenu() { try { mosShow(); } catch (e) { } }
+    function buildNav() {
+        if (navEl && document.body.contains(navEl)) return true;
+        var body = document.querySelector('.head__body'), acts = body && body.querySelector('.head__actions');
+        if (!acts || !document.querySelector('.menu .menu__item')) return false;
+        navEl = document.createElement('div');
+        navEl.className = 'kg-nav';
+        navEl.innerHTML = '<div class="kg-nav__logo"><i></i>КАГАНЕЦЬ</div>' + TABS.filter(function (t) { return t[0] === 'more' || menuItem(t[0]); }).map(function (t) {
+            return '<div class="kg-nav__item selector" data-id="' + t[0] + '">' + t[1] + '</div>';
+        }).join('');
+        body.insertBefore(navEl, acts);
+        [].forEach.call(navEl.querySelectorAll('.kg-nav__item'), function (el) {
+            var go = function () {
+                var id = el.getAttribute('data-id');
+                if (id === 'more') return openMenu();
+                var mi = menuItem(id);
+                if (!mi) return;
+                setActive(id);
+                navPending = id;
+                try { $(mi).trigger('hover:enter'); } catch (e) { }
+            };
+            el.addEventListener('hover:enter', go);
+            el.addEventListener('click', go);
+        });
+        setActive(navCur);
+        return true;
+    }
+    // Вкладки — звичайні елементи шапки (.selector), тому пульт водить по них сама Lampa:
+    // вгору з рядів — у шапку, вліво/вправо — по вкладках та іконках, вниз — назад до рядів.
+    // Жодних підмін керування Lampa (так безпечніше для пультів і приставок).
+    function navInit() {
+        // ліва кнопка з шапки: з крайньої лівої іконки — у навігацію
+        Lampa.Listener.follow('activity', function (e) {
+            if (e.type !== 'start' || !e.object) return;
+            var o = e.object, id = '';
+            if (navPending) { id = navPending; navPending = null; }
+            else if (o.source === 'kgsv' || o.component === 'main') id = 'main';
+            else if (o.component === 'category' && (o.url === 'movie' || o.url === 'tv') && !o.genres) id = o.url;
+            else if (o.component === 'bookmarks' || o.component === 'favorite') id = 'favorite';
+            else if (o.component === 'full' || o.component === 'actor' || o.component === 'person') return;   // картка фільму — вкладка лишається
+            setActive(id);
+        });
+        var t = setInterval(function () { if (buildNav()) clearInterval(t); }, 500);
+    }
+
+    function heroInit() {
+        document.addEventListener('hover:focus', function (e) {
+            var c = e.target;
+            if (!c || !c.classList || !c.classList.contains('card') || !wide()) return;
+            var act = c.closest('.activity');
+            if (!isHome(act)) return;
+            clearTimeout(heroTimer);
+            heroTimer = setTimeout(function () { showHero(act, c); }, heroCur ? 220 : 0);
+        }, true);
+        window.addEventListener('resize', function () {
+            [].forEach.call(document.querySelectorAll('.kg-hero'), function (h) { if (h.parentNode) placeHero(h.parentNode, h); });
+        });
+    }
+
+    function inject() {
+        if (document.getElementById('kg-theme-css')) return;
+        var st = document.createElement('style');
+        st.id = 'kg-theme-css';
+        st.textContent = css + '\n' + wideCss;
+        (document.head || document.documentElement).appendChild(st);
+        // шрифт заголовків (кирилиця): Unbounded + Manrope
+        try {
+            if (!document.getElementById('kg-theme-font')) {
+                var l = document.createElement('link');
+                l.id = 'kg-theme-font'; l.rel = 'stylesheet';
+                l.href = 'https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap';
+                document.head.appendChild(l);
+            }
+        } catch (e) { }
+    }
+    inject();
+    heroInit();
+    var w = setInterval(function () { if (window.Lampa && Lampa.Listener) { clearInterval(w); if (wide()) { try { navInit(); } catch (e) { } try { mosaicInit(); } catch (e) { } } } }, 300);
+})();
