@@ -29,7 +29,7 @@ button:focus{background:#15b84f}
   var back = /^https?:\/\//.test(q.back || '') ? q.back : 'https://kaganets.pp.ua/';
   var lang = q.lang || 'uk-UA';
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  var btn = $('b'), hint = $('h'), rec = null, heard = '', quiet = 0, idle = 0, gone = false;
+  var btn = $('b'), hint = $('h'), rec = null, heard = '', quiet = 0, idle = 0, cap = 0, gone = false;
 
   var embed = q.embed === '1' && window.parent !== window;
   if (embed) document.querySelector('.b').textContent = '«Назад» — закрити';
@@ -57,9 +57,13 @@ button:focus{background:#15b84f}
       rec = new SR(); rec.lang = lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
       rec.onaudiostart = function () { btn.textContent = '🎤 Слухаю…'; };
       rec.onresult = function (ev) {
-        var t = ''; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+        var t = '', fin = false;
+        for (var i = 0; i < ev.results.length; i++) { t += ev.results[i][0].transcript; if (ev.results[i].isFinal) fin = true; }
         heard = t.replace(/^\s+|\s+$/g, ''); hint.textContent = heard ? '«' + heard + '»' : '';
-        clearTimeout(quiet); quiet = setTimeout(function () { go(heard); }, 1600);   // 1,6 с тиші — фраза готова
+        if (!heard) return;
+        if (fin) return go(heard);   // LG позначив фразу завершеною — одразу
+        clearTimeout(quiet); quiet = setTimeout(function () { go(heard); }, 1200);   // 1,2 с без нових слів
+        if (!cap) cap = setTimeout(function () { go(heard); }, 4000);   // і не довше 4 с від перших слів (шум телевізора)
       };
       rec.onerror = function (ev) {
         var er = ev && ev.error;
