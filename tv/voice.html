@@ -31,7 +31,10 @@ button:focus{background:#15b84f}
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var btn = $('b'), hint = $('h'), rec = null, heard = '', quiet = 0, idle = 0, gone = false;
 
+  var embed = q.embed === '1' && window.parent !== window;
+  if (embed) document.querySelector('.b').textContent = '«Назад» — закрити';
   function go(text) {
+    if (embed) { if (gone) return; gone = true; try { if (rec) rec.abort(); } catch (e) { } window.parent.postMessage({ kgq: text || '' }, '*'); return; }
     if (gone) return; gone = true;
     try { if (rec) rec.abort(); } catch (e) { }
     btn.textContent = text ? '🔍 Шукаю…' : '↩ Повертаюсь…';
