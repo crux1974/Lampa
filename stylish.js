@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12261335';
+    var SUI_VERSION = '3.0.12261302';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4267,7 +4267,7 @@
     function setTheme(id) {
         if ((S('theme', '') || '') === (id || '')) return;
         setS('theme', id || '');
-        if (id) { setS('style_active', ''); setS('style_just', 'theme-' + id); }
+        if (id) setS('style_active', '');
         Lampa.Noty.show(id ? 'Тему увімкнено — перезапуск Lampa…' : 'Стандартна тема Lampa — перезапуск…');
         setTimeout(function () { try { window.location.reload(); } catch (e) { } }, 600);
     }
@@ -4309,7 +4309,7 @@
 
     function setStyle(id) {
         var prev = S('style_active', '');
-        if (prev === id && !themeOn()) return;
+        if (prev === id) return;
         setS('style_active', id);
         if (id) setS('theme', '');
         setS('style_just', id || '');
