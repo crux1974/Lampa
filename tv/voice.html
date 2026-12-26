@@ -34,7 +34,15 @@ button:focus{background:#15b84f}
   var embed = q.embed === '1' && window.parent !== window;
   if (embed) document.querySelector('.b').textContent = '«Назад» — закрити';
   function go(text) {
-    if (embed) { if (gone) return; gone = true; try { if (rec) rec.abort(); } catch (e) { } window.parent.postMessage({ kgq: text || '' }, '*'); return; }
+    if (embed) {
+      if (gone) return; gone = true;
+      try { if (rec) rec.abort(); } catch (e) { }
+      window.parent.postMessage({ kgq: text || '' }, '*');
+      // LG не вміє зупиняти розпізнавання, а поки воно триває — Каганець завмирає; знищуємо сторінку, щоб мікрофон точно відпустило
+      btn.textContent = text ? '🔍 Шукаю…' : '↩ Закриваю…';
+      setTimeout(function () { location.replace('about:blank'); }, 60);
+      return;
+    }
     if (gone) return; gone = true;
     try { if (rec) rec.abort(); } catch (e) { }
     btn.textContent = text ? '🔍 Шукаю…' : '↩ Повертаюсь…';
