@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12260913';
+    var SUI_VERSION = '3.0.12261025';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -7775,7 +7775,8 @@
         var root = body.jquery ? body[0] : body;
         var line = root.querySelector('.full-start-new__rate-line');
         // яскраві кольори для тривалості й жанрів (їх малює інший плагін — перефарбовуємо, щоб не було однотонно)
-        var PAL = ['#facc15', '#16a34a', '#ff7a1a', '#c49a6c', '#e53935', '#1e6fff'];
+        // жанри: кольори, яких немає у віку (червоний), статусі (світло-коричневий) і тривалості (синій)
+        var PAL = ['#facc15', '#16a34a', '#ff7a1a', '#06b6d4', '#a855f7', '#ec4899', '#84cc16', '#6366f1'];
         var paint = function () {
             var spans = root.querySelectorAll('span'), dur = null;
             for (var i = 0; i < spans.length; i++) if (/^(Тривалість|Продолжительность|Тривалість серії|Duration)/.test((spans[i].textContent || '').trim())) { dur = spans[i]; break; }
@@ -7790,7 +7791,7 @@
                 if (sp === dur || sp.children.length || !(sp.textContent || '').trim() || sp.textContent.length > 25) continue;
                 var c = PAL[k++ % PAL.length];
                 sp.style.setProperty('background', c, 'important');
-                sp.style.setProperty('color', (c === '#facc15' || c === '#c49a6c') ? '#1a1a1a' : '#fff', 'important');
+                sp.style.setProperty('color', (c === '#facc15' || c === '#84cc16') ? '#1a1a1a' : '#fff', 'important');
             }
         };
         [100, 800, 2500].forEach(function (ms) { setTimeout(paint, ms); });
