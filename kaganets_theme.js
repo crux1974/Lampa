@@ -88,12 +88,21 @@
     var FLAME = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23ff9f1a'/%3E%3Cstop offset='1' stop-color='%23ffd75e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M32 4c3 10 14 16 14 30a14 14 0 0 1-28 0c0-7 4-12 7-15 0 5 2 8 5 9-2-9 0-17 2-24z'/%3E%3Cpath fill='%230a1220' opacity='.55' d='M32 30c2 5 7 7 7 13a7 7 0 0 1-14 0c0-4 3-7 5-8 0 3 1 4 2 5 0-4 0-7 0-10z'/%3E%3Cpath fill='%23ffc72c' d='M14 50h36l-4 8H18z'/%3E%3C/svg%3E";
     // тонка панель іконок — лише на широкому екрані (телевізор, планшет горизонтально); на телефоні меню як було
     var WIDE = '@media (min-width: 1000px) and (orientation: landscape)';
-    var rail = WIDE + '{\n' + [
-        H + '.wrap__left.wrap__left--hidden{display:block!important;width:5.2em!important;min-width:5.2em!important;max-width:5.2em!important;margin-left:0!important;transform:none!important;opacity:1!important;visibility:visible!important;background:' + PANEL + '!important;border-right:1px solid rgba(255,255,255,.05)}',
-        H + 'body:not(.menu--open) .wrap__left .menu__text{display:none!important}',
-        H + 'body:not(.menu--open) .wrap__left .menu__item{padding-left:0!important;padding-right:0!important;justify-content:center!important;margin-left:.5em!important;margin-right:.5em!important}',
-        H + 'body:not(.menu--open) .wrap__left .menu__ico{margin:0!important}',
-        H + 'body:not(.menu--open) .wrap__left .menu__split{opacity:.3}',
+    var wideCss = WIDE + '{\n' + [
+        // ліве меню Lampa сховане; відкривається лише через «Ще» поверх екрана
+        H + 'body:not(.menu--open) .wrap__left{display:none!important}',
+        H + 'body.menu--open .wrap__left{position:fixed!important;left:0;top:0;bottom:0;z-index:60;background:' + PANEL + '!important;box-shadow:1em 0 3em rgba(0,0,0,.6)}',
+        // верхня навігація як в онлайн-кінотеатрі
+        H + '.head__title,' + H + '.head__menu-icon,' + H + '.head__action.full--screen,' + H + '.ls-hclock__date{display:none!important}',
+        H + '.head__actions .head__action{margin-left:.35em!important;margin-right:.35em!important}',
+        H + '.kg-nav{display:flex;align-items:center;flex:1 1 auto;min-width:0;margin:0 1em 0 1.2em;overflow:hidden}',
+        H + '.kg-nav__logo{display:flex;align-items:center;flex:none;margin-right:.9em;font-family:' + HEAD + ';font-weight:700;font-size:1.05em;letter-spacing:.1em;color:' + Y + '}',
+        H + '.kg-nav__logo i{display:block;width:1.7em;height:1.9em;margin-right:.45em;background:url("' + FLAME + '") center/contain no-repeat}',
+        H + '.kg-nav__item{flex:none;position:relative;padding:.4em .68em;margin-right:.1em;border-radius:2em;font-size:1em;font-weight:600;color:' + TX2 + ';white-space:nowrap;cursor:pointer}',
+        H + '.kg-nav__item.active{color:#fff}',
+        H + '.kg-nav__item.active::after{content:"";position:absolute;left:30%;right:30%;bottom:.05em;height:.18em;border-radius:.2em;background:' + Y + '}',
+        H + '.kg-nav__item.focus,' + H + '.kg-nav__item:hover{background:' + Y + ';color:' + BG + ';box-shadow:0 0 1.2em ' + YG + '}',
+        H + '.kg-nav__item.focus::after{display:none}',
         // нова картка фільму: без постера зліва, кадр на весь екран, лого й інформація зліва
         H + '.full-start-new__left{display:none!important}',
         H + '.full-start-new__right{padding-left:1em!important}',
@@ -104,8 +113,7 @@
         H + '.full-start-new__details > div > div{display:inline-flex!important;flex-wrap:wrap;gap:.4em;margin-right:.6em}',
 
         // вогник угорі панелі; у відкритому меню — з написом
-        H + '.wrap__left .menu::before{content:"";display:block;height:3em;margin:.4em .5em 1em;background:url("' + FLAME + '") center/2.6em no-repeat}',
-        H + 'body.menu--open .wrap__left .menu::before{content:"КАГАНЕЦЬ";background-position:.9em center;padding-left:4.1em;line-height:3em;font-family:' + HEAD + ';font-weight:700;font-size:1.05em;letter-spacing:.08em;color:' + Y + '}',
+        H + 'body.menu--open .wrap__left .menu::before{content:"КАГАНЕЦЬ";display:block;height:3em;margin:.4em .5em 1em;background:url("' + FLAME + '") .9em center/2.6em no-repeat;background-position:.9em center;padding-left:4.1em;line-height:3em;font-family:' + HEAD + ';font-weight:700;font-size:1.05em;letter-spacing:.08em;color:' + Y + '}',
 
         // банер на головній: великий кадр вибраного фільму, лого, рейтинг, опис
         H + '.activity.kg-hero-on > .activity__body{padding-top:40vh;box-sizing:border-box}',
@@ -181,8 +189,8 @@
         var d = card.card_data;
         if (!d || !d.id || d.gender !== undefined || !(d.backdrop_path || d.poster_path)) return;
         var h = ensureHero(act);
-        if (heroCur === d.id) return;
-        heroCur = d.id;
+        if (h.__cur === d.id) return;
+        h.__cur = heroCur = d.id;
         var line = card.closest('.items-line'), lt = line && line.querySelector('.items-line__title');
         var label = lt ? lt.textContent.replace(/^[^A-Za-zА-Яа-яІіЇїЄєҐґ0-9]+/, '').trim() : 'Вогник дня';
         var title = d.title || d.name || d.original_title || d.original_name || '';
@@ -207,6 +215,84 @@
             li.src = u;
         });
     }
+    /* ---------- верхня навігація ---------- */
+    var TABS = [['main', 'Головна'], ['movie', 'Фільми'], ['tv', 'Серіали'], ['cartoon', 'Мультфільми'], ['favorite', 'Вибране'], ['more', 'Ще']];
+    var navEl = null, navCur = 'main', allowMenu = false, toContent = false, navPending = null;
+    function menuItem(act) { return document.querySelector('.menu .menu__item[data-action="' + act + '"]'); }
+    function setActive(id) {
+        navCur = id;
+        if (!navEl) return;
+        [].forEach.call(navEl.querySelectorAll('.kg-nav__item'), function (e) { e.classList.toggle('active', e.getAttribute('data-id') === id); });
+    }
+    function openMenu() { allowMenu = true; try { Lampa.Controller.toggle('menu'); } catch (e) { } allowMenu = false; }
+    function buildNav() {
+        if (navEl && document.body.contains(navEl)) return true;
+        var body = document.querySelector('.head__body'), acts = body && body.querySelector('.head__actions');
+        if (!acts || !document.querySelector('.menu .menu__item')) return false;
+        navEl = document.createElement('div');
+        navEl.className = 'kg-nav';
+        navEl.innerHTML = '<div class="kg-nav__logo"><i></i>КАГАНЕЦЬ</div>' + TABS.filter(function (t) { return t[0] === 'more' || menuItem(t[0]); }).map(function (t) {
+            return '<div class="kg-nav__item selector" data-id="' + t[0] + '">' + t[1] + '</div>';
+        }).join('');
+        body.insertBefore(navEl, acts);
+        [].forEach.call(navEl.querySelectorAll('.kg-nav__item'), function (el) {
+            var go = function () {
+                var id = el.getAttribute('data-id');
+                if (id === 'more') return openMenu();
+                var mi = menuItem(id);
+                if (!mi) return;
+                setActive(id);
+                navPending = id;
+                toContent = true;
+                try { $(mi).trigger('hover:enter'); } catch (e) { }
+                toContent = false;
+            };
+            el.addEventListener('hover:enter', go);
+            el.addEventListener('click', go);
+        });
+        setActive(navCur);
+        return true;
+    }
+    function navInit() {
+        var C = Lampa.Controller;
+        C.add('kg_nav', {
+            toggle: function () {
+                if (!buildNav()) return C.toggle('head');
+                C.collectionSet(navEl);
+                C.collectionFocus(navEl.querySelector('.kg-nav__item.active') || navEl.querySelector('.kg-nav__item'), navEl);
+            },
+            left: function () { if (Navigator.canmove('left')) Navigator.move('left'); },
+            right: function () { if (Navigator.canmove('right')) Navigator.move('right'); else C.toggle('head'); },
+            up: function () { },
+            down: function () { toContent = true; C.toggle('content'); toContent = false; },
+            back: function () { toContent = true; C.toggle('content'); toContent = false; }
+        });
+        var tog = C.toggle;
+        C.toggle = function (name) {
+            if (wide() && navEl) {
+                var cur = '';
+                try { cur = C.enabled().name; } catch (e) { }
+                if (name === 'menu' && !allowMenu) name = 'kg_nav';
+                else if (name === 'head' && cur !== 'kg_nav') name = 'kg_nav';
+                else if (name === 'content' && cur === 'head' && !toContent) name = 'kg_nav';
+                arguments[0] = name;
+            }
+            return tog.apply(this, arguments);
+        };
+        // ліва кнопка з шапки: з крайньої лівої іконки — у навігацію
+        Lampa.Listener.follow('activity', function (e) {
+            if (e.type !== 'start' || !e.object) return;
+            var o = e.object, id = '';
+            if (navPending) { id = navPending; navPending = null; }
+            else if (o.source === 'kgsv' || o.component === 'main') id = 'main';
+            else if (o.component === 'category' && (o.url === 'movie' || o.url === 'tv') && !o.genres) id = o.url;
+            else if (o.component === 'bookmarks' || o.component === 'favorite') id = 'favorite';
+            else if (o.component === 'full' || o.component === 'actor' || o.component === 'person') return;   // картка фільму — вкладка лишається
+            setActive(id);
+        });
+        var t = setInterval(function () { if (buildNav()) clearInterval(t); }, 500);
+    }
+
     function heroInit() {
         document.addEventListener('hover:focus', function (e) {
             var c = e.target;
@@ -225,7 +311,7 @@
         if (document.getElementById('kg-theme-css')) return;
         var st = document.createElement('style');
         st.id = 'kg-theme-css';
-        st.textContent = css + '\n' + rail;
+        st.textContent = css + '\n' + wideCss;
         (document.head || document.documentElement).appendChild(st);
         // шрифт заголовків (кирилиця): Unbounded + Manrope
         try {
@@ -239,4 +325,5 @@
     }
     inject();
     heroInit();
+    var w = setInterval(function () { if (window.Lampa && Lampa.Controller && Lampa.Listener && window.Navigator) { clearInterval(w); if (wide()) navInit(); } }, 300);
 })();
