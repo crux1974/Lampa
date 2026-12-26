@@ -229,14 +229,14 @@
     }
     /* ---------- верхня навігація ---------- */
     var TABS = [['main', 'Головна'], ['movie', 'Фільми'], ['tv', 'Серіали'], ['cartoon', 'Мультфільми'], ['favorite', 'Вибране'], ['more', 'Ще']];
-    var navEl = null, navCur = 'main', allowMenu = false, toContent = false, navPending = null;
+    var navEl = null, navCur = 'main', navPending = null;
     function menuItem(act) { return document.querySelector('.menu .menu__item[data-action="' + act + '"]'); }
     function setActive(id) {
         navCur = id;
         if (!navEl) return;
         [].forEach.call(navEl.querySelectorAll('.kg-nav__item'), function (e) { e.classList.toggle('active', e.getAttribute('data-id') === id); });
     }
-    function openMenu() { allowMenu = true; try { Lampa.Controller.toggle('menu'); } catch (e) { } allowMenu = false; }
+    function openMenu() { try { Lampa.Controller.toggle('menu'); } catch (e) { } }
     function buildNav() {
         if (navEl && document.body.contains(navEl)) return true;
         var body = document.querySelector('.head__body'), acts = body && body.querySelector('.head__actions');
@@ -255,9 +255,7 @@
                 if (!mi) return;
                 setActive(id);
                 navPending = id;
-                toContent = true;
                 try { $(mi).trigger('hover:enter'); } catch (e) { }
-                toContent = false;
             };
             el.addEventListener('hover:enter', go);
             el.addEventListener('click', go);
@@ -265,31 +263,10 @@
         setActive(navCur);
         return true;
     }
+    // Вкладки — звичайні елементи шапки (.selector), тому пульт водить по них сама Lampa:
+    // вгору з рядів — у шапку, вліво/вправо — по вкладках та іконках, вниз — назад до рядів.
+    // Жодних підмін керування Lampa (так безпечніше для пультів і приставок).
     function navInit() {
-        var C = Lampa.Controller;
-        C.add('kg_nav', {
-            toggle: function () {
-                if (!buildNav()) return C.toggle('head');
-                C.collectionSet(navEl);
-                C.collectionFocus(navEl.querySelector('.kg-nav__item.active') || navEl.querySelector('.kg-nav__item'), navEl);
-            },
-            left: function () { if (Navigator.canmove('left')) Navigator.move('left'); },
-            right: function () { if (Navigator.canmove('right')) Navigator.move('right'); else C.toggle('head'); },
-            up: function () { },
-            down: function () { toContent = true; C.toggle('content'); toContent = false; },
-            back: function () { toContent = true; C.toggle('content'); toContent = false; }
-        });
-        var tog = C.toggle;
-        C.toggle = function (name) {
-            if (wide() && navEl) {
-                var cur = '';
-                try { cur = C.enabled().name; } catch (e) { }
-                if (name === 'head' && cur !== 'kg_nav') name = 'kg_nav';
-                else if (name === 'content' && cur === 'head' && !toContent) name = 'kg_nav';
-                arguments[0] = name;
-            }
-            return tog.apply(this, arguments);
-        };
         // ліва кнопка з шапки: з крайньої лівої іконки — у навігацію
         Lampa.Listener.follow('activity', function (e) {
             if (e.type !== 'start' || !e.object) return;
@@ -336,5 +313,5 @@
     }
     inject();
     heroInit();
-    var w = setInterval(function () { if (window.Lampa && Lampa.Controller && Lampa.Listener && window.Navigator) { clearInterval(w); if (wide()) navInit(); } }, 300);
+    var w = setInterval(function () { if (window.Lampa && Lampa.Listener) { clearInterval(w); if (wide()) { try { navInit(); } catch (e) { } } } }, 300);
 })();

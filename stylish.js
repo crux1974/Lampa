@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12261335';
+    var SUI_VERSION = '3.0.12261901';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -981,7 +981,7 @@
         add({
             component: SUI,
             param: { name: 'stylish_ui_open_styles', type: 'button' },
-            field: { name: '3. Теми й стилі', description: 'Увімкнено: ' + ((function () { try { return Lampa.Storage.get('sui_theme', '') === 'kaganets'; } catch (e) { return false; } })() ? 'Тема Каганець' : ({ cardify: 'Стиль Cardify', obsidian: 'Стиль Obsidian', appletv: 'Стиль Apple TV', netflix: 'Стиль Netflix', matrix: 'Стиль Матрікс' }[SUI_STYLE] || 'стандартна Lampa')) },
+            field: { name: '3. Теми й стилі', description: 'Увімкнено: ' + ((function () { try { return localStorage.getItem('kg_theme') === 'kaganets'; } catch (e) { return false; } })() ? 'Тема Каганець' : ({ cardify: 'Стиль Cardify', obsidian: 'Стиль Obsidian', appletv: 'Стиль Apple TV', netflix: 'Стиль Netflix', matrix: 'Стиль Матрікс' }[SUI_STYLE] || 'стандартна Lampa')) },
             onChange: function () { if (window.SUI_open) window.SUI_open('stylish_ui_styles'); }
         });
 
@@ -4262,11 +4262,13 @@
     var THEME_LIST = [
         { id: 'kaganets', name: 'Тема Каганець', descr: 'Синьо-жовта: панель меню з вогником, банер на головній, картка з лого на весь екран', url: 'https://crux1974.github.io/Lampa/kaganets_theme.js' }
     ];
-    function activeTheme() { var id = S('theme', ''); for (var i = 0; i < THEME_LIST.length; i++) if (THEME_LIST[i].id === id) return THEME_LIST[i]; return null; }
+    // тема зберігається лише на цьому пристрої (не синхронізується акаунтом на інші телевізори)
+    function themeId() { try { return localStorage.getItem('kg_theme') || ''; } catch (e) { return ''; } }
+    function activeTheme() { var id = themeId(); for (var i = 0; i < THEME_LIST.length; i++) if (THEME_LIST[i].id === id) return THEME_LIST[i]; return null; }
     function themeOn() { return !!activeTheme(); }
     function setTheme(id) {
-        if ((S('theme', '') || '') === (id || '')) return;
-        setS('theme', id || '');
+        if (themeId() === (id || '')) return;
+        try { if (id) localStorage.setItem('kg_theme', id); else localStorage.removeItem('kg_theme'); } catch (e) { }
         if (id) { setS('style_active', ''); setS('style_just', 'theme-' + id); }
         Lampa.Noty.show(id ? 'Тему увімкнено — перезапуск Lampa…' : 'Стандартна тема Lampa — перезапуск…');
         setTimeout(function () { try { window.location.reload(); } catch (e) { } }, 600);
@@ -4311,7 +4313,7 @@
         var prev = S('style_active', '');
         if (prev === id && !themeOn()) return;
         setS('style_active', id);
-        if (id) setS('theme', '');
+        if (id) { try { localStorage.removeItem('kg_theme'); } catch (e) { } }
         setS('style_just', id || '');
         Lampa.Noty.show(id ? 'Стиль змінено — перезапуск Lampa…' : 'Стиль вимкнено — перезапуск Lampa…');
         setTimeout(function () { try { window.location.reload(); } catch (e) { } }, 600);
@@ -5182,7 +5184,7 @@
         Lampa.Template.add('settings_stylish_ui_style_urls', '<div></div>');
         var actSt = themeOn() ? null : activeStyle(), mark = function (on) { return on ? '✓ ' : ''; };
         var actTh = activeTheme();
-        ttl(STYLES_C, 'themes_head', 'Теми — новий інтерфейс: меню, головна, картка фільму');
+        ttl(STYLES_C, 'themes_head', 'Теми — новий інтерфейс: меню, головна, картка фільму. Вмикається лише на цьому пристрої');
         btn(STYLES_C, 'theme_go_none', mark(!actTh) + 'Стандартна Lampa', !actTh ? 'Активна' : 'Звичайний інтерфейс Lampa. Lampa перезапуститься', function () {
             if (!actTh) return Lampa.Noty.show('Уже стандартна тема');
             setTheme('');
