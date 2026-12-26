@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12260718';
+    var SUI_VERSION = '3.0.12260730';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4754,6 +4754,7 @@
         try { if (location.protocol === 'file:' || Lampa.Platform.is('webos') || Lampa.Platform.is('tizen') || Lampa.Platform.is('orsay')) return false; } catch (x) { }
         return /^https?:$/.test(location.protocol);
     }
+    function tvTry() { try { return tvBrowser() ? tvSR() : true; } catch (x) { return false; } }   // застосунок LG: пробуємо віконце завжди
     function tvDictate() {
         // голосова сторінка вбудована віконцем (iframe) — Каганець лишається на екрані, без перезавантаження
         var src = 'https://crux1974.github.io/Lampa/tv/voice.html?embed=1&lang=' + encodeURIComponent(srLang());
@@ -4811,7 +4812,7 @@
         }
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) return false;
-        if (onTV()) { if (!tvSR() || !tvBrowser()) return false; return tvDictate(); }   // ТВ у браузері: окрема легка сторінка розпізнавання
+        if (onTV()) { if (tvBrowser() && !tvSR()) return false; return tvDictate(); }   // ТВ (браузер і застосунок LG): голосова сторінка у віконці
         else if (inApp()) return false;   // у застосунку на телефоні (WebView) розпізнавання не працює — одразу клавіатура телефону
         var rec;
         try {
@@ -4868,7 +4869,7 @@
     // ТВ у браузері: OK на клавіші 🎤 клавіатури пошуку → голосова сторінка (Lampa обробляє цю клавішу сама, без кліку)
     window.addEventListener('keydown', function (e) {
         if (e.keyCode !== 13) return;
-        try { if (!onTV() || !tvSR() || !tvBrowser()) return; } catch (x) { return; }
+        try { if (!onTV() || !tvTry()) return; } catch (x) { return; }
         var f = document.querySelector('.simple-keyboard .focus[data-skbtn="{mic}"], .simple-keyboard .focus[data-skbtn="{MIC}"], .simple-keyboard-mic.focus, .focus .simple-keyboard-mic');
         if (!f) return;
         e.preventDefault(); e.stopImmediatePropagation();
@@ -4879,7 +4880,7 @@
             if (this.__suiMic) return; this.__suiMic = true;
             var el = this, last = 0;
             var go = function (e) {
-                if (onTV() && !tvSR()) return;   // ТВ без розпізнавання — стандартний мікрофон Lampa
+                if (onTV() && !tvTry()) return;   // ТВ без розпізнавання — стандартний мікрофон Lampa
                 if (appVoice()) { e.stopImmediatePropagation(); e.preventDefault(); if (Date.now() - last < 800) return; last = Date.now(); aiDictate(); return; }
                 if (!window.SpeechRecognition && !window.webkitSpeechRecognition) return;   // ТВ без розпізнавання — стандартний мікрофон Lampa
                 if (inApp()) { e.stopImmediatePropagation(); e.preventDefault(); var inp = searchInput(); if (inp.length) { try { inp[0].focus(); } catch (x) { } } return; }
@@ -4888,7 +4889,7 @@
                 aiDictate();
             };
             ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (n) { el.addEventListener(n, go, true); });
-            $(el).on('hover:enter', function (e) { if (onTV() && !tvSR()) return; if (appVoice() || window.SpeechRecognition || window.webkitSpeechRecognition) { e.stopImmediatePropagation(); if (Date.now() - last >= 800) { last = Date.now(); aiDictate(); } } });
+            $(el).on('hover:enter', function (e) { if (onTV() && !tvTry()) return; if (appVoice() || window.SpeechRecognition || window.webkitSpeechRecognition) { e.stopImmediatePropagation(); if (Date.now() - last >= 800) { last = Date.now(); aiDictate(); } } });
             var ev = $._data(el, 'events'); if (ev && ev['hover:enter'] && ev['hover:enter'].length > 1) ev['hover:enter'].unshift(ev['hover:enter'].pop());
         });
     }
