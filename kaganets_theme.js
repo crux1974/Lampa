@@ -105,14 +105,15 @@
         H + '.kg-nav__item.focus,' + H + '.kg-nav__item:hover{background:' + Y + ';color:' + BG + ';box-shadow:0 0 1.2em ' + YG + '}',
         H + '.kg-nav__item.focus::after{display:none}',
         // меню «Вітрина-мозаїка»: плитка на весь екран
-        H + '.kg-mosaic{position:fixed;left:0;top:0;right:0;bottom:0;z-index:80;background:rgba(5,8,15,.94);padding:2.2em 4em 2.6em;box-sizing:border-box;display:flex;flex-direction:column;opacity:0;visibility:hidden;transition:opacity .18s}',
+        H + '.kg-mosaic{position:fixed;left:0;top:0;right:0;bottom:0;z-index:300;background:rgba(5,8,15,.94);padding:2.2em 4em 2.6em;box-sizing:border-box;display:flex;flex-direction:column;opacity:0;visibility:hidden;transition:opacity .18s}',
         H + '.kg-mosaic.on{opacity:1;visibility:visible}',
-        H + 'html.kg-mosaic-open .wrap__left{visibility:hidden!important}',
+        'html.kg-theme.kg-mosaic-open .wrap__left{visibility:hidden!important}',
+        'html.kg-theme.kg-mosaic-open .wrap,html.kg-theme.kg-mosaic-open .head{pointer-events:none!important}',
         H + '.kg-mosaic__head{display:flex;align-items:center;margin-bottom:1.4em;font-family:' + HEAD + ';font-weight:700;font-size:1.3em;letter-spacing:.1em;color:' + Y + '}',
         H + '.kg-mosaic__head i{display:block;width:1.5em;height:1.7em;margin-right:.5em;background:url("' + FLAME + '") center/contain no-repeat}',
         H + '.kg-mosaic__head span{margin-left:auto;font-family:inherit;font-size:.6em;font-weight:400;letter-spacing:0;color:' + TX2 + '}',
         H + '.kg-mosaic__grid{flex:1;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:1fr 1fr .62fr;gap:1em;min-height:0}',
-        H + '.kg-tile{position:relative;border-radius:1em;overflow:hidden;background:' + BG2 + ' center/cover no-repeat;color:' + TX + ';display:flex;flex-direction:column;justify-content:flex-end;padding:1em 1.1em;box-sizing:border-box;border:.18em solid transparent;transition:transform .15s,border-color .15s,box-shadow .15s;cursor:pointer}',
+        H + '.kg-tile{position:relative;border-radius:1em;overflow:hidden;background:' + BG2 + ' center/cover no-repeat;color:' + TX + ';display:flex;flex-direction:column;justify-content:flex-end;padding:1em 1.1em;box-sizing:border-box;border:.18em solid transparent;transition:border-color .15s,box-shadow .15s;cursor:pointer}',
         H + '.kg-tile::before{content:"";position:absolute;left:0;right:0;bottom:0;height:75%;background:linear-gradient(180deg,rgba(7,13,24,0),rgba(7,13,24,.92));pointer-events:none}',
         H + '.kg-tile > *{position:relative}',
         H + '.kg-tile--big{grid-row:span 2;grid-column:span 2;padding:1.6em}',
@@ -126,7 +127,7 @@
         H + '.kg-tile--small::before{display:none}',
         H + '.kg-tile--small .kg-tile__ico{position:static!important;width:1.8em;height:1.8em;margin-right:.7em;flex:none}',
         H + '.kg-tile--small .kg-tile__name{font-size:1.05em}',
-        H + '.kg-tile.focus{border-color:' + Y + ';transform:scale(1.035);box-shadow:0 0 2em ' + YG + ';z-index:2}',
+        H + '.kg-tile.focus{border-color:' + Y + ';box-shadow:0 0 0 .15em ' + Y + ',0 0 2em ' + YG + ';z-index:2}',
         H + '.kg-tile--small.focus{background:' + Y + ';color:' + BG + '}',
         H + '.kg-tile--small.focus .kg-tile__ico{color:' + BG + '}',
         // нова картка фільму: без постера зліва, кадр на весь екран, лого й інформація зліва
@@ -351,11 +352,14 @@
         document.documentElement.classList.add('kg-mosaic-open');
         mosEl.classList.add('on');
         mosOpen = true;
+        // поки мозаїка відкрита, решта екрана не реагує на вказівник (Magic Remote) і не бере фокус
+        document.documentElement.classList.add('kg-mosaic-open');
         var C = Lampa.Controller;
         C.add('kg_mosaic', {
             toggle: function () {
-                C.collectionSet(mosEl);
-                C.collectionFocus(mosLast && mosEl.contains(mosLast) ? mosLast : mosEl.querySelector('.kg-tile'), mosEl);
+                var grid = mosEl.querySelector('.kg-mosaic__grid');
+                C.collectionSet(grid);
+                C.collectionFocus(mosLast && grid.contains(mosLast) ? mosLast : grid.querySelector('.kg-tile'), grid);
             },
             up: function () { if (Navigator.canmove('up')) Navigator.move('up'); },
             down: function () { if (Navigator.canmove('down')) Navigator.move('down'); },
@@ -391,7 +395,7 @@
         try {
             Lampa.Controller.listener.follow('toggle', function (e) {
                 if (!e || e.name !== 'menu' || allowMenu || mosOpen || !wide()) return;
-                setTimeout(function () { try { if (Lampa.Controller.enabled().name === 'menu') mosShow(); } catch (x) { } }, 0);
+                setTimeout(function () { try { if (Lampa.Controller.enabled().name === 'menu' && !mosOpen) mosShow(); } catch (x) { } }, 30);
             });
         } catch (e) { }
     }
