@@ -125,6 +125,7 @@
         H + '.kg-tile--big .kg-tile__sub{font-size:1.1em;color:#c9d4ea}',
         H + '.kg-tile--small{flex-direction:row;align-items:center;justify-content:flex-start;padding:.8em 1em}',
         H + '.kg-tile--small::before{display:none}',
+        H + '.kg-tile--small[data-act="all"],' + H + '.kg-tile--small[data-act="search"]{grid-column:span 2}',
         H + '.kg-tile--small .kg-tile__ico{position:static!important;width:1.8em;height:1.8em;margin-right:.7em;flex:none}',
         H + '.kg-tile--small .kg-tile__name{font-size:1.05em}',
         H + '.kg-tile.focus{border-color:' + Y + ';box-shadow:0 0 0 .15em ' + Y + ',0 0 2em ' + YG + ';z-index:2}',
@@ -296,13 +297,11 @@
         ['tv', 'Серіали', 'tv', 'mid', 'trending/tv/week'],
         ['cartoon', 'Мультфільми', 'kid', 'mid', 'discover/movie?with_genres=16&sort_by=popularity.desc'],
         ['relise', 'Релізи', 'rel', 'mid', 'movie/now_playing'],
-        ['favorite', 'Вибране', 'heart', 'mid', 'fav'],
+        ['catalog', 'Каталог', 'cat', 'mid', 'movie/top_rated'],
         ['history', 'Історія', 'hist', 'mid', 'hist'],
-        ['mytorrents', 'Торренти', 'torrent', 'small'],
-        ['catalog', 'Каталог', 'cat', 'small'],
+        ['all', 'Усі розділи', 'all', 'small'],
         ['search', 'Пошук', 'search', 'small'],
-        ['settings', 'Налаштування', 'gear', 'small'],
-        ['all', 'Усі розділи', 'all', 'small']
+        ['settings', 'Налаштування', 'gear', 'small']
     ];
     var mosEl = null, mosOpen = false, mosLast = null, allowMenu = false, bgCache = {};
     function lampaList(type) { try { return (Lampa.Favorite.get({ type: type }) || []).filter(function (c) { return c && c.id; }); } catch (e) { return []; } }
