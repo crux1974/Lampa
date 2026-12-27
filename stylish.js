@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12271655';
+    var SUI_VERSION = '3.0.12271718';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4119,7 +4119,8 @@
         root.find('.sui-dt-sel').addClass('selector').removeClass('sui-dt-sel');
         var pos = S('dt_pos', 'bottom');
         // Cardify і Apple TV показують опис по-своєму — не дублюємо
-        if (pos === 'bottom' || styleIs('appletv') || styleIs('cardify')) return;
+        // Cardify і Apple TV показують опис по-своєму; тема «Каганець» на широкому екрані має свій опис під лого — не дублюємо
+        if (pos === 'bottom' || styleIs('appletv') || styleIs('cardify') || (themeOn() && landscape())) return;
         var orig = root.find('.full-descr').first();
         if (!orig.length) {
             // блок «Детально» Lampa домальовує трохи пізніше
