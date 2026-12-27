@@ -1345,7 +1345,7 @@
      * Пункти не переписуються, лише переставляються між розділами (значення налаштувань ті самі).
      * ==================================================================== */
     var RG = {
-        'stylish_ui': ['stylish_ui_head', 'stylish_ui_open_look', 'sui_go_posters', 'suix_go', 'stylish_ui_open_styles', 'sui_go_ai', 'sui3_go', 'stylish_ui_open_info'],
+        'stylish_ui': ['stylish_ui_head', 'stylish_ui_open_themes', 'stylish_ui_open_look', 'sui_go_posters', 'suix_go', 'stylish_ui_open_styles', 'sui_go_ai', 'sui3_go', 'stylish_ui_open_info'],
         'stylish_ui_look': ['#Сторінка фільму',
             '#Назва', 'sui_go_logo', 'interface_mod_new_title_mode_v1', 'interface_mod_new_title_size', 'sui_slogan',
             '#Рейтинги, вік і статус', 'sui_go_rates', 'interface_mod_new_show_status', 'interface_mod_new_show_age', 'interface_mod_new_colored_age',
@@ -1379,6 +1379,7 @@
         stylish_ui_open_look: ['1. Сторінка фільму', 'Назва й лого, рейтинги, розміщення, кнопки, студії, Uator, сяйво'],
         sui_go_posters: ['2. Постери', 'Мітки на постерах, доріжки, нижня панель, серіали'],
         suix_go: ['3. Торенти й онлайн', 'Бейджі й прапори озвучки, кольори списку, моя озвучка, польська'],
+        stylish_ui_open_themes: ['🔥 Теми', null],
         stylish_ui_open_styles: ['4. Стилі', null],
         sui_go_ai: ['5. Пошук', 'Розумний пошук, ключ Gemini, клавіатура, українські назви, особи'],
         sui3_go: ['6. Шапка й меню', 'Годинник, святкова іконка, лінза й мікрофон, нові серії'],
