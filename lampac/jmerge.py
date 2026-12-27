@@ -1002,4 +1002,15 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    class QuietServer(ThreadingHTTPServer):
+        # Lampa часто кидає запит, не дочекавшись (постери, вихід з екрана) — це не помилка, не засмічуємо журнал
+        daemon_threads = True
+
+        def handle_error(self, request, client_address):
+            import sys
+            e = sys.exc_info()[1]
+            if isinstance(e, (ConnectionResetError, BrokenPipeError, ConnectionAbortedError, TimeoutError)):
+                return
+            ThreadingHTTPServer.handle_error(self, request, client_address)
+
+    QuietServer(("127.0.0.1", PORT), Handler).serve_forever()
