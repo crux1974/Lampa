@@ -2,8 +2,8 @@
  * Стильний інтерфейс 3.0 — «🔥 Каганець світить»: своя головна сторінка
  *   • ряди: Гаряче в Каганці, Хіти тижня, Сьогодні на вустах, Золотий фонд,
  *     Випадкові фільми, Тихий вечір, Марафон на вихідні (щотижня нова серія),
- *     Серіальний марафон, Каганець для малечі, Українська полиця, Коли хочеться думати,
- *     Вечір з родиною, Нерви на межі
+ *     Серіальний марафон, Каганець для малечі, Українська полиця, Польський кінозал,
+ *     Коли хочеться думати, Ігри розуму, Вечір з родиною, Нерви на межі
  *   • дані — TMDB (як і решта Каганця)
  * ========================================================================== */
 (function () {
@@ -46,11 +46,24 @@
     ];
     function mood(id) { for (var i = 0; i < MOODS.length; i++) if (MOODS[i].id === id) return MOODS[i]; return MOODS[0]; }
 
-    /* марафони: колекції TMDB, щотижня наступна */
-    var COLS = [264, 119, 230, 10194, 1241, 84, 2344, 263, 10, 528, 295, 304, 328, 2150, 8945, 87359, 404609, 31562, 121938, 8091];
+    /* марафони: колекції TMDB, щодня наступна (раніше — раз на тиждень, і одна серія висіла довго) */
+    var COLS = [264, 119, 230, 10194, 1241, 84, 2344, 263, 10, 528, 295, 304, 328, 2150, 8945, 87359, 404609, 31562, 121938, 8091,
+        9485, 748, 86311, 1575, 556, 87096, 131635, 645, 9743, 1570, 131296, 89137, 14740, 77816, 8354, 86066];
     function weekCol() {
-        var wk = Math.floor((Date.now() / 864e5 + 3) / 7);   // тиждень з понеділка
-        return COLS[wk % COLS.length];
+        var day = Math.floor(Date.now() / 864e5);   // новий марафон щодня
+        return COLS[(day * 7) % COLS.length];       // крок 7 — сусідні дні не дають схожих серій
+    }
+
+    /* «Випадкові фільми»: пам'ять показаного, щоб ті самі фільми не крутились по колу */
+    var SEEN_KEY = 'kg_rand_seen';
+    function seenGet() { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch (e) { return []; } }
+    function seenAdd(ids) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(ids.concat(seenGet()).slice(0, 240))); } catch (e) { } }
+    function freshOnly(list) {
+        var seen = {}; seenGet().forEach(function (id) { seen[id] = 1; });
+        var fresh = list.filter(function (m) { return !seen[m.id]; });
+        var out = fresh.length >= 8 ? fresh : list;
+        seenAdd(out.map(function (m) { return m.id; }));
+        return out;
     }
 
     /* шляхи для рядів і «Ще» */
@@ -61,11 +74,21 @@
         if (url === 'pop') { var d = new Date(), t = d.toISOString().slice(0, 10); d.setDate(d.getDate() - 60); return ['discover/movie', '&sort_by=popularity.desc&primary_release_date.gte=' + d.toISOString().slice(0, 10) + '&primary_release_date.lte=' + t + '&vote_count.gte=10']; }
         if (url === 'week') return ['trending/movie/week', ''];
         if (url === 'day') return ['trending/tv/day', '']; // серіали дня — не повторюють фільмові ряди вище
-        if (url === 'top') return ['discover/movie', '&sort_by=vote_average.desc&vote_count.gte=5000'];
-        if (url === 'rand') return ['discover/movie', '&sort_by=popularity.desc&vote_average.gte=6.8&vote_count.gte=800', 60];
+        // Золотий фонд — щоразу інша сторінка з перших 10 і перемішаний порядок
+        if (url === 'top') return ['discover/movie', '&sort_by=vote_average.desc&vote_count.gte=5000', 10];
+        // Випадкові — випадковий проміжок у 3 роки (1985 — минулий рік) і випадкове сортування, без вічних хітів
+        if (url === 'rand') {
+            var y1 = 1985 + Math.floor(Math.random() * (new Date().getFullYear() - 1987)), sorts = ['popularity.desc', 'vote_average.desc', 'revenue.desc', 'vote_count.desc'];
+            return ['discover/movie', '&sort_by=' + sorts[Math.floor(Math.random() * sorts.length)] + '&primary_release_date.gte=' + y1 + '-01-01&primary_release_date.lte=' + (y1 + 2) + '-12-31&vote_average.gte=6.5&vote_count.gte=300&vote_count.lte=6000', 3];
+        }
         if (url === 'kids') return ['discover/movie', '&sort_by=popularity.desc&with_genres=16|10751&without_genres=27,53,80&vote_average.gte=6.5&vote_count.gte=300', 15];
         if (url === 'series') return ['discover/tv', '&sort_by=popularity.desc&vote_average.gte=8&vote_count.gte=1500&without_genres=16,10762,10764,10767&with_status=3|4'];
-        if (url === 'ua') return ['discover/movie', '&with_original_language=uk&sort_by=popularity.desc&vote_count.gte=3'];
+        // Українська полиця — лише відомі українські фільми (мінімум 25 оцінок), щоразу інша сторінка
+        if (url === 'ua') return ['discover/movie', '&with_origin_country=UA&sort_by=popularity.desc&vote_count.gte=25', 3];
+        // Польський кінозал — польські фільми з рейтингом від 6,2
+        if (url === 'pl') return ['discover/movie', '&with_original_language=pl&sort_by=popularity.desc&vote_count.gte=80&vote_average.gte=6.2', 5];
+        // Ігри розуму — психологічні трилери й драми, фільми про психологію
+        if (url === 'psy') return ['discover/movie', '&with_keywords=12565|309029&sort_by=popularity.desc&vote_count.gte=300&vote_average.gte=6.5', 5];
         if (/^mood\//.test(url)) return ['discover/movie', '&sort_by=popularity.desc' + mood(url.split('/')[1]).q];
         return null;
     }
@@ -86,7 +109,9 @@
                 { title: '📺 Серіальний марафон', url: 'series' },
                 { title: '🧸 Каганець для малечі', url: 'kids' },
                 { title: '🇺🇦 Українська полиця', url: 'ua' },
+                { title: '🇵🇱 Польський кінозал', url: 'pl' },
                 { title: MOODS[1].title, url: 'mood/think' },
+                { title: '🧩 Ігри розуму', url: 'psy' },
                 { title: MOODS[2].title, url: 'mood/family' },
                 { title: MOODS[3].title, url: 'mood/nerves' }
             ];
@@ -115,6 +140,7 @@
                 tGet(f[0], f[1] + '&page=' + page(f, 1), function (j) {
                     var r = clean(j.results);
                     if (f[2]) shuffle(r);
+                    if (p.url === 'rand') r = freshOnly(r);
                     rows[i] = { title: p.title, results: r, total_pages: Math.min(f[2] || 50, j.total_pages || 1), url: p.url, source: SRC };
                     done();
                 });
