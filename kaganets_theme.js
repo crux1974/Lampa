@@ -339,7 +339,7 @@
         if (mosEl) return mosEl;
         mosEl = document.createElement('div');
         mosEl.className = 'kg-mosaic';
-        mosEl.innerHTML = '<div class="kg-mosaic__head"><i></i>КАГАНЕЦЬ<span>OK — відкрити · Назад — закрити</span></div><div class="kg-mosaic__grid"></div>';
+        mosEl.innerHTML = '<div class="kg-mosaic__head"><i></i>КАГАНЕЦЬ<span>OK — відкрити · ще раз вліво — бокове меню · Назад — закрити</span></div><div class="kg-mosaic__grid"></div>';
         var grid = mosEl.querySelector('.kg-mosaic__grid');
         TILES.forEach(function (t) {
             if (['continue', 'search', 'all'].indexOf(t[0]) < 0 && !menuItem(t[0])) return;
@@ -382,15 +382,17 @@
             },
             up: function () { if (Navigator.canmove('up')) Navigator.move('up'); },
             down: function () { if (Navigator.canmove('down')) Navigator.move('down'); },
-            left: function () { if (Navigator.canmove('left')) Navigator.move('left'); },
+            // з лівої плитки ще раз вліво — звичайне бокове меню Lampa
+            left: function () { if (Navigator.canmove('left')) Navigator.move('left'); else openSideMenu(); },
             right: function () { if (Navigator.canmove('right')) Navigator.move('right'); else mosClose(); },
             back: function () { mosClose(); }
         });
         C.toggle('kg_mosaic');
     }
+    function openSideMenu() { mosClose(false); allowMenu = true; try { Lampa.Controller.toggle('menu'); } catch (e) { } allowMenu = false; }
     function mosAct(d) {
         var a = d.getAttribute('data-act');
-        if (a === 'all') { mosClose(false); allowMenu = true; try { Lampa.Controller.toggle('menu'); } catch (e) { } allowMenu = false; return; }
+        if (a === 'all') return openSideMenu();
         if (a === 'continue') {
             var c = d.__card;
             mosClose();
@@ -410,7 +412,7 @@
         try { $(mi).trigger('hover:enter'); } catch (e) { }
     }
     function mosaicInit() {
-        // коли Lampa відкриває бокове меню (стрілка вліво з краю), показуємо мозаїку замість нього
+        // стрілка вліво з краю ряду — мозаїка; у мозаїці ще раз вліво з лівої плитки — бокове меню Lampa
         try {
             Lampa.Controller.listener.follow('toggle', function (e) {
                 if (!e || e.name !== 'menu' || allowMenu || mosOpen || !wide()) return;

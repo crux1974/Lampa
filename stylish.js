@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12271620';
+    var SUI_VERSION = '3.0.12271655';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -981,8 +981,14 @@
         add({
             component: SUI,
             param: { name: 'stylish_ui_open_styles', type: 'button' },
-            field: { name: '3. Теми й стилі', description: 'Увімкнено: ' + ((function () { try { return localStorage.getItem('kg_theme') === 'kaganets'; } catch (e) { return false; } })() ? 'Тема Каганець' : ({ cardify: 'Стиль Cardify', obsidian: 'Стиль Obsidian', appletv: 'Стиль Apple TV', netflix: 'Стиль Netflix', matrix: 'Стиль Матрікс' }[SUI_STYLE] || 'стандартна Lampa')) },
+            field: { name: '3. Стилі', description: 'Увімкнено: ' + ({ cardify: 'Стиль Cardify', obsidian: 'Стиль Obsidian', appletv: 'Стиль Apple TV', netflix: 'Стиль Netflix', matrix: 'Стиль Матрікс' }[SUI_STYLE] || 'без стилю') },
             onChange: function () { if (window.SUI_open) window.SUI_open('stylish_ui_styles'); }
+        });
+        add({
+            component: SUI,
+            param: { name: 'stylish_ui_open_themes', type: 'button' },
+            field: { name: 'Теми', description: 'Активна: ' + ((function () { try { return localStorage.getItem('kg_theme') === 'kaganets'; } catch (e) { return false; } })() ? 'Тема Каганець' : 'стандартна Lampa') + ' · новий інтерфейс: меню, головна, картка фільму' },
+            onChange: function () { if (window.SUI_open) window.SUI_open('stylish_ui_themes'); }
         });
 
 
@@ -5183,20 +5189,21 @@
         Lampa.Template.add('settings_' + STYLES_C, '<div></div>');
         Lampa.Template.add('settings_stylish_ui_style_urls', '<div></div>');
         var actSt = themeOn() ? null : activeStyle(), mark = function (on) { return on ? '✓ ' : ''; };
-        var actTh = activeTheme();
-        ttl(STYLES_C, 'themes_head', 'Теми — новий інтерфейс: меню, головна, картка фільму. Вмикається лише на цьому пристрої');
-        btn(STYLES_C, 'theme_go_none', mark(!actTh) + 'Стандартна Lampa', !actTh ? 'Активна' : 'Звичайний інтерфейс Lampa. Lampa перезапуститься', function () {
+        var actTh = activeTheme(), THEMES_C = 'stylish_ui_themes';
+        Lampa.Template.add('settings_' + THEMES_C, '<div></div>');
+        ttl(THEMES_C, 'themes_head', 'Теми — новий інтерфейс: меню, головна, картка фільму. Вмикається лише на цьому пристрої');
+        btn(THEMES_C, 'theme_go_none', mark(!actTh) + 'Стандартна Lampa', !actTh ? 'Активна' : 'Звичайний інтерфейс Lampa. Lampa перезапуститься', function () {
             if (!actTh) return Lampa.Noty.show('Уже стандартна тема');
             setTheme('');
         });
         THEME_LIST.forEach(function (th) {
             var on = !!(actTh && actTh.id === th.id);
-            btn(STYLES_C, 'theme_go_' + th.id, mark(on) + th.name, on ? 'Активна' : th.descr + '. Lampa перезапуститься', function () {
+            btn(THEMES_C, 'theme_go_' + th.id, mark(on) + th.name, on ? 'Активна' : th.descr + '. Lampa перезапуститься', function () {
                 if (on) return Lampa.Noty.show('Ця тема вже увімкнена');
                 setTheme(th.id);
             });
         });
-        ttl(STYLES_C, 'styles_head', 'Стилі — лише оформлення стандартного інтерфейсу' + (actTh ? ' (вимкнені, поки ввімкнена тема)' : ''));
+        ttl(STYLES_C, 'styles_head', 'Стилі — лише оформлення стандартного інтерфейсу' + (actTh ? '. Зараз увімкнена тема — вибір стилю її вимкне' : ''));
         ttl(STYLES_C, 'styles_status', actSt ? 'Активний: ' + actSt.name : 'Активний: без стилю (стандартна Lampa)');
         if (actSt && actSt.comp) btn(STYLES_C, 'style_settings', '⚙ Налаштування: ' + actSt.name, 'Власне меню активного стилю від автора', function () {
             openStyleSettings(actSt, function () { open(STYLES_C); });
@@ -9705,7 +9712,7 @@
      * Пункти не переписуються, лише переставляються між розділами (значення налаштувань ті самі).
      * ==================================================================== */
     var RG = {
-        'stylish_ui': ['stylish_ui_head', 'stylish_ui_open_look', 'sui_go_posters', 'suix_go', 'stylish_ui_open_styles', 'sui_go_ai', 'sui3_go', 'stylish_ui_open_info'],
+        'stylish_ui': ['stylish_ui_head', 'stylish_ui_open_themes', 'stylish_ui_open_look', 'sui_go_posters', 'suix_go', 'stylish_ui_open_styles', 'sui_go_ai', 'sui3_go', 'stylish_ui_open_info'],
         'stylish_ui_look': ['#Сторінка фільму',
             '#Назва', 'sui_go_logo', 'interface_mod_new_title_mode_v1', 'interface_mod_new_title_size', 'sui_slogan',
             '#Рейтинги, вік і статус', 'sui_go_rates', 'interface_mod_new_show_status', 'interface_mod_new_show_age', 'interface_mod_new_colored_age',
@@ -9739,6 +9746,7 @@
         stylish_ui_open_look: ['1. Сторінка фільму', 'Назва й лого, рейтинги, розміщення, кнопки, студії, Uator, сяйво'],
         sui_go_posters: ['2. Постери', 'Мітки на постерах, доріжки, нижня панель, серіали'],
         suix_go: ['3. Торенти й онлайн', 'Бейджі й прапори озвучки, кольори списку, моя озвучка, польська'],
+        stylish_ui_open_themes: ['🔥 Теми', null],
         stylish_ui_open_styles: ['4. Стилі', null],
         sui_go_ai: ['5. Пошук', 'Розумний пошук, ключ Gemini, клавіатура, українські назви, особи'],
         sui3_go: ['6. Шапка й меню', 'Годинник, святкова іконка, лінза й мікрофон, нові серії'],
