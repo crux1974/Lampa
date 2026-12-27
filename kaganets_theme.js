@@ -156,6 +156,8 @@
         H + '.full-start-new__buttons{order:8;margin-top:.2em!important;flex-wrap:nowrap!important}',
         H + '.full-start-new__buttons .full-start__button{transform:scale(.86);transform-origin:left center;margin-right:-.9em!important}',
         H + '.full-start-new__buttons .full-start__button.view--online{background:' + Y + '!important;color:' + BG + '!important}',
+        // жовта лише перша кнопка «Онлайн»; друга (інший онлайн-плагін) — як решта, жовтіє тільки під фокусом
+        H + '.full-start-new__buttons .full-start__button.view--online ~ .full-start__button.view--online:not(.focus){background:rgba(255,255,255,.1)!important;color:' + TX + '!important}',
         H + '.full-start-new__reactions{display:none!important}',
 
         // вогник угорі панелі; у відкритому меню — з написом
