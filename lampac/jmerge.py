@@ -324,7 +324,7 @@ def polish_results(params):
     def search(name, q):
         url = "%s/api/v2.0/indexers/all/results?apikey=%s&Query=%s" % (
             JACKETT, urllib.parse.quote(key), urllib.parse.quote(q))
-        status, _, body = fetch(url, {"Accept-Encoding": "identity"}, 15)
+        status, _, body = fetch(url, {"Accept-Encoding": "identity"}, 40)
         if status == 200:
             try:
                 got[name] = json.loads(body.decode("utf-8", "replace")).get("Results") or []
@@ -378,6 +378,42 @@ def polish_results(params):
             },
         })
     return out
+
+
+# польські роздачі шукаються довго (Jackett опитує всі трекери) — тримаємо їх у кеші,
+# а пошук Lampa чекає їх не довше кількох секунд; що не встигло — підхопиться з кешу наступного разу
+_pl_cache = {}
+_pl_lock = threading.Lock()
+_pl_pending = set()
+PL_TTL = 6 * 3600
+PL_WAIT = 4
+
+
+def _pl_key(params):
+    return "|".join([(first(params, "title_original") or first(params, "query")).lower(), first(params, "year"), first(params, "is_serial")])
+
+
+def polish_cached(params):
+    k = _pl_key(params)
+    now = time.time()
+    with _pl_lock:
+        hit = _pl_cache.get(k)
+        if hit and now - hit[0] < PL_TTL:
+            return hit[1]
+        if k in _pl_pending:      # цей самий пошук уже йде у фоні — не запускаємо вдруге
+            return []
+        _pl_pending.add(k)
+    try:
+        res = polish_results(params)
+    finally:
+        with _pl_lock:
+            _pl_pending.discard(k)
+    with _pl_lock:
+        _pl_cache[k] = (time.time(), res)
+        if len(_pl_cache) > 2000:
+            for kk in sorted(_pl_cache, key=lambda x: _pl_cache[x][0])[:500]:
+                _pl_cache.pop(kk, None)
+    return res
 
 
 _health = {"t": 0, "v": None}
@@ -922,13 +958,14 @@ class Handler(BaseHTTPRequestHandler):
                 fwd[h] = self.headers.get(h)
 
         res = {}
-        threads = [threading.Thread(target=lambda: res.__setitem__("l", fetch(LAMPAC + urllib.parse.quote(self.path, safe="/?&=%:+,;@[]!$'()*~"), fwd, 25)))]
-        if is_all:
-            threads.append(threading.Thread(target=lambda: res.__setitem__("p", polish_results(params))))
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
+        tl = threading.Thread(target=lambda: res.__setitem__("l", fetch(LAMPAC + urllib.parse.quote(self.path, safe="/?&=%:+,;@[]!$'()*~"), fwd, 25)))
+        tp = threading.Thread(target=lambda: res.__setitem__("p", polish_cached(params)), daemon=True) if is_all else None
+        tl.start()
+        if tp:
+            tp.start()
+        tl.join()
+        if tp:
+            tp.join(PL_WAIT)   # польські — лише якщо встигли (або є в кеші); інакше без них, вони докешуються у фоні
 
         status, headers, body = res.get("l", (0, {}, b""))
         data = None
