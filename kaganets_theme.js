@@ -13,11 +13,13 @@
     var BG = '#0a1220', BG2 = '#101a2e', PANEL = '#070d18';
     var Y = '#ffc72c', YL = '#ffd75e', YG = 'rgba(255,199,44,.55)', YS = 'rgba(255,199,44,.16)';
     var TX = '#eef3ff', TX2 = '#9fb0cc';
-    var HEAD = '"Unbounded","Manrope",sans-serif';
+    var HEAD = '"Montserrat",sans-serif';
 
     var css = [
         // фон усього застосунку
         H + 'body{background:' + BG + '!important;color:' + TX + '}',
+        // шрифт усього Каганця в темі — Montserrat
+        H + 'body,' + H + 'body *{font-family:"Montserrat",sans-serif!important}',
         H + '.background{background:' + BG + '!important}',
         H + '.background::after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(10,18,32,.86),rgba(10,18,32,.96))}',
         'html.kg-theme body,html.kg-theme body.ls-on{--ls-accent:' + Y + '!important}',
@@ -519,12 +521,12 @@
         st.id = 'kg-theme-css';
         st.textContent = css + '\n' + wideCss;
         (document.head || document.documentElement).appendChild(st);
-        // шрифт заголовків (кирилиця): Unbounded + Manrope
+        // шрифт теми (кирилиця): Montserrat
         try {
             if (!document.getElementById('kg-theme-font')) {
                 var l = document.createElement('link');
                 l.id = 'kg-theme-font'; l.rel = 'stylesheet';
-                l.href = 'https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap';
+                l.href = 'https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap';
                 document.head.appendChild(l);
             }
         } catch (e) { }

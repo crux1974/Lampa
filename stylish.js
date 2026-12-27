@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12271718';
+    var SUI_VERSION = '3.0.12271924';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -6825,16 +6825,48 @@
         aPump();
     }
 
+    /* Свій сервер Каганця: доріжки визначає сервер і віддає кілька байтів (а не сотні роздач на ТВ) */
+    var ownAudioOff = false;
+    function ownAudioBase() {
+        if (ownAudioOff || Lampa.Storage.get(ID + '_audio_src', 'auto') === 'tmdb') return '';
+        var l = parserList();
+        for (var i = 0; i < l.length; i++) if (/kaganets\.pp\.ua/i.test(l[i].url)) return l[i].url;
+        return '';
+    }
+
+    function askOwnAudio(base, d, done) {
+        var dev = '';
+        try { dev = localStorage.getItem('kg_fx_dev') || ''; } catch (e) { }
+        var url = base + '/jm/audio?id=' + encodeURIComponent(d.id) + '&tv=' + (isTv(d) ? '1' : '0') +
+            '&title=' + encodeURIComponent(d.title || d.name || '') +
+            '&orig=' + encodeURIComponent(d.original_title || d.original_name || d.title || d.name || '') +
+            '&year=' + encodeURIComponent(yearOf(d) || '') + '&box_mac=' + encodeURIComponent(dev);
+        var x = new XMLHttpRequest();
+        x.open('GET', url, true);
+        x.timeout = 35000;
+        x.onload = function () {
+            var j = null;
+            try { j = JSON.parse(x.responseText); } catch (e) { }
+            if (x.status === 200 && j && j.a) return done(j);
+            if (x.status === 404) ownAudioOff = true;   // старий сервер без /jm/audio — працюємо по-старому
+            done(null);
+        };
+        x.onerror = x.ontimeout = function () { done(null); };
+        x.send();
+    }
+
     function aPump() {
         if (!aNetwork) aNetwork = new Lampa.Reguest();
+        var own = ownAudioBase();
 
-        while (aActive < 2 && aQueue.length) {
+        while (aActive < (own ? 4 : 2) && aQueue.length) {
             (function (job) {
                 aActive++;
 
                 var found = null;      // null — жодне джерело не відповіло; інакше { a: [...], q: '' }
                 var left = 3;
 
+                var part = false;
                 function merge(list, quality) {
                     if (list) {
                         if (!found) found = { a: [], q: '' };
@@ -6845,7 +6877,8 @@
 
                     aActive--;
                     if (found) {
-                        cache[job.key] = { time: Date.now(), data: found };
+                        // польські ще шукаються на сервері — запам'ятовуємо лише на годину
+                        cache[job.key] = { time: part ? Date.now() - CACHE_TTL * 4 + 3600000 : Date.now(), data: found };
                         saveCache();
                     }
 
@@ -6855,7 +6888,16 @@
                     aPump();
                 }
 
-                askParsers(job.data, function (results) { merge(results ? detectLangs(results) : null, results ? detectQuality(results) : ''); });
+                function viaParsers() {
+                    askParsers(job.data, function (results) { merge(results ? detectLangs(results) : null, results ? detectQuality(results) : ''); });
+                }
+                if (own) {
+                    askOwnAudio(own, job.data, function (j) {
+                        if (!j) return viaParsers();
+                        if (j.p) part = true;
+                        merge(j.a, j.q || '');
+                    });
+                } else viaParsers();
                 askPlJackett(job.data, function (list) { merge(list); });
                 askDubbingpedia(job.data, function (list) { merge(list); });
             })(aQueue.shift());

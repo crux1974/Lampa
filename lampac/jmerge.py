@@ -416,6 +416,177 @@ def polish_cached(params):
     return res
 
 
+# ---------------- Звукові доріжки для бейджів на постерах ----------------
+# Раніше кожен постер тягнув на ТВ повну видачу торрентів (сотні роздач, мегабайти JSON) — повільно на LG/Samsung.
+# Тепер сервер сам шукає, визначає UA/EN/PL і якість та віддає кілька байтів; результат спільний для всіх пристроїв.
+AUDIO_DB = os.environ.get("AUDIO_DB", "/var/lib/jmerge/audio.json")
+AU_TTL = 3 * 86400        # повний результат
+AU_PART_TTL = 3600        # польські ще шукаються у фоні — перепитаємо за годину
+_au = {"d": None, "dirty": 0, "saved": 0}
+_au_lock = threading.Lock()
+_au_wait = {}
+_pl_bg = {"n": 0}
+_pl_bg_sem = threading.Semaphore(1)
+RX_UA = re.compile(r"(\bukr\b|\bukrainian\b|\bua\b|укр|україн|украин|toloka|uaflix)", re.I)
+RX_PL = re.compile(r"(\bpol\b|\bpolish\b|\bpolsk|\blektor\b|dubbing[\s._-]*pl\b|\bpl[\s._-]*dub|\bpldub|\bdubpl|\bpl\b|польськ|польск)", re.I)
+RX_EN = re.compile(r"\beng\b|\benglish\b|англ", re.I)
+RX_SUBS = re.compile(r"(sub(?:s|titles?)?\s*[\(\[:]?\s*(?:[a-z]{3}\s*,\s*)*pol[^)\]]*[\)\]]?|\bplsub\b|\bpl[\s._-]*sub|napisy[\s._-]*pl|\bnapisy\b|субтитр[^|,;\]]*)", re.I)
+RX_CAM = re.compile(r"\b(camrip|cam|ts|telesync|tc|telecine|hdts|hdtc|tsrip)\b|экранк|екранк", re.I)
+
+
+def _au_db():
+    if _au["d"] is None:
+        _au["d"] = _jread(AUDIO_DB) or {}
+    return _au["d"]
+
+
+def _au_save(force=False):
+    now = time.time()
+    if not _au["dirty"] or (not force and now - _au["saved"] < 60):
+        return
+    d = _au_db()
+    if len(d) > 20000:
+        for k in sorted(d, key=lambda x: d[x].get("t", 0))[:5000]:
+            d.pop(k, None)
+    try:
+        _jwrite(AUDIO_DB, d)
+        _au["dirty"], _au["saved"] = 0, now
+    except Exception:
+        pass
+
+
+def audio_detect(results, year="", serial=False):
+    langs, best, cam = [], 0, False
+
+    def add(l):
+        if l not in langs:
+            langs.append(l)
+    for r in results[:300]:
+        if not isinstance(r, dict):
+            continue
+        title = str(r.get("Title") or r.get("title") or "")
+        if year and year.isdigit() and not serial:
+            ys = [int(y) for y in YEAR.findall(title)]
+            if ys and all(abs(y - int(year)) > 1 for y in ys):
+                continue      # роздача іншого фільму з такою ж назвою
+        info = r.get("info") or r.get("Info") or {}
+        codes = list(r.get("languages") or r.get("Languages") or [])
+        for f in r.get("ffprobe") or []:
+            if isinstance(f, dict) and f.get("codec_type") == "audio" and (f.get("tags") or {}).get("language"):
+                codes.append(f["tags"]["language"])
+        for c in codes:
+            c = str(c).lower()
+            if c in ("ukr", "uk", "ua"):
+                add("UA")
+            elif c in ("pol", "pl"):
+                add("PL")
+            elif c and c != "und":
+                add("EN")
+        voices = list(r.get("voices") or r.get("Voices") or []) + list(info.get("voices") or [])
+        t2 = title + " " + " ".join(str(v) for v in voices)
+        clean = RX_SUBS.sub(" ", t2)
+        if RX_UA.search(t2):
+            add("UA")
+        if RX_EN.search(clean):
+            add("EN")
+        if RX_PL.search(clean):
+            add("PL")
+        q = 0
+        try:
+            q = int(info.get("quality") or r.get("quality") or 0)
+        except Exception:
+            q = 0
+        if not q:
+            m = re.search(r"2160p|\b4k\b|\buhd\b", title, re.I) and 2160 or re.search(r"1080[pi]", title, re.I) and 1080 \
+                or re.search(r"720p", title, re.I) and 720 or re.search(r"480p|dvdrip|\bsd\b", title, re.I) and 480
+            q = m or 0
+        for f in r.get("ffprobe") or []:
+            if isinstance(f, dict) and f.get("codec_type") == "video" and f.get("width"):
+                w = f["width"]
+                q = max(q, 2160 if w >= 3200 else 1080 if w >= 1800 else 720 if w >= 1200 else 480)
+        if not q:
+            continue
+        if RX_CAM.search(title):
+            cam = True
+            continue
+        best = max(best, q)
+    ql = "4K" if best >= 2160 else "1080P" if best >= 1080 else "720P" if best >= 720 else "SD" if best else ("CAM" if cam else "")
+    return langs, ql
+
+
+def _pl_background(pp):
+    if _pl_bg["n"] >= 30:      # черга польських пошуків переповнена — цей пропускаємо, підхопиться пізніше
+        return
+
+    def run():
+        with _pl_bg_sem:       # по одному: щоб бейджі не завантажували Jackett і не гальмували звичайний пошук
+            try:
+                polish_cached(pp)
+            finally:
+                _pl_bg["n"] -= 1
+    _pl_bg["n"] += 1
+    threading.Thread(target=run, daemon=True).start()
+
+
+def audio_info(params):
+    tid = re.sub(r"\D", "", first(params, "id"))
+    serial = first(params, "tv") == "1"
+    orig = first(params, "orig") or first(params, "title")
+    title = first(params, "title") or orig
+    year = re.sub(r"\D", "", first(params, "year"))[:4]
+    if not tid or not orig:
+        return {"a": [], "q": "", "p": 0}
+    key = ("tv" if serial else "mv") + tid
+    now = time.time()
+    with _au_lock:
+        hit = _au_db().get(key)
+        if hit and now - hit.get("t", 0) < (AU_PART_TTL if hit.get("p") else AU_TTL):
+            return {"a": hit["a"], "q": hit["q"], "p": hit.get("p", 0)}
+        ev = _au_wait.get(key)
+        if ev is None:
+            _au_wait[key] = threading.Event()
+    if ev is not None:         # цей самий фільм уже шукає інший пристрій — чекаємо його результат
+        ev.wait(30)
+        with _au_lock:
+            hit = _au_db().get(key)
+        return {"a": hit["a"], "q": hit["q"], "p": hit.get("p", 0)} if hit else {"a": [], "q": "", "p": 1}
+    try:
+        url = "%s/api/v2.0/indexers/all/results?apikey=1&Query=%s&title=%s&title_original=%s%s&is_serial=%s&Category[]=%s" % (
+            LAMPAC, urllib.parse.quote(orig), urllib.parse.quote(title), urllib.parse.quote(orig),
+            "&year=" + year if year else "", "2" if serial else "1", "5000" if serial else "2000")
+        status, _, body = fetch(url, {"Accept-Encoding": "identity", "Host": "kaganets.pp.ua"}, 25)
+        results = []
+        if status == 200:
+            try:
+                results = json.loads(body.decode("utf-8", "replace")).get("Results") or []
+            except Exception:
+                results = []
+        langs, ql = audio_detect(results, year, serial)
+        pp = {"title_original": [orig], "query": [orig], "year": [year], "is_serial": ["2" if serial else "1"]}
+        pending = 0
+        with _pl_lock:
+            pl = _pl_cache.get(_pl_key(pp))
+        if pl and now - pl[0] < PL_TTL:
+            if pl[1] and "PL" not in langs:
+                langs.append("PL")
+        else:
+            pending = 1
+            _pl_background(pp)
+        if not langs and status != 200:
+            return {"a": [], "q": "", "p": 1}     # сервер торрентів не відповів — не кешуємо
+        rec = {"a": [l for l in ("UA", "EN", "PL") if l in langs], "q": ql, "p": pending, "t": now}
+        with _au_lock:
+            _au_db()[key] = rec
+            _au["dirty"] += 1
+            _au_save()
+        return {"a": rec["a"], "q": ql, "p": pending}
+    finally:
+        with _au_lock:
+            e = _au_wait.pop(key, None)
+        if e:
+            e.set()
+
+
 _health = {"t": 0, "v": None}
 
 
@@ -905,6 +1076,11 @@ class Handler(BaseHTTPRequestHandler):
         params = urllib.parse.parse_qs(qs, keep_blank_values=True)
         if self.path.startswith("/jm/health"):
             return self.reply(200, json.dumps(tracker_health()).encode("utf-8"), "application/json; charset=utf-8")
+        if self.path.startswith("/jm/audio"):
+            ip = (self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP") or "").split(",")[0].strip()
+            if not gate_ok(self.path, self.headers.get("User-Agent"), ip):
+                return self.reply(403, b'{"a":[],"q":"","p":0}', "application/json")
+            return self.reply(200, json.dumps(audio_info(params)).encode("utf-8"), "application/json; charset=utf-8")
         if self.path.startswith("/jm/owners"):
             return self.owners_api(params)
         if self.path.startswith("/jm/friends"):
