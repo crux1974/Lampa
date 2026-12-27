@@ -130,14 +130,33 @@
         H + '.kg-tile.focus{border-color:' + Y + ';box-shadow:0 0 0 .15em ' + Y + ',0 0 2em ' + YG + ';z-index:2}',
         H + '.kg-tile--small.focus{background:' + Y + ';color:' + BG + '}',
         H + '.kg-tile--small.focus .kg-tile__ico{color:' + BG + '}',
-        // нова картка фільму: без постера зліва, кадр на весь екран, лого й інформація зліва
-        H + '.full-start-new__left{display:none!important}',
-        H + '.full-start-new__right{padding-left:1em!important}',
-        H + '.full-start-new__reactions{display:none!important}',
-        H + '.full-start-new__rate-line,' + H + '.sui-rates{margin-bottom:.6em!important}',
-        H + '.full-start-new__head{font-family:' + HEAD + ';letter-spacing:.02em}',
+        // картка фільму «Афіша з постером»: постер у золотій рамці зліва, розмитий кадр фоном,
+        // справа — рядок країн, лого, рейтинг/вік/статус/студії в рядок, тривалість і жанри, 2 рядки опису, кнопки;
+        // «Детально» — лише нижче першого екрана
+        H + '.full-start__background{opacity:.55!important;filter:blur(18px) brightness(.6) saturate(1.2)!important;transform:scale(1.15);-webkit-mask-image:none!important;mask-image:none!important}',
+        H + '.full-start-new{background:linear-gradient(90deg,rgba(7,13,24,.2),rgba(7,13,24,.75))!important}',
+        H + '.full-start-new__body{align-items:center!important;padding-bottom:1.2em!important}',
+        H + '.full-start-new__left{display:block!important;flex:0 0 22em!important;width:22em!important;margin:0 3em 0 2em!important;perspective:60em}',
+        H + '.full-start-new__left .full-start-new__poster,' + H + '.full-start-new__left img{border-radius:1em!important;border:.18em solid ' + Y + ';box-shadow:0 0 3em rgba(255,199,44,.35),0 2.5em 4em rgba(0,0,0,.6);transform:rotateY(10deg);transform-origin:left center}',
+        H + '.full-start-new__right{display:flex!important;flex-direction:row;flex-wrap:wrap;align-items:center;align-content:center;column-gap:.7em;row-gap:.6em;padding-left:0!important}',
+        H + '.full-start-new__head,' + H + '.full-start-new__title,' + H + '.kg-fdescr,' + H + '.full-start-new__buttons{flex:0 0 100%;margin:0!important}',
+        H + '.full-start-new__head{order:1;color:' + Y + '!important;letter-spacing:.12em;text-transform:uppercase;font-size:.95em!important;font-family:' + HEAD + '}',
+        H + '.ifx-original-title{display:none!important}',
+        H + '.full-start-new__title{order:2}',
+        H + '.sui-logo-img{width:auto!important;height:auto!important;max-height:13vh!important;max-width:30vw!important}',
+        H + '.sui-rates{order:3;margin:0!important;flex:0 0 auto!important;width:auto!important;display:inline-flex!important;align-items:center}',
+        H + '.full-start-new__rate-line{order:4;margin:0!important;display:flex!important;gap:.5em;flex:0 0 auto!important;width:auto!important}',
         H + '.full-start__pg,' + H + '.full-start__status{border-radius:.5em!important}',
-        H + '.full-start-new__details > div > div{display:inline-flex!important;flex-wrap:wrap;gap:.4em;margin-right:.6em}',
+        H + '.sui-studios{order:5;margin:0!important;flex:0 0 auto!important;width:auto!important;opacity:.6;transform:scale(.8);transform-origin:left}',
+        H + '.full-start-new__details{order:6;margin:0!important;padding:0!important;flex:1 1 100%!important}',
+        H + '.full-start-new__details > div{display:flex;flex-direction:row!important;flex-wrap:wrap;align-items:center;gap:.5em}',
+        H + '.full-start-new__details > div > div{display:inline-flex!important;flex-wrap:nowrap;margin:0!important}',
+        H + '.sui-uat{display:none!important}',
+        H + '.kg-fdescr{order:7;max-width:44em;font-size:1.05em;line-height:1.5;color:#d3dcef;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
+        H + '.full-start-new__buttons{order:8;margin-top:.2em!important;flex-wrap:nowrap!important}',
+        H + '.full-start-new__buttons .full-start__button{transform:scale(.86);transform-origin:left center;margin-right:-.9em!important}',
+        H + '.full-start-new__buttons .full-start__button.view--online{background:' + Y + '!important;color:' + BG + '!important}',
+        H + '.full-start-new__reactions{display:none!important}',
 
         // вогник угорі панелі; у відкритому меню — з написом
         H + 'body.menu--open .wrap__left .menu::before{content:"КАГАНЕЦЬ";display:block;height:3em;margin:.4em .5em 1em;background:url("' + FLAME + '") .9em center/2.6em no-repeat;background-position:.9em center;padding-left:4.1em;line-height:3em;font-family:' + HEAD + ';font-weight:700;font-size:1.05em;letter-spacing:.08em;color:' + Y + '}',
@@ -453,6 +472,30 @@
         var t = setInterval(function () { if (buildNav()) clearInterval(t); }, 500);
     }
 
+    /* опис фільму на першому екрані картки (2 рядки), бо «Детально» тепер нижче */
+    function cardDescrInit() {
+        try {
+            Lampa.Listener.follow('full', function (e) {
+                if (e.type !== 'complite' || !wide()) return;
+                setTimeout(function () {
+                    try {
+                        var root = e.object && e.object.activity ? e.object.activity.render()[0] : document.querySelector('.activity--active');
+                        var r = root && root.querySelector('.full-start-new__right');
+                        if (!r || r.querySelector('.kg-fdescr')) return;
+                        var m = (e.data && e.data.movie) || {};
+                        var txt = m.overview || ((root.querySelector('.full-descr__text') || {}).textContent || '');
+                        if (!txt) return;
+                        var x = document.createElement('div');
+                        x.className = 'kg-fdescr';
+                        x.textContent = txt;
+                        var t = r.querySelector('.full-start-new__title');
+                        if (t && t.nextSibling) r.insertBefore(x, t.nextSibling); else r.appendChild(x);
+                    } catch (er) { }
+                }, 50);
+            });
+        } catch (e) { }
+    }
+
     function heroInit() {
         document.addEventListener('hover:focus', function (e) {
             var c = e.target;
@@ -485,5 +528,5 @@
     }
     inject();
     heroInit();
-    var w = setInterval(function () { if (window.Lampa && Lampa.Listener) { clearInterval(w); if (wide()) { try { navInit(); } catch (e) { } try { mosaicInit(); } catch (e) { } } } }, 300);
+    var w = setInterval(function () { if (window.Lampa && Lampa.Listener) { clearInterval(w); if (wide()) { try { navInit(); } catch (e) { } try { mosaicInit(); } catch (e) { } try { cardDescrInit(); } catch (e) { } } } }, 300);
 })();
