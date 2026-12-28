@@ -22,9 +22,9 @@ print('stylish.js:', len(out), 'байт')
 
 # окремий плагін «Підбірка Каганець» (своя головна) — для тих, хто ставить без Стильного інтерфейсу
 pod = '''/* Підбірка Каганець — окремий плагін для Lampa: своя головна «Каганець світить».
-   Адреса: https://crux1974.github.io/Lampa/kaganets_podbirka.js
+   Адреса: https://crux1974.github.io/Lampa/kaganets_pidbirka.js
    Якщо вже стоїть Стильний інтерфейс 3.0 — він містить те саме, другий раз не запуститься. */
 ''' + open('src/svityt.js', encoding='utf-8').read()
-open('kaganets_podbirka.js', 'w', encoding='utf-8').write(pod)
-print('kaganets_podbirka.js:', len(pod), 'байт')
+open('kaganets_pidbirka.js', 'w', encoding='utf-8').write(pod)
+print('kaganets_pidbirka.js:', len(pod), 'байт')
 
