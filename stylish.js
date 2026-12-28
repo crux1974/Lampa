@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12280816';
+    var SUI_VERSION = '3.0.12281029';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -7725,7 +7725,7 @@
         var view = card.querySelector('.card__view');
         if (!data || !view) return;
         // актори, колекції, епізоди тощо — пропускаємо
-        if (data.gender !== undefined || data.profile_path || card.classList.contains('card--collection') || card.classList.contains('card-episode')) return;
+        if (data.kg_col || data.gender !== undefined || data.profile_path || card.classList.contains('card--collection') || card.classList.contains('card-episode')) return;
         // плитки меню («Головна», «Обране», «Розділи»…) та інші службові картки — без постера/id — пропускаємо
         if (!data.id || !(data.title || data.name || data.original_title || data.original_name)) return;
         if (!(data.poster_path || data.backdrop_path || data.img || data.poster || data.cover || data.background_image)) return;
@@ -10145,6 +10145,46 @@
     /* марафони: колекції TMDB, щодня наступна (раніше — раз на тиждень, і одна серія висіла довго) */
     var COLS = [264, 119, 230, 10194, 1241, 84, 2344, 263, 10, 528, 295, 304, 328, 2150, 8945, 87359, 404609, 31562, 121938, 8091,
         9485, 748, 86311, 1575, 556, 87096, 131635, 645, 9743, 1570, 131296, 89137, 14740, 77816, 8354, 86066];
+    /* «Марафон на вихідні»: у ряду — по одному постеру на серію, всередині — усі частини по порядку */
+    function colName(n) { return String(n || '').replace(/\s*\|.*$/, '').replace(/\s*[-—:]?\s*(Колекція|Collection)\s*$/i, '').replace(/^(Колекція|Collection)\s*/i, ''); }
+    function colParts(j) {
+        var today = new Date().toISOString().slice(0, 10);
+        return clean(j.parts).filter(function (m) { return m.release_date && m.release_date <= today; })
+            .sort(function (a, b) { return a.release_date.localeCompare(b.release_date); });
+    }
+    function colCard(j) {
+        var parts = colParts(j);
+        if (parts.length < 2 || !(j.poster_path || parts[0].poster_path)) return null;
+        var votes = parts.filter(function (m) { return m.vote_average; }), avg = 0;
+        votes.forEach(function (m) { avg += m.vote_average; });
+        var y1 = parts[0].release_date.slice(0, 4), y2 = parts[parts.length - 1].release_date.slice(0, 4);
+        return {
+            id: j.id, kg_col: j.id, source: 'tmdb', media_type: 'movie',
+            title: colName(j.name) + ' · ' + parts.length + ' ' + (parts.length < 5 ? 'фільми' : 'фільмів'),
+            original_title: colName(j.name),
+            poster_path: j.poster_path || parts[0].poster_path,
+            backdrop_path: j.backdrop_path || parts[0].backdrop_path,
+            overview: (j.overview ? j.overview + ' ' : '') + 'Усі частини по порядку: ' + y1 + (y2 !== y1 ? '–' + y2 : '') + '.',
+            vote_average: votes.length ? Math.round(avg / votes.length * 10) / 10 : 0,
+            release_date: parts[0].release_date
+        };
+    }
+    // серії на сьогодні: щодня інша перша, далі по колу
+    function colsToday(n) {
+        var start = COLS.indexOf(weekCol()), out = [];
+        for (var i = 0; i < (n || COLS.length); i++) out.push(COLS[(start + i * 5) % COLS.length]);
+        return out.filter(function (v, i, a) { return a.indexOf(v) === i; });
+    }
+    function colCards(ids, ok) {
+        var res = new Array(ids.length), left = ids.length;
+        if (!left) return ok([]);
+        ids.forEach(function (id, i) {
+            tGet('collection/' + id, '', function (j) {
+                res[i] = j && j.id ? colCard(j) : null;
+                if (--left === 0) ok(res.filter(Boolean));
+            });
+        });
+    }
     function weekCol() {
         var day = Math.floor(Date.now() / 864e5);   // новий марафон щодня
         return COLS[(day * 7) % COLS.length];       // крок 7 — сусідні дні не дають схожих серій
@@ -10192,8 +10232,14 @@
     function page(f, p) { return f[2] ? rnd(f[2]) : p; }
 
     /* ---------------- джерело для екрана ---------------- */
+    var homeCache = null;
     var KGSV = {
         category: function (params, oncomplete) {
+            // повернення на головну — з пам'яті (10 хв), без повторних 15 запитів до TMDB
+            if (homeCache && Date.now() - homeCache.t < 600000) {
+                setTimeout(function () { oncomplete(JSON.parse(homeCache.d)); }, 0);
+                return function (resolve, reject) { reject(); };
+            }
             var plan = [
                 { title: '🔥 Гаряче в Каганці', url: 'pop' },
                 { title: '🏆 Хіти тижня', url: 'week' },
@@ -10201,7 +10247,7 @@
                 { title: '⭐ Золотий фонд Каганця', url: 'top' },
                 { title: '🎲 Випадкові фільми', url: 'rand' },
                 { title: MOODS[0].title, url: 'mood/calm' },
-                { title: '🍿 Марафон на вихідні', col: weekCol() },
+                { title: '🍿 Марафон на вихідні', col: 1 },
                 { title: '📺 Серіальний марафон', url: 'series' },
                 { title: '🧸 Каганець для малечі', url: 'kids' },
                 { title: '🇺🇦 Українська полиця', url: 'ua' },
@@ -10223,13 +10269,12 @@
                     r.results.forEach(function (m) { seen[(m.media_type || 'movie') + m.id] = 1; });
                     out.push(r);
                 });
+                try { homeCache = { t: Date.now(), d: JSON.stringify(out) }; } catch (e) { }
                 oncomplete(out);
             };
             plan.forEach(function (p, i) {
-                if (p.col) return tGet('collection/' + p.col, '', function (j) {
-                    var parts = clean(j.parts).sort(function (a, b) { return (a.release_date || '9').localeCompare(b.release_date || '9'); });
-                    parts = parts.filter(function (m) { return m.release_date && m.release_date <= new Date().toISOString().slice(0, 10); });
-                    rows[i] = { title: p.title + (j.name ? ' · ' + j.name.replace(/\s*\|.*$/, '').replace(/\s*[-—]?\s*(Колекція|Collection)\s*$/i, '') : ''), results: parts };
+                if (p.col) return colCards(colsToday(12), function (cards) {
+                    rows[i] = { title: p.title, results: cards, total_pages: 1, url: 'cols', source: SRC };
                     done();
                 });
                 var f = feed(p.url);
@@ -10244,6 +10289,14 @@
             return function (resolve, reject) { reject(); };
         },
         list: function (params, oncomplete) {
+            var u = params.url || '';
+            // усі серії марафонів
+            if (u === 'cols') return colCards(colsToday(), function (cards) { oncomplete({ results: cards, page: 1, total_pages: 1, total_results: cards.length }); });
+            // одна серія — усі частини по порядку виходу
+            if (/^col\//.test(u)) return tGet('collection/' + u.split('/')[1], '', function (j) {
+                var parts = colParts(j);
+                oncomplete({ results: parts, page: 1, total_pages: 1, total_results: parts.length });
+            });
             var pg = params.page || 1, f = feed(params.url || 'top') || feed('top');
             tGet(f[0], f[1] + '&page=' + page(f, pg), function (j) {
                 var r = clean(j.results);
@@ -10337,6 +10390,18 @@
     /* ---------------- старт ---------------- */
     function start() {
         try { Lampa.Api.sources[SRC] = KGSV; } catch (e) { }
+        // постер серії марафону відкриває не картку фільму, а всі частини серії по порядку
+        if (!Lampa.Activity.__kgCol) try {
+            Lampa.Activity.__kgCol = true;
+            var push0 = Lampa.Activity.push;
+            Lampa.Activity.push = function (o) {
+                var c = o && o.card;
+                if (o && o.component === 'full' && c && c.kg_col) {
+                    return push0.call(this, { url: 'col/' + c.kg_col, title: '🍿 ' + (c.original_title || c.title), component: 'category_full', source: SRC, page: 1 });
+                }
+                return push0.apply(this, arguments);
+            };
+        } catch (e) { }
         navGuard();
         // тема може завантажитись пізніше — переставляємо обгортку поверх неї
         [0, 2000, 6000, 15000].forEach(function (ms) { setTimeout(themeForeign, ms); });
