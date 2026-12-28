@@ -235,8 +235,8 @@
         act.insertBefore(h, act.firstChild);
         act.classList.add('kg-hero-on');
         placeHero(act, h);
+        // один перерахунок видимості трохи згодом (Layer.update — дорогий на ТВ)
         setTimeout(function () { placeHero(act, h); try { Lampa.Layer.update(); } catch (e) { } }, 300);
-        try { Lampa.Layer.update(); } catch (e) { }
         return h;
     }
     // банер займає все, що лишається над першим рядом, щоб ряд з постерами влазив повністю

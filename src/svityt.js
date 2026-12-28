@@ -140,9 +140,13 @@
     var KGSV = {
         category: function (params, oncomplete) {
             // повернення на головну — з пам'яті (10 хв), без повторних 15 запитів до TMDB
+            // спершу малюємо 5 рядів (на ТВ це в рази швидше), решту — порціями, коли пульт доходить донизу
+            var rest = [], FIRST = 5;
+            var give = function (out) { rest = out.slice(FIRST); oncomplete(out.slice(0, FIRST)); };
+            var next = function (resolve, reject) { if (rest.length) resolve(rest.splice(0, 4)); else reject(); };
             if (homeCache && Date.now() - homeCache.t < 600000) {
-                setTimeout(function () { oncomplete(JSON.parse(homeCache.d)); }, 0);
-                return function (resolve, reject) { reject(); };
+                setTimeout(function () { give(JSON.parse(homeCache.d)); }, 0);
+                return next;
             }
             var plan = [
                 { title: '🔥 Гаряче в Каганці', url: 'pop' },
@@ -174,7 +178,7 @@
                     out.push(r);
                 });
                 try { homeCache = { t: Date.now(), d: JSON.stringify(out) }; } catch (e) { }
-                oncomplete(out);
+                give(out);
             };
             plan.forEach(function (p, i) {
                 if (p.col) return colCards(colsToday(12), function (cards) {
@@ -190,7 +194,7 @@
                     done();
                 });
             });
-            return function (resolve, reject) { reject(); };
+            return next;
         },
         list: function (params, oncomplete) {
             var u = params.url || '';
