@@ -89,7 +89,10 @@
 
     var FLAME = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23ff9f1a'/%3E%3Cstop offset='1' stop-color='%23ffd75e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M32 4c3 10 14 16 14 30a14 14 0 0 1-28 0c0-7 4-12 7-15 0 5 2 8 5 9-2-9 0-17 2-24z'/%3E%3Cpath fill='%230a1220' opacity='.55' d='M32 30c2 5 7 7 7 13a7 7 0 0 1-14 0c0-4 3-7 5-8 0 3 1 4 2 5 0-4 0-7 0-10z'/%3E%3Cpath fill='%23ffc72c' d='M14 50h36l-4 8H18z'/%3E%3C/svg%3E";
     // тонка панель іконок — лише на широкому екрані (телевізор, планшет горизонтально); на телефоні меню як було
-    var WIDE = '@media (min-width: 1000px) and (orientation: landscape)';
+    // телевізор (Android TV, LG, Samsung…) часто має 960×540 «css-пікселів» — для нього повний вигляд теми з 600px
+    var IS_TV = (function () { try { return !!(Lampa.Platform && Lampa.Platform.screen && Lampa.Platform.screen('tv')); } catch (e) { return false; } })();
+    var WIDE_MIN = IS_TV ? 600 : 1000;
+    var WIDE = '@media (min-width: ' + WIDE_MIN + 'px) and (orientation: landscape)';
     var wideCss = WIDE + '{\n' + [
         // ліве меню Lampa сховане; відкривається лише через «Ще» поверх екрана
         H + '.wrap__left{position:fixed!important;left:0;top:0;bottom:0;z-index:60;background:' + PANEL + '!important;box-shadow:1em 0 3em rgba(0,0,0,.6);margin-left:0!important;width:15em!important;transform:translateX(-105%)!important;transition:transform .2s}',
@@ -189,7 +192,7 @@
     ].join('\n') + '\n}';
 
     /* ---------- банер на головній ---------- */
-    function wide() { return window.innerWidth >= 1000 && window.innerWidth > window.innerHeight; }
+    function wide() { return window.innerWidth >= WIDE_MIN && window.innerWidth > window.innerHeight; }
     function isHome(act) {
         if (!act) return false;
         if (act.classList.contains('kg-svityt')) return true;
