@@ -1494,7 +1494,46 @@
         var m = /\/t\/p\/w\d+\/+(https?:\/\/.+)$/.exec(u); if (m) f = m[1];
         return f !== u ? f : '';
     }
+    /* Постери TMDB, що не вантажаться напряму (VPN, повільний зв'язок): беремо через свій сервер Каганця.
+       Lampa після 4 невдач малює заглушку з кодом країни VPN («CZ») і адресою — таку заглушку теж лагодимо. */
+    var KG_IMG = 'https://kaganets.pp.ua/tmdb/img/';
+    function viaOwn(u) {
+        var m = /image\.tmdb\.org\/+(t\/p\/[^?]+)/.exec(u || '');
+        return m ? KG_IMG + m[1].replace(/\/\/+/g, '/') : '';
+    }
+    function ownRetry(im, src) {
+        var p = viaOwn(src);
+        if (!p || im.__kgOwn) return false;
+        im.__kgOwn = 1;
+        setTimeout(function () {
+            var b = im.parentNode && im.parentNode.querySelector('.card__img-broken');
+            if (b) b.parentNode.removeChild(b);
+            im.onload = im.onload || null;
+            im.src = p;
+            var c = im.closest ? im.closest('.card') : null; if (c) c.classList.remove('card--no-image');
+        }, 40);
+        return true;
+    }
+    function ownImgStart() {
+        window.addEventListener('error', function (e) {
+            var im = e.target;
+            if (!im || im.tagName !== 'IMG' || !/card__img|kg-hero|full-start/.test((im.className || '') + ' ' + ((im.parentNode || {}).className || ''))) return;
+            ownRetry(im, im.getAttribute('src') || im.src);
+        }, true);
+        // заглушки, що вже з'явились (Lampa чекала 15 с і здалась без події помилки)
+        setInterval(function () {
+            var bs = document.querySelectorAll('.card__img-broken');
+            for (var i = 0; i < bs.length; i++) {
+                var b = bs[i], im = b.parentNode && b.parentNode.querySelector('img.card__img');
+                if (!im) continue;
+                var t = b.textContent || '', m = /https?:\/\/image\.tmdb\.org\S+/.exec(t);
+                if (m && !im.__kgOwn) ownRetry(im, m[0]);
+            }
+        }, 3000);
+    }
+
     function posterFixStart() {
+        try { ownImgStart(); } catch (e) { }
         window.addEventListener('error', function (e) {
             var im = e.target;
             if (!im || im.tagName !== 'IMG' || im.__kgFix) return;
