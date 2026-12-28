@@ -136,7 +136,7 @@
         // картка фільму «Афіша з постером»: постер у золотій рамці зліва, розмитий кадр фоном,
         // справа — рядок країн, лого, рейтинг/вік/статус/студії в рядок, тривалість і жанри, 2 рядки опису, кнопки;
         // «Детально» — лише нижче першого екрана
-        H + '.full-start__background{opacity:.55!important;filter:blur(18px) brightness(.6) saturate(1.2)!important;transform:scale(1.15);-webkit-mask-image:none!important;mask-image:none!important}',
+        H + '.full-start__background{opacity:.55!important;filter:brightness(.5) saturate(1.1)!important;-webkit-mask-image:none!important;mask-image:none!important}',
         H + '.full-start-new{background:linear-gradient(90deg,rgba(7,13,24,.2),rgba(7,13,24,.75))!important}',
         H + '.full-start-new__body{align-items:center!important;padding-bottom:1.2em!important}',
         H + '.full-start-new__left{display:block!important;flex:0 0 22em!important;width:22em!important;margin:0 3em 0 2em!important;perspective:60em}',
@@ -266,7 +266,7 @@
             (year ? '<span class="kg-hero__chip">' + year + '</span>' : '') + '<span class="kg-hero__chip">' + (tv ? 'Серіал' : 'Фільм') + '</span></div>' +
             (d.overview ? '<div class="kg-hero__descr">' + esc(d.overview) + '</div>' : '');
         bg.classList.remove('on');
-        var src = img('w1280', d.backdrop_path || d.poster_path), id = d.id;
+        var src = img('w780', d.backdrop_path || d.poster_path), id = d.id;
         var pic = new Image();
         pic.onload = function () { if (heroCur !== id) return; bg.style.backgroundImage = 'url("' + src + '")'; bg.classList.add('on'); };
         pic.src = src;
@@ -508,7 +508,7 @@
             var act = c.closest('.activity');
             if (!isHome(act)) return;
             clearTimeout(heroTimer);
-            heroTimer = setTimeout(function () { showHero(act, c); }, heroCur ? 220 : 0);
+            heroTimer = setTimeout(function () { showHero(act, c); }, heroCur ? 400 : 0);
         }, true);
         window.addEventListener('resize', function () {
             [].forEach.call(document.querySelectorAll('.kg-hero'), function (h) { if (h.parentNode) placeHero(h.parentNode, h); });

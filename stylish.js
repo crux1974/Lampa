@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12271924';
+    var SUI_VERSION = '3.0.12280816';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4129,7 +4129,8 @@
         }
         var esc = function (t) { return String(t || '').replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
         var html = '<div class="sui-dt sui-dt--' + pos + ' sui-dt--bg-' + S('dt_bg', 'dark') + '">';
-        var metaBtns = S('dt_meta', 'buttons') === 'buttons';
+        // дата/бюджет/країни рядком під кнопками — лише коли під кнопками є місце (Obsidian/Netflix/тема або опис у колонці); інакше вони йдуть у блок опису, щоб не визирати знизу екрана
+        var metaBtns = S('dt_meta', 'buttons') === 'buttons' && (foldOn() || pos === 'col');
         // Obsidian: перший екран — до кнопок «Онлайн», «Торренти» включно; дата, бюджет, країни лишаються нижче, у «Детально»
         var below = metaBtns && foldOn();
         // заголовок «Детально» іде разом із датою/країнами під кнопки
@@ -4188,8 +4189,12 @@
     function foldFit(root) {
         var hero = root.find('.full-start-new').first();
         if (!hero.length) return;
-        if (!foldOn()) { hero.css('min-height', '').removeClass('sui-hero-low'); return; }
-        hero.addClass('sui-hero-low');                          // блок інформації — біля низу екрана, кнопки останні
+        var pos = S('dt_pos', 'bottom');
+        // опис перенесено на перший екран — «Детально» не має визирати знизу
+        var moved = pos !== 'bottom' && pos !== 'col' && !styleIs('appletv') && !styleIs('cardify') && landscape();
+        if (!foldOn() && !moved) { hero.css('min-height', '').removeClass('sui-hero-low'); return; }
+        if (foldOn()) hero.addClass('sui-hero-low');            // блок інформації — біля низу екрана, кнопки останні
+        else hero.removeClass('sui-hero-low');
         var sc = hero.closest('.scroll'), body = hero.closest('.scroll__body');
         if (!sc.length || !body.length) return;
         var fit = function () {
@@ -4203,6 +4208,30 @@
         fit(); setTimeout(fit, 600);
     }
     window.addEventListener('resize', function () { setTimeout(function () { if (dtLast) try { foldFit(dtLast); } catch (e) { } }, 200); });
+    /* Повернення з плеєра в картку: кнопки перебудовані, Lampa губить останню і ставить фокус на лого студії,
+       де вліво/вправо не працюють. Повертаємо фокус на кнопку, з якої запускали перегляд. */
+    var fsLastBtn = null;
+    document.addEventListener('hover:focus', function (e) {
+        var t = e.target;
+        if (t && t.classList && t.classList.contains('full-start__button')) fsLastBtn = t;
+    }, true);
+    (function fsWatch() {
+        if (!window.Lampa || !Lampa.Controller || !Lampa.Controller.listener) return setTimeout(fsWatch, 500);
+        Lampa.Controller.listener.follow('toggle', function (e) {
+            if (!e || e.name !== 'full_start') return;
+            setTimeout(function () {
+                try {
+                    var act = document.querySelector('.activity--active');
+                    var f = act && act.querySelector('.full-start-new .focus');
+                    if (!f || !f.classList.contains('sui-studio')) return;
+                    var b = fsLastBtn && act.contains(fsLastBtn) && fsLastBtn.offsetParent ? fsLastBtn : act.querySelector('.full-start-new__buttons .full-start__button.selector');
+                    if (!b) return;
+                    Lampa.Controller.collectionSet($(act));
+                    Lampa.Controller.collectionFocus(b, $(act));
+                } catch (er) { }
+            }, 60);
+        });
+    })();
     function dtCss() {
         var pos = S('dt_pos', 'bottom');
         if (pos === 'bottom' || styleIs('appletv') || styleIs('cardify')) return '';
