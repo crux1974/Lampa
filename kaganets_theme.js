@@ -158,9 +158,8 @@
         H + '.kg-fdescr{order:7;max-width:44em;font-size:1.05em;line-height:1.5;color:#d3dcef;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
         H + '.full-start-new__buttons{order:8;margin-top:.2em!important;flex-wrap:nowrap!important}',
         H + '.full-start-new__buttons .full-start__button{transform:scale(.86);transform-origin:left center;margin-right:-.9em!important}',
-        H + '.full-start-new__buttons .full-start__button.view--online{background:' + Y + '!important;color:' + BG + '!important}',
-        // жовта лише перша кнопка «Онлайн»; друга (інший онлайн-плагін) — як решта, жовтіє тільки під фокусом
-        H + '.full-start-new__buttons .full-start__button.view--online ~ .full-start__button.view--online:not(.focus){background:rgba(255,255,255,.1)!important;color:' + TX + '!important}',
+        // жовтою заливкою світиться лише кнопка під фокусом (щоб було видно, де пульт); перша «Онлайн» без фокусу — лише золота рамка
+        H + '.full-start-new__buttons .full-start__button.view--online:not(.focus){border-color:' + Y + '!important;box-shadow:inset 0 0 0 1px ' + Y + '!important}',
         H + '.full-start-new__reactions{display:none!important}',
 
         // вогник угорі панелі; у відкритому меню — з написом
@@ -168,6 +167,8 @@
 
         // банер на головній: великий кадр вибраного фільму, лого, рейтинг, опис
         H + '.activity.kg-hero-on > .activity__body{box-sizing:border-box}',
+        // запас під останнім рядом: інакше прокрутка впирається в кінець і нижній ряд обрізаний знизу (особливо на ТВ 1280×720)
+        H + '.activity.kg-hero-on > .activity__body > div > .scroll > .scroll__content > .scroll__body{padding-bottom:45vh!important}',
         H + '.activity.kg-hero-on .card__title,' + H + '.activity.kg-hero-on .card__age{display:none!important}',
         H + '.kg-hero{position:absolute;left:0;right:0;height:56vh;z-index:0;pointer-events:none;overflow:hidden}',
         H + '.activity.kg-hero-on > .activity__body{position:relative;z-index:1}',
@@ -183,6 +184,7 @@
         H + '.kg-hero__meta{display:flex;flex-wrap:wrap;gap:.5em;align-items:center;margin-bottom:.55em;font-size:1em}',
         H + '.kg-hero__chip{padding:.2em .65em;border-radius:.5em;background:rgba(255,255,255,.1);color:' + TX + '}',
         H + '.kg-hero__chip--r{background:' + Y + ';color:' + BG + ';font-weight:700}',
+        H + '.kg-hero__chip--g{background:transparent;border:1px solid rgba(255,199,44,.55);color:' + Y + '}',
         H + '.kg-hero__descr{font-size:1em;line-height:1.45;color:#c9d4ea;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
     ].join('\n') + '\n}';
 
@@ -191,7 +193,8 @@
     function isHome(act) {
         if (!act) return false;
         if (act.classList.contains('kg-svityt')) return true;
-        try { var a = Lampa.Activity.active(); return a && a.component === 'main' && a.activity && a.activity.render()[0] === act; } catch (e) { return false; }
+        // головна і всі розділи з рядами (Фільми, Серіали, Мультфільми…) — однаковий вигляд з банером
+        try { var a = Lampa.Activity.active(); return a && (a.component === 'main' || a.component === 'category') && a.activity && a.activity.render()[0] === act; } catch (e) { return false; }
     }
     function tmdb(path) {
         var key = '';
@@ -246,6 +249,8 @@
         h.style.top = (-t) + 'px';
         h.style.height = Math.round(t + pad) + 'px';
     }
+    // жанри TMDB (фільми і серіали)
+    var GENRES = { 28: 'Бойовик', 12: 'Пригоди', 16: 'Мультфільм', 35: 'Комедія', 80: 'Кримінал', 99: 'Документальний', 18: 'Драма', 10751: 'Сімейний', 14: 'Фентезі', 36: 'Історичний', 27: 'Жахи', 10402: 'Музика', 9648: 'Детектив', 10749: 'Мелодрама', 878: 'Фантастика', 10770: 'Телефільм', 53: 'Трилер', 10752: 'Військовий', 37: 'Вестерн', 10759: 'Бойовик', 10762: 'Дитячий', 10763: 'Новини', 10764: 'Реаліті', 10765: 'Фантастика', 10766: 'Мильна опера', 10767: 'Ток-шоу', 10768: 'Військовий' };
     var heroTimer = null, heroCur = 0;
     function showHero(act, card) {
         var d = card.card_data;
@@ -254,7 +259,8 @@
         if (h.__cur === d.id) return;
         h.__cur = heroCur = d.id;
         var line = card.closest('.items-line'), lt = line && line.querySelector('.items-line__title');
-        var label = lt ? lt.textContent.replace(/^[^A-Za-zА-Яа-яІіЇїЄєҐґ0-9]+/, '').trim() : 'Вогник дня';
+        var at = ''; try { at = (Lampa.Activity.active() || {}).title || ''; } catch (e) { }
+        var label = (lt ? lt.textContent : at || 'Вогник дня').replace(/^[^A-Za-zА-Яа-яІіЇїЄєҐґ0-9]+/, '').trim() || 'Вогник дня';
         var title = d.title || d.name || d.original_title || d.original_name || '';
         var year = String(d.release_date || d.first_air_date || '').slice(0, 4);
         var tv = !!(d.name || d.first_air_date || d.media_type === 'tv');
@@ -263,7 +269,8 @@
         info.innerHTML = '<div class="kg-hero__label">' + esc(label) + '</div>' +
             '<div class="kg-hero__name"><div class="kg-hero__title">' + esc(title) + '</div></div>' +
             '<div class="kg-hero__meta">' + (r ? '<span class="kg-hero__chip kg-hero__chip--r">★ ' + r.toFixed(1).replace('.', ',') + '</span>' : '') +
-            (year ? '<span class="kg-hero__chip">' + year + '</span>' : '') + '<span class="kg-hero__chip">' + (tv ? 'Серіал' : 'Фільм') + '</span></div>' +
+            (year ? '<span class="kg-hero__chip">' + year + '</span>' : '') + '<span class="kg-hero__chip">' + (tv ? 'Серіал' : 'Фільм') + '</span>' +
+            (d.genre_ids || []).map(function (g) { return GENRES[g]; }).filter(Boolean).slice(0, 2).map(function (g) { return '<span class="kg-hero__chip kg-hero__chip--g">' + g + '</span>'; }).join('') + '</div>' +
             (d.overview ? '<div class="kg-hero__descr">' + esc(d.overview) + '</div>' : '');
         bg.classList.remove('on');
         var src = img('w780', d.backdrop_path || d.poster_path), id = d.id;
