@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12281501';
+    var SUI_VERSION = '3.0.12291151';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -4256,6 +4256,32 @@
         return css + '.sui-dt{position:absolute;width:' + (w === 'auto' ? '35vw' : w) + ';' + (P2[pos] || P2.tr) + '}';
     }
 
+    /* IMDb і Кінопошук для карток з TMDB (CUB їх дає сам, TMDB — ні): беремо зі свого сервера Каганця */
+    var rateCache = {};
+    function moreRates(root, m) {
+        var line = root.find('.full-start-new__rate-line, .full-start__rate-line').first();
+        if (!line.length) return;
+        var has = function (k) { var r = line.find('.rate--' + k); return r.length && !r.hasClass('hide'); };
+        if (has('imdb') && has('kp')) return;
+        var tv = !!(m.name || m.first_air_date || m.number_of_seasons);
+        var key = (tv ? 'tv' : 'mv') + m.id;
+        var put = function (j) {
+            if (!j) return;
+            [['imdb', j.imdb], ['kp', j.kp]].forEach(function (x) {
+                var v = parseFloat(x[1]);
+                if (!(v > 0) || has(x[0])) return;
+                line.find('.rate--' + x[0]).removeClass('hide').find('> div').eq(0).text(v >= 10 ? 10 : v.toFixed(1));
+            });
+            try { applyRateLogos(root); } catch (e) { }
+        };
+        if (rateCache[key]) return put(rateCache[key]);
+        var x = new XMLHttpRequest();
+        x.open('GET', 'https://kaganets.pp.ua/jm/ratings?id=' + m.id + '&tv=' + (tv ? 1 : 0), true);
+        x.timeout = 20000;
+        x.onload = function () { try { var j = JSON.parse(x.responseText); if (x.status === 200) { rateCache[key] = j; put(j); } } catch (e) { } };
+        x.send();
+    }
+
     function onFullLook(e) {
         var m = e.data && e.data.movie;
         if (!m || !m.id) return;
@@ -4266,6 +4292,7 @@
         try { applyDt(root); } catch (er) { }
         try { applyRateLogos(root); } catch (e) { }
         [1500, 4000].forEach(function (t) { setTimeout(function () { try { applyRateLogos(root); } catch (e) { } }, t); });
+        try { moreRates(root, m); } catch (e) { }
         if (on('studios')) tmdbFull(m, function (d) { applyStudios(root, m, d); });
     }
 

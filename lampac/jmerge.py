@@ -528,6 +528,58 @@ def _pl_background(pp):
     threading.Thread(target=run, daemon=True).start()
 
 
+# ---------------- Рейтинги IMDb / Кінопошук для карток TMDB ----------------
+RATINGS_DB = os.environ.get("RATINGS_DB", "/var/lib/jmerge/ratings.json")
+_rt = {"d": None, "dirty": 0, "saved": 0}
+_rt_lock = threading.Lock()
+
+
+def ratings_info(params):
+    tid = re.sub(r"\D", "", first(params, "id"))
+    serial = first(params, "tv") == "1"
+    if not tid:
+        return {}
+    key = ("tv" if serial else "mv") + tid
+    now = time.time()
+    with _rt_lock:
+        if _rt["d"] is None:
+            _rt["d"] = _jread(RATINGS_DB) or {}
+        hit = _rt["d"].get(key)
+        if hit and now - hit.get("t", 0) < (7 * 86400 if hit.get("kp") or hit.get("imdb") else 86400):
+            return {"imdb": hit.get("imdb"), "kp": hit.get("kp")}
+    rec = {"imdb": None, "kp": None, "t": now}
+    try:
+        st, _, b = fetch("%s/externalids?id=%s&serial=%s" % (LAMPAC, tid, "1" if serial else "0"), {"Accept-Encoding": "identity"}, 15)
+        ids = json.loads(b.decode("utf-8", "replace")) if st == 200 else {}
+        kp = re.sub(r"\D", "", str(ids.get("kinopoisk_id") or ""))
+        if kp:
+            st2, _, x = fetch("https://rating.kinopoisk.ru/%s.xml" % kp, {"Accept-Encoding": "identity", "User-Agent": "Mozilla/5.0"}, 12)
+            if st2 == 200:
+                t = x.decode("cp1251", "replace")
+                m1 = re.search(r"<kp_rating[^>]*>([\d.]+)<", t)
+                m2 = re.search(r"<imdb_rating[^>]*>([\d.]+)<", t)
+                rec["kp"] = round(float(m1.group(1)), 1) if m1 and float(m1.group(1)) > 0 else None
+                rec["imdb"] = round(float(m2.group(1)), 1) if m2 and float(m2.group(1)) > 0 else None
+        elif st != 200:
+            return {}            # Lampac не відповів — не кешуємо
+    except Exception:
+        return {}
+    with _rt_lock:
+        d = _rt["d"]
+        d[key] = rec
+        if len(d) > 30000:
+            for k in sorted(d, key=lambda k: d[k].get("t", 0))[:8000]:
+                d.pop(k, None)
+        _rt["dirty"] += 1
+        if now - _rt["saved"] > 60:
+            try:
+                _jwrite(RATINGS_DB, d)
+                _rt["dirty"], _rt["saved"] = 0, now
+            except Exception:
+                pass
+    return {"imdb": rec["imdb"], "kp": rec["kp"]}
+
+
 def audio_info(params):
     tid = re.sub(r"\D", "", first(params, "id"))
     serial = first(params, "tv") == "1"
@@ -1076,6 +1128,8 @@ class Handler(BaseHTTPRequestHandler):
         params = urllib.parse.parse_qs(qs, keep_blank_values=True)
         if self.path.startswith("/jm/health"):
             return self.reply(200, json.dumps(tracker_health()).encode("utf-8"), "application/json; charset=utf-8")
+        if self.path.startswith("/jm/ratings"):
+            return self.reply(200, json.dumps(ratings_info(params)).encode("utf-8"), "application/json; charset=utf-8")
         if self.path.startswith("/jm/audio"):
             ip = (self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP") or "").split(",")[0].strip()
             if not gate_ok(self.path, self.headers.get("User-Agent"), ip):
