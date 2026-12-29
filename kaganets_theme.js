@@ -274,7 +274,7 @@
             '<div class="kg-hero__meta">' + (r ? '<span class="kg-hero__chip kg-hero__chip--r">★ ' + r.toFixed(1).replace('.', ',') + '</span>' : '') +
             (year ? '<span class="kg-hero__chip">' + year + '</span>' : '') + '<span class="kg-hero__chip">' + (tv ? 'Серіал' : 'Фільм') + '</span>' +
             (d.genre_ids || []).map(function (g) { return GENRES[g]; }).filter(Boolean).slice(0, 2).map(function (g) { return '<span class="kg-hero__chip kg-hero__chip--g">' + g + '</span>'; }).join('') + '</div>' +
-            (d.overview ? '<div class="kg-hero__descr">' + esc(d.overview) + '</div>' : '');
+            (d.overview && !isRu(d.overview) ? '<div class="kg-hero__descr">' + esc(d.overview) + '</div>' : '');
         bg.classList.remove('on');
         var src = img('w780', d.backdrop_path || d.poster_path), id = d.id;
         var pic = new Image();
@@ -319,12 +319,21 @@
     function lampaList(type) { try { return (Lampa.Favorite.get({ type: type }) || []).filter(function (c) { return c && c.id; }); } catch (e) { return []; } }
     function cardName(c) { return c.title || c.name || c.original_title || c.original_name || ''; }
     function setBg(tile, path) { if (path) tile.style.backgroundImage = 'url("' + img('w780', path) + '")'; }
+    // кожна плитка мозаїки — з іншим фільмом (раніше «Фільми» і «Релізи» часто показували одне й те саме)
+    var tileUsed = {};
+    // опис російською (TMDB підставляє, коли немає українського) — не показуємо
+    function isRu(t) { t = String(t || ''); return /[ыэъё]/i.test(t) && !/[іїєґ]/i.test(t); }
     function tmdbFirst(q, cb) {
-        if (bgCache[q] !== undefined) return cb(bgCache[q]);
+        var pick = function (list) {
+            var c = (list || []).filter(function (x) { return !tileUsed[x.id]; })[0] || (list || [])[0] || null;
+            if (c) tileUsed[c.id] = 1;
+            cb(c);
+        };
+        if (bgCache[q] !== undefined) return pick(bgCache[q]);
         var x = new XMLHttpRequest();
         x.open('GET', tmdb(q + (q.indexOf('?') < 0 ? '?' : '&') + 'language=uk'), true);
         x.timeout = 8000;
-        x.onload = function () { var r = null; try { r = (JSON.parse(x.responseText).results || []).filter(function (c) { return c.backdrop_path; })[0] || null; } catch (e) { } bgCache[q] = r; cb(r); };
+        x.onload = function () { var r = []; try { r = (JSON.parse(x.responseText).results || []).filter(function (c) { return c.backdrop_path; }); } catch (e) { } bgCache[q] = r; pick(r); };
         x.onerror = x.ontimeout = function () { cb(null); };
         x.send();
     }
@@ -379,6 +388,7 @@
     }
     function mosShow() {
         buildMosaic();
+        tileUsed = {};
         [].forEach.call(mosEl.querySelectorAll('.kg-tile'), function (d) { if (d.__t[3] !== 'small') fillTile(d, d.__t); });
         document.body.classList.remove('menu--open');
         document.documentElement.classList.add('kg-mosaic-open');
@@ -499,7 +509,7 @@
                         if (!r || r.querySelector('.kg-fdescr')) return;
                         var m = (e.data && e.data.movie) || {};
                         var txt = m.overview || ((root.querySelector('.full-descr__text') || {}).textContent || '');
-                        if (!txt) return;
+                        if (!txt || isRu(txt)) return;
                         var x = document.createElement('div');
                         x.className = 'kg-fdescr';
                         x.textContent = txt;
