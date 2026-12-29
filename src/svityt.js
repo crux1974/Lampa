@@ -24,10 +24,18 @@
         var u = path + (path.indexOf('?') < 0 ? '?' : '&') + 'api_key=' + Lampa.TMDB.key() + '&language=' + lang() + (extra || '');
         return Lampa.TMDB.api(u);
     }
+    /* TMDB: спершу як налаштовано в Lampa; якщо не відповів (VPN, проксі Lampa лежить) —
+       через свій сервер Каганця, а потім напряму. Інакше головна лишалась порожньою. */
     function tGet(path, extra, ok) {
-        var net = new Lampa.Reguest();
-        net.timeout(15000);
-        net.silent(tUrl(path, extra), function (j) { ok(j || {}); }, function () { ok({}); });
+        var q = path + (path.indexOf('?') < 0 ? '?' : '&') + 'api_key=' + Lampa.TMDB.key() + '&language=' + lang() + (extra || '');
+        var urls = [tUrl(path, extra), 'https://kaganets.pp.ua/tmdb/api/3/' + q, 'https://api.themoviedb.org/3/' + q];
+        var good = function (j) { return j && (j.results || j.parts || j.id); };
+        (function next(i) {
+            if (i >= urls.length) return ok({});
+            var net = new Lampa.Reguest();
+            net.timeout(i ? 10000 : 12000);
+            net.silent(urls[i], function (j) { if (good(j)) ok(j); else next(i + 1); }, function () { next(i + 1); });
+        })(0);
     }
     function clean(list) {
         return (list || []).filter(function (m) { return m && m.poster_path && !m.adult; }).map(function (m) {
@@ -177,7 +185,8 @@
                     r.results.forEach(function (m) { seen[(m.media_type || 'movie') + m.id] = 1; });
                     out.push(r);
                 });
-                try { homeCache = { t: Date.now(), d: JSON.stringify(out) }; } catch (e) { }
+                // порожню чи неповну головну (мережа підвела) не запам'ятовуємо — наступного разу спробуємо знову
+                if (out.length >= 5) try { homeCache = { t: Date.now(), d: JSON.stringify(out) }; } catch (e) { }
                 give(out);
             };
             plan.forEach(function (p, i) {
