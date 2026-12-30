@@ -11,14 +11,18 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '0.1.0';
+    var VERSION = '0.2.0';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
         auto:   'Авто',
         ok:     'Дивитися',
         back:   'Назад',
-        long:   'Утримуйте OK: дії'
+        long:   'Утримуйте OK: дії',
+        hour:   ' г ',
+        min:    ' хв',
+        left:   'лишилось ',
+        done:   'переглянуто'
     };
 
     /* ---------------- допоміжне ---------------- */
@@ -47,11 +51,161 @@
         folder: '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 7.5a2 2 0 0 1 2-2h3.6l2 2H18a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="currentColor"/></svg>'
     };
 
+    function stripes(colors, vertical) {
+        var size = (vertical ? 30 : 20) / colors.length;
+        return '<svg viewBox="0 0 30 20" preserveAspectRatio="none">' + colors.map(function (color, i) {
+            var from = (size * i).toFixed(2), length = (size + 0.1).toFixed(2);
+            return vertical
+                ? '<rect x="' + from + '" width="' + length + '" height="20" fill="' + color + '"/>'
+                : '<rect y="' + from + '" width="30" height="' + length + '" fill="' + color + '"/>';
+        }).join('') + '</svg>';
+    }
+
     var FLAG = {
-        UA: '<svg viewBox="0 0 3 2" preserveAspectRatio="none"><rect width="3" height="1" fill="#0057B7"/><rect y="1" width="3" height="1" fill="#FFD700"/></svg>',
-        PL: '<svg viewBox="0 0 8 5" preserveAspectRatio="none"><rect width="8" height="5" fill="#DC143C"/><rect width="8" height="2.5" fill="#FFFFFF"/></svg>',
-        EN: '<svg viewBox="0 0 60 30" preserveAspectRatio="none"><rect width="60" height="30" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#FFF" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" stroke="#C8102E" stroke-width="2"/><path d="M30,0V30M0,15H60" stroke="#FFF" stroke-width="10"/><path d="M30,0V30M0,15H60" stroke="#C8102E" stroke-width="6"/></svg>'
+        UA: stripes(['#0057B7', '#FFD700']),
+        EN: '<svg viewBox="0 0 60 30" preserveAspectRatio="none"><rect width="60" height="30" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#FFF" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" stroke="#C8102E" stroke-width="2"/><path d="M30,0V30M0,15H60" stroke="#FFF" stroke-width="10"/><path d="M30,0V30M0,15H60" stroke="#C8102E" stroke-width="6"/></svg>',
+        PL: stripes(['#FFFFFF', '#DC143C']),
+        RU: stripes(['#FFFFFF', '#0039A6', '#D52B1E']),
+        DE: stripes(['#000000', '#DD0000', '#FFCE00']),
+        FR: stripes(['#0055A4', '#FFFFFF', '#EF4135'], true),
+        IT: stripes(['#009246', '#FFFFFF', '#CE2B37'], true),
+        ES: stripes(['#AA151B', '#F1BF00', '#F1BF00', '#AA151B']),
+        JP: '<svg viewBox="0 0 30 20" preserveAspectRatio="none"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#BC002D"/></svg>'
     };
+
+    var FLAG_NAME = { UA: 'Українська', EN: 'Англійська', PL: 'Польська', RU: 'Російська', DE: 'Німецька', FR: 'Французька', IT: 'Італійська', ES: 'Іспанська', JP: 'Японська' };
+
+    /* ---------------- плашки якості: той самий набір, що й у торентах ---------------- */
+
+    /* Набір вибирають у «Стильному інтерфейсі» (бейджі торентів); тут лише читаємо цей вибір */
+    var GH = 'https://raw.githubusercontent.com/';
+    var BADGE_PREFIX = 'suix_';
+    var BADGE_SETS = {
+        min_white:  GH + 'sweatycab/nuvio-minimalist-badges/main/badges-white.json',
+        min_white2: GH + 'sweatycab/nuvio-minimalist-badges/main/badges-white-no-codecs.json',
+        min_mixed:  GH + 'sweatycab/nuvio-minimalist-badges/main/badges-mixed.json',
+        min_mixed2: GH + 'sweatycab/nuvio-minimalist-badges/main/badges-mixed-no-codecs.json',
+        pb_logos:   GH + 'crux1974/Lampa/main/badges/pastebin-5xiu5fLL.json',
+        elite:      GH + 'leonevz/Elite-Badges/main/badges.json',
+        nard:       GH + 'vowl313/NardBadges/refs/heads/main/NardBadges.json',
+        nard_slim:  GH + 'vowl313/NardBadges/refs/heads/main/NardBadges_Slim.json',
+        bf_color:   GH + '9mousaa/BetterFormatter/main/presets/colored-bgb-combo-nodv.json',
+        bf_mono:    GH + '9mousaa/BetterFormatter/main/presets/mono-bgb-combo-nodv.json'
+    };
+
+    function badgeUrl() {
+        var own = String(Lampa.Storage.get(BADGE_PREFIX + 'bdg_url', '') || '').match(/https?:\/\/[^\s,;"'<>]+/);
+        if (own) return /pastebin\.com\/(raw\/)?5xiu5fLL/.test(own[0]) ? BADGE_SETS.pb_logos : own[0];
+
+        var id = String(Lampa.Storage.get(BADGE_PREFIX + 'bdg_set', 'elite') || 'elite');
+        if (id.indexOf('kit_') === 0) return GH + 'jyotiprakash101/nuvio-badge-kit/main/' + id.slice(4) + '.json';
+        if (id.indexOf('fr_') === 0) return GH + 'farizmohd70/FR-Badges/main/badges-' + id.slice(3) + '.json';
+        return BADGE_SETS[id] || BADGE_SETS.elite;
+    }
+
+    /* Регулярні вирази наборів записані для Java — переводимо в JS */
+    function toRegExp(pattern) {
+        var flags = '';
+        var text = String(pattern)
+            .replace(/\(\?([imsux]+)\)/g, function (m, f) { if (f.indexOf('i') >= 0) flags = 'i'; return ''; })
+            .replace(/\(\?([imsux]+)(-[imsux]+)?:/g, function (m, f, off) { if (f.indexOf('i') >= 0 && !off) flags = 'i'; return '(?:'; })
+            .replace(/\(\?>/g, '(?:').replace(/\\[Zz]/g, '$').replace(/\\A/g, '^').replace(/([*+?}])\+/g, '$1');
+        try { return new RegExp(text, flags); } catch (e) { return null; }
+    }
+
+    /* #AARRGGBB → rgba() */
+    function color(value) {
+        var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value || '');
+        if (m) return 'rgba(' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16) + ',' + parseInt(m[4], 16) + ',' + (parseInt(m[1], 16) / 255).toFixed(2) + ')';
+        return /^#[0-9a-f]{6}$/i.test(value || '') ? value : '';
+    }
+
+    var badges = [];
+    var badgesUrl = '';
+
+    function loadBadges(done) {
+        var url = badgeUrl();
+        if (url === badgesUrl) return;
+        badgesUrl = url;
+        badges = [];
+
+        function fail() { badgesUrl = ''; } // без набору лишаються звичайні плашки 4K / FHD
+
+        try {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', url, true);
+            xhr.timeout = 15000;
+            xhr.onload = function () {
+                if (url !== badgesUrl) return;
+                try {
+                    badges = (JSON.parse(xhr.responseText).filters || []).map(function (item) {
+                        var rx = item && item.name && item.pattern && item.isEnabled !== false ? toRegExp(item.pattern) : null;
+                        // прапорці мов із набору не беремо: для мов є окрема колонка
+                        if (!rx || /[\uD83C][\uDDE6-\uDDFF]/.test(item.name) || /^(multi|latino)$/i.test(item.name)) return null;
+                        return {
+                            rx: rx, name: item.name, image: /^https:\/\//i.test(item.imageURL || '') ? item.imageURL : '',
+                            back: color(item.tagColor), text: color(item.textColor), border: color(item.borderColor)
+                        };
+                    }).filter(function (item) { return item; });
+                } catch (e) { return fail(); }
+                done();
+            };
+            xhr.onerror = xhr.ontimeout = fail;
+            xhr.send();
+        } catch (e) { fail(); }
+    }
+
+    function badgeNode(item) {
+        function label() {
+            var node = el('span', 'ot-chip', item.name);
+            if (item.back) node.style.background = item.back;
+            if (item.text) node.style.color = item.text;
+            if (item.border) node.style.boxShadow = 'inset 0 0 0 1px ' + item.border;
+            return node;
+        }
+        if (!item.image) return label();
+
+        var image = el('img', 'ot-badge');
+        image.alt = item.name;
+        image.onerror = function () { if (image.parentNode) image.parentNode.replaceChild(label(), image); };
+        image.src = item.image;
+        return image;
+    }
+
+    var RESOLUTION = { '4K': '2160p', '2K': '1440p', FHD: '1080p', HD: '720p' };
+
+    /* Плашка роздільності окремо, щоб назви в таблиці стояли рівно одна під одною */
+    function pickBadges(quality, text) {
+        var result = { main: null, extras: [] };
+        var size = RESOLUTION[quality] || quality;
+        var used = {};
+
+        badges.forEach(function (item) {
+            var isSize = item.rx.test('2160p') || item.rx.test('1440p') || item.rx.test('1080p') || item.rx.test('720p') || item.rx.test('480p');
+            var id = item.image || item.name;
+            if (used[id]) return;
+            if (isSize) {
+                if (!result.main && size && item.rx.test(size)) { result.main = item; used[id] = true; }
+            } else if (item.rx.test(size + ' ' + text) && result.extras.length < 4) {
+                result.extras.push(item);
+                used[id] = true;
+            }
+        });
+        return result;
+    }
+
+    /* ---------------- тривалість ---------------- */
+
+    /* «01:38» → 98 хвилин */
+    function minutesOf(text) {
+        var m = text.match(/^(\d{1,2}):(\d{2})(:\d{2})?$/);
+        return m ? +m[1] * 60 + +m[2] : 0;
+    }
+
+    function duration(minutes) {
+        var h = Math.floor(minutes / 60), m = minutes % 60;
+        return h ? h + (m ? UA.hour + m + UA.min : UA.hour.replace(/ $/, '')) : m + UA.min;
+    }
 
     /* ---------------- розбір підписів рядка ---------------- */
 
@@ -81,11 +235,29 @@
         // субтитри — не доріжка: їхню мову не враховуємо
         text = text.replace(/(субтитр[а-яіїєґё]*|napisy|\bsubs?\b)[^,;|●·+]*/gi, ' ');
         var s = ' ' + text.toLowerCase().replace(/[^a-zа-яіїєґё0-9]+/g, ' ') + ' ';
-        var out = [];
-        if (/ (ua|ukr|ukrainian|укр|українськ[а-яіїєґ]*|украинск[а-я]*) /.test(s)) out.push('UA');
-        if (/ (en|eng|english|original|оригінал|оригинал|англ[а-яіїєґ]*) /.test(s)) out.push('EN');
-        if (/ (pl|pol|polish|polski|lektor|dubbing|польськ[а-яіїєґ]*|польск[а-я]*) /.test(s)) out.push('PL');
-        return out;
+        return LANGS.filter(function (item) { return item[1].test(s); }).map(function (item) { return item[0]; });
+    }
+
+    var LANGS = [
+        ['UA', / (ua|ukr|ukrainian|укр|українськ[а-яіїєґ]*|украинск[а-я]*) /],
+        ['EN', / (en|eng|english|original|оригінал[а-яіїєґ]*|оригинал[а-я]*|англ[а-яіїєґ]*) /],
+        ['PL', / (pl|pol|polish|polski|lektor|dubbing|польськ[а-яіїєґ]*|польск[а-я]*) /],
+        ['RU', / (ru|rus|russian|рус|русск[а-я]*|російськ[а-яіїєґ]*) /],
+        ['DE', / (ger|deu|german|німецьк[а-яіїєґ]*|немецк[а-я]*) /],
+        ['FR', / (fr|fre|fra|french|французьк[а-яіїєґ]*|французск[а-я]*) /],
+        ['IT', / (ita|italian|італійськ[а-яіїєґ]*|итальянск[а-я]*) /],
+        ['ES', / (spa|spanish|іспанськ[а-яіїєґ]*|испанск[а-я]*) /],
+        ['JP', / (jp|jpn|jap|japanese|японськ[а-яіїєґ]*|японск[а-я]*) /]
+    ];
+
+    /* Мову не названо: дивимося на вибрану озвучку, назву джерела і правопис */
+    function guessLangs(voice, context) {
+        var found = langsOf(context.voice);
+        if (found.length) return found;
+        if (/(^|[^a-z])ua|ua([^a-z]|$)|ukr/i.test(context.source)) return ['UA'];
+        if (/[іїєґ]/i.test(voice.replace(/субтитри/gi, ''))) return ['UA'];
+        if (/[ыэъё]/i.test(voice.replace(/субтитры/gi, ''))) return ['RU'];
+        return [];
     }
 
     function extrasOf(text) {
@@ -98,9 +270,19 @@
         return out;
     }
 
+    /* Прибираємо рейтинг, а у фільмів ще й дату виходу та слоган */
+    function cleanInfo(info, context) {
+        return info.split('●').map(function (part) { return part.replace(/^\s+|\s+$/g, ''); }).filter(function (part) {
+            if (!part || (/^\d{1,2}([.,]\d)?$/.test(part) && !/^(2\.0|5\.1|7\.1)$/.test(part))) return false; // 5.1 — це звук, а не рейтинг
+            if (context.serial) return true;
+            return part.toLowerCase() !== context.tagline && !/^(\d{1,2}\s+\S+\s+)?(19|20)\d\d(\s*р\.?)?$/.test(part);
+        }).join(' ● ');
+    }
+
     /* ---------------- рядки таблиці ---------------- */
 
-    function decorateRow(row, source) {
+    function decorateRow(row, context) {
+        var source = context.source;
         if (row.classList.contains('online-prestige-watched')) return;
 
         var folder = row.classList.contains('online-prestige--folder');
@@ -110,8 +292,10 @@
             if (node) node.classList.add('ua-flag-processed');
         });
 
-        var title = translate(textOf(row, '.online-prestige__title'));
-        var info = translate(textOf(row, '.online-prestige__info'));
+        var rawTitle = textOf(row, '.online-prestige__title');
+        var rawInfo = cleanInfo(textOf(row, '.online-prestige__info'), context);
+        var title = translate(rawTitle);
+        var info = translate(rawInfo);
         var quality = textOf(row, '.online-prestige__quality');
         var time = textOf(row, '.online-prestige__time');
         var episode = textOf(row, '.online-prestige__episode-number');
@@ -119,7 +303,7 @@
         var bar = row.querySelector('.time-line > div');
         var percent = bar ? parseInt(bar.style.width, 10) || 0 : 0;
 
-        var key = [title, info, quality, time, episode, viewed, percent, source].join('|');
+        var key = [title, info, quality, time, episode, viewed, percent, source, context.voice, badges.length ? badgesUrl : ''].join('|');
         if (row.ot_key === key && row.querySelector('.ot-cells')) return;
         row.ot_key = key;
 
@@ -132,30 +316,52 @@
         if (episode) cells.appendChild(el('span', 'ot-state ot-state--episode' + (viewed ? ' ot-state--viewed' : ''), episode));
         else cells.appendChild(icon('ot-state' + (viewed ? ' ot-state--viewed' : '') + (folder ? ' ot-state--folder' : ''), folder ? ICON.folder : viewed ? ICON.check : ICON.bolt));
 
-        if (!folder) cells.appendChild(el('span', 'ot-quality', qualityOf(quality) || qualityOf(all) || UA.auto));
+        var size = qualityOf(quality) || qualityOf(all);
+        var picked = folder ? { main: null, extras: [] } : pickBadges(size, all);
+        if (!folder) {
+            var box = el('span', 'ot-size');
+            box.appendChild(picked.main ? badgeNode(picked.main) : el('span', 'ot-quality ot-quality--' + (RESOLUTION[size] || 'sd'), size || UA.auto));
+            cells.appendChild(box);
+        }
 
         var name = el('span', 'ot-name');
         name.appendChild(el('span', 'ot-title', title));
         // те, що вже показано позначками (HDR, 5.1), удруге словами не пишемо
+        picked.extras.forEach(function (item) { info = info.replace(new RegExp(item.rx.source, 'gi'), ''); });
         info = info.replace(/dolby ?vision|\bdv\b|hdr10\+?|\bhdr\b|(dolby ?)?atmos|\b5\.1\b/gi, '')
-            .split(/[●,;·]/).map(function (part) { return part.replace(/^\s+|\s+$/g, ''); })
+            .split(/[●,;·]/).map(function (part) { return part.replace(/^[\s\/+-]+|[\s\/+-]+$/g, ''); })
             .filter(function (part) { return part; }).join(' · ');
         if (info) name.appendChild(el('span', 'ot-info', info));
         cells.appendChild(name);
 
         var extras = el('span', 'ot-extras');
-        extrasOf(all).forEach(function (text) { extras.appendChild(el('span', 'ot-chip', text)); });
+        if (badges.length) picked.extras.forEach(function (item) { extras.appendChild(badgeNode(item)); });
+        else extrasOf(all).forEach(function (text) { extras.appendChild(el('span', 'ot-chip', text)); });
         cells.appendChild(extras);
 
         var langs = el('span', 'ot-langs');
-        langsOf(all).forEach(function (lang) {
+        var codes = langsOf(rawTitle + ' ' + rawInfo);
+        // назву серії чи самого фільму за озвучку не вважаємо
+        var voice = episode || !rawTitle || rawTitle.toLowerCase().indexOf(context.film) >= 0 ? '' : rawTitle;
+        if (!codes.length && !folder) codes = guessLangs(voice, context);
+        codes.forEach(function (lang) {
             var flag = icon('ot-flag', FLAG[lang]);
-            flag.setAttribute('title', lang);
+            flag.setAttribute('title', FLAG_NAME[lang]);
             langs.appendChild(flag);
         });
         cells.appendChild(langs);
 
-        cells.appendChild(el('span', 'ot-time', percent > 0 ? percent + '%' : time));
+        var total = folder ? 0 : minutesOf(time) || context.runtime;
+        var clock = el('span', 'ot-time');
+        if (total) clock.appendChild(el('span', 'ot-total', duration(total)));
+        if (total && percent > 0) {
+            var left = Math.max(1, Math.round(total * (100 - percent) / 100));
+            clock.appendChild(el('span', 'ot-left', percent >= 95 ? UA.done : UA.left + duration(left)));
+            var line = el('span', 'ot-line');
+            line.appendChild(el('i')).style.width = Math.min(100, percent) + '%';
+            clock.appendChild(line);
+        }
+        cells.appendChild(clock);
         cells.appendChild(el('span', 'ot-source', source));
 
         row.appendChild(cells);
@@ -203,8 +409,15 @@
             }
             if (!foot.parentNode) root.appendChild(foot);
 
-            var name = source();
-            rows().forEach(function (row) { decorateRow(row, name); });
+            var context = {
+                source: source(),
+                voice: textOf(root, '.filter--filter > div'),
+                serial: !!(movie.name || movie.original_name),
+                tagline: String(movie.tagline || '').replace(/\s+/g, ' ').replace(/^ | $/g, '').toLowerCase(),
+                film: String(movie.title || movie.name || '').toLowerCase() || '\n',
+                runtime: movie.name ? 0 : parseInt(movie.runtime, 10) || 0
+            };
+            rows().forEach(function (row) { decorateRow(row, context); });
             self.count();
         };
 
@@ -225,6 +438,7 @@
         };
 
         this.render();
+        loadBadges(function () { self.render(); });
     }
 
     function onActivity(e) {
@@ -277,16 +491,25 @@
         '.ot-state--viewed{background:rgba(255,255,255,.28)}',
         '.ot-state--folder{background:#c98a1b}',
         '.ot-state--episode{border-radius:.3em;font-weight:700}',
-        '.ot-quality{box-sizing:border-box;line-height:1.2;min-width:3.9em;margin-left:.9em;padding:.32em .5em;border-radius:.3em;text-align:center;font-size:1.15em;font-weight:700;background:rgba(0,0,0,.5)}',
+        '.ot-size{display:flex;align-items:center;justify-content:center;width:4.9em;margin-left:.9em}',
+        '.ot-quality{box-sizing:border-box;min-width:3.6em;padding:.3em .5em;border-radius:.3em;line-height:1.2;text-align:center;font-size:1.15em;font-weight:700;background:#4b5563}',
+        '.ot-quality--2160p{background:#7c3aed}.ot-quality--1440p{background:#2563eb}.ot-quality--1080p{background:#0f8a6d}.ot-quality--720p{background:#b45f06}',
+        '.ot-badge{display:block;width:auto;height:1.9em;max-width:7em;object-fit:contain}',
+        '.ot-size .ot-badge{height:2.4em;max-width:4.7em}',
+        '.ot-extras .ot-badge{margin-right:.5em}',
         '.ot-cells > .ot-name{display:flex;align-items:baseline;flex:1 1 0;min-width:0;margin:0 1em}',
         '.ot-title{flex:0 1 auto;font-size:1.3em;font-weight:600;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
         '.ot-info{flex:0 4 auto;min-width:0;margin-left:1em;font-size:1.05em;line-height:1.5;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-        '.ot-extras{display:flex}',
+        '.ot-extras{display:flex;align-items:center}',
         '.ot-chip{margin-right:.5em;padding:.3em .6em;border-radius:.3em;font-size:.95em;font-weight:600;background:rgba(0,0,0,.5)}',
         '.ot-langs{display:flex;justify-content:flex-end;min-width:7em;margin:0 .6em}',
         '.ot-flag{display:flex;margin-left:.4em;border-radius:.12em;overflow:hidden}',
         '.ot-flag svg{display:block;width:2em;height:1.3em}',
-        '.ot-time{min-width:4.6em;text-align:right;font-size:1.15em;color:rgba(255,255,255,.8)}',
+        '.ot-time{display:flex;flex-direction:column;align-items:flex-end;width:10.5em;white-space:nowrap;line-height:1.3;color:rgba(255,255,255,.85)}',
+        '.ot-total{font-size:1.15em}',
+        '.ot-left{font-size:.95em;color:#ffd24a}',
+        '.ot-line{display:block;width:100%;height:.2em;margin-top:.25em;border-radius:1em;background:rgba(255,255,255,.22);overflow:hidden}',
+        '.ot-line i{display:block;height:100%;background:#ffd24a}',
         '.ot-source{box-sizing:border-box;width:9.5em;padding-left:1.6em;font-size:1.15em;color:rgba(255,255,255,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
         '.online-prestige.focus .ot-info,.online-prestige.focus .ot-time,.online-prestige.focus .ot-source{color:#fff}',
 
