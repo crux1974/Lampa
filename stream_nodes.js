@@ -7,6 +7,7 @@
  *
  * Звідки беруться вузли:
  *   1. Lampa.Player.play({ url: ..., quality: {...} })      — наявні якості, автоматично;
+ *      якості всередині HLS або DASH потоку теж потрапляють у меню самі;
  *   2. Lampa.Player.play({ url: ..., stream_nodes: [...] }) — готовий список StreamNode;
  *   3. StreamNodes.register(джерело)                        — будь-яка реалізація MediaSourceInterface:
  *        StreamNodes.register(new StreamNodes.JsonMediaSource({ name: 'Мій каталог', url: '/nodes.json' }));
@@ -20,7 +21,7 @@
     if (window.lampa_stream_nodes_plugin) return;
     window.lampa_stream_nodes_plugin = true;
 
-    var VERSION = '1.0.0';
+    var VERSION = '1.1.0';
     var CONTROLLER = 'stream_nodes';
     var LOAD_TIMEOUT = 10000; // мс на відповідь одного джерела
 
@@ -36,6 +37,7 @@
         auto:         'Авто',
         playing:      'Відтворюється',
         failed:       'Не відповідає',
+        mbps:         '{n} Мбіт/с',
         hint_ok:      'Увімкнути',
         hint_back:    'Закрити',
         close:        'Закрити меню',
@@ -417,6 +419,19 @@
     var M3u8MediaSource = remoteSource(parseM3u8);
     var XmlMediaSource = remoteSource(parseXml);
 
+    /* Назва групи для потоку, який уже грає: балансер із даних картки або адреса сервера */
+    function currentProvider(playData) {
+        if (playData.providerName) return playData.providerName;
+
+        var activity = Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
+        var card = playData.card || (activity && activity.movie);
+        var title = plain(playData.title);
+
+        // у фільмів онлайн-джерела пишуть у title свою назву («Uaflix»), у серіалів там номер серії
+        if (card && card.title && !card.name && title && title !== plain(card.title)) return title;
+        return hostOf(playData.url);
+    }
+
     /* Вузли, які вже є в даних відтворення: stream_nodes і quality */
     var PlayDataMediaSource = extend(function () {
         MediaSourceInterface.call(this, 'Дані плеєра');
@@ -437,7 +452,7 @@
                     label: item && typeof item === 'object' ? item.label : '',
                     resolution: name,
                     audioTrack: playData.audioTrack
-                }, { providerName: playData.providerName });
+                }, { providerName: currentProvider(playData) });
                 if (node) nodes.push(node);
             }
         }
@@ -480,7 +495,7 @@
         endSession();
         if (!data || data.iptv || !data.url) return;
 
-        session = { data: data, nodes: [], activeId: '', failed: {}, resume: 0 };
+        session = { data: data, nodes: [], activeId: '', failed: {}, resume: 0, levels: {}, parent: null };
         var own = session;
         sources.slice().forEach(function (source) {
             if (session === own) loadSource(own, source);
@@ -529,6 +544,58 @@
         menu.refresh();
     }
 
+    /* Якості всередині HLS або DASH потоку Lampa повідомляє окремою подією вже після старту */
+    function onLevels(e) {
+        var own = session;
+        if (!own || !e) return;
+
+        var levels = Array.prototype.slice.call(e.levels || []);
+        var quality = own.data.quality;
+        if (quality && Object.keys(quality).length > 1) return; // тоді й сама Lampa показує передані якості
+
+        clearLevels(own);
+        if (levels.length > 1) {
+            var parent = findNode(own, own.activeId) || currentNode(own);
+            var provider = parent.id === '@current' ? currentProvider(own.data) : parent.providerName;
+            var selected = '';
+            own.parent = parent;
+            own.nodes = own.nodes.filter(function (node) { return node.id !== parent.id; });
+
+            levels.forEach(function (level, i) {
+                var url = Array.isArray(level.url) ? level.url[0] : level.url;
+                var speed = level.bitrate > 0 ? t('mbps', { n: (level.bitrate / 1000000).toFixed(1) }) : '';
+                var name = resolutionRank(level.title) ? level.title : '';
+                var node = new StreamNode('@level' + i + '|' + parent.id, provider, speed || formatOf(parent.streamUrl), absUrl(url || parent.streamUrl), name, parent.audioTrack);
+                own.levels[node.id] = level;
+                own.nodes.push(node);
+                if (level.selected || (!selected && level.title === e.current)) selected = node.id;
+            });
+            own.activeId = selected || '@level0|' + parent.id;
+        }
+        renderButton();
+        menu.refresh();
+    }
+
+    /* Прибирає якості попереднього потоку й повертає на їхнє місце сам потік */
+    function clearLevels(own) {
+        if (!own.parent) return;
+        var parent = own.parent;
+        own.nodes = own.nodes.filter(function (node) { return !own.levels[node.id]; });
+        if (own.levels[own.activeId]) own.activeId = parent.id;
+        own.nodes.push(parent);
+        own.levels = {};
+        own.parent = null;
+    }
+
+    function hasOwnUrls(levels) {
+        return Object.keys(levels).every(function (id) { return !!levels[id].change_quality; });
+    }
+
+    function currentNode(own) {
+        var url = absUrl(own.data.url);
+        return new StreamNode('@current', t('current'), own.data.title || formatOf(url), url, '', own.data.audioTrack);
+    }
+
     /* Потік, з якого почалося відтворення, завжди є в меню, щоб до нього можна було повернутися */
     function ensureCurrent(own) {
         var active = findNode(own, own.activeId);
@@ -543,8 +610,7 @@
         }
 
         if (!active) {
-            var url = absUrl(own.data.url);
-            var current = new StreamNode('@current', t('current'), own.data.title || formatOf(url), url, '', own.data.audioTrack);
+            var current = currentNode(own);
             own.nodes.push(current);
             own.activeId = current.id;
         }
@@ -564,6 +630,18 @@
         var own = session;
         if (!own || !node) return;
         if (node.id === own.activeId && !own.failed[node.id]) return;
+
+        var level = own.levels[node.id];
+        if (level && !level.change_quality) {
+            // програмний HLS/DASH перемикає якість на льоту, не перезапускаючи потік
+            level.enabled = true;
+            own.activeId = node.id;
+            renderButton();
+            Lampa.Noty.show(escapeHtml(t('switched', { name: nodeTitle(node) })));
+            return;
+        }
+        // ідемо на інший вузол: якості без власних посилань живуть лише в старому потоці, тож прибираємо їх
+        if (!level && !hasOwnUrls(own.levels)) clearLevels(own);
 
         // якщо попередній вузол не встиг завантажитися, тримаємо позицію, збережену раніше
         var video = Lampa.PlayerVideo.video();
@@ -677,8 +755,8 @@
         var panel = Lampa.PlayerPanel.render()[0];
 
         button.classList.toggle('hide', !visible);
-        // рідна кнопка якості зникає, лише якщо всі її пункти вже є в нашому меню
-        panel.classList.toggle('sn-replace-quality', visible && qualityCovered(session.data));
+        // рідна кнопка якості лишається, тільки якщо частину її пунктів неможливо показати в нашому меню
+        panel.classList.toggle('sn-replace-quality', visible && (!session.data.quality || qualityCovered(session.data)));
         if (!visible) return;
 
         var node = findNode(session, session.activeId);
@@ -956,6 +1034,7 @@
         });
         Lampa.Player.listener.follow('destroy', endSession);
         Lampa.PlayerPanel.listener.follow('quality', onNativeSwitch);
+        Lampa.PlayerVideo.listener.follow('levels', onLevels);
         Lampa.PlayerVideo.listener.follow('loadeddata', onVideoLoaded);
         Lampa.PlayerVideo.listener.follow('error', onVideoError);
 
