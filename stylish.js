@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12292228';
+    var SUI_VERSION = '3.0.12310901';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -2392,6 +2392,11 @@
                     'TreleMore', 'Гуртом', 'Exit Studio', 'FilmUA', 'Novator Film',
                     'LeDoyen', 'Postmodern', 'Pryanik', 'CinemaVoice', 'UkrainianVoice'
                 ];
+                /* Заміна лише у видимому тексті: теги, їхні атрибути й уже вставлені прапорці не чіпаємо.
+                 * Інакше «UA» знаходилося в класі ua-flag-svg польського прапорця, і код вилазив на екран. */
+                function replaceInText(html, pattern, replacement) {
+                    return html.split(/(<svg[\s\S]*?<\/svg>|<[^>]+>)/i).map((part, i) => i % 2 ? part : part.replace(pattern, replacement)).join('');
+                }
                 function processVoiceFilters() {
                     const voiceFilterSelectors = [
                         '[data-type="voice"]', '[data-type="audio"]',
@@ -2408,20 +2413,20 @@
                                 let changed = false;
                                 UKRAINIAN_STUDIOS.forEach(studio => {
                                     if (html.includes(studio) && !html.includes(UKRAINE_FLAG_SVG)) {
-                                        html = html.replace(new RegExp(studio, 'g'), UKRAINE_FLAG_SVG + ' ' + studio);
+                                        html = replaceInText(html, new RegExp(studio, 'g'), UKRAINE_FLAG_SVG + ' ' + studio);
                                         changed = true;
                                     }
                                 });
                                 if (html.includes('Українська') && !html.includes(UKRAINE_FLAG_SVG)) {
-                                    html = html.replace(/Українська/g, UKRAINE_FLAG_SVG + ' Українська');
+                                    html = replaceInText(html, /Українська/g, UKRAINE_FLAG_SVG + ' Українська');
                                     changed = true;
                                 }
                                 if (html.includes('Украинская') && !html.includes(UKRAINE_FLAG_SVG)) {
-                                    html = html.replace(/Украинская/g, UKRAINE_FLAG_SVG + ' Українська');
+                                    html = replaceInText(html, /Украинская/g, UKRAINE_FLAG_SVG + ' Українська');
                                     changed = true;
                                 }
                                 if (html.includes('Ukr') && !html.includes(UKRAINE_FLAG_SVG)) {
-                                    html = html.replace(/Ukr/gi, UKRAINE_FLAG_SVG + ' Українською');
+                                    html = replaceInText(html, /Ukr/gi, UKRAINE_FLAG_SVG + ' Українською');
                                     changed = true;
                                 }
                                 if (changed) {
@@ -2464,16 +2469,14 @@
                                 let html = element.innerHTML;
                                 let changed = false;
                                 REPLACEMENTS.forEach(item => {
-                                    if (Array.isArray(item)) {
-                                        if (html.includes(item[0]) && !html.includes(item[1].indexOf('#DC143C') >= 0 ? POLAND_FLAG_SVG : UKRAINE_FLAG_SVG)) {
-                                            html = html.replace(new RegExp(item[0], 'g'), item[1]);
-                                            changed = true;
-                                        }
-                                    } else if (item.pattern) {
-                                        if ((!item.condition || item.condition(html)) && item.pattern.test(html) && !html.includes(item.replacement.indexOf('#DC143C') >= 0 ? POLAND_FLAG_SVG : UKRAINE_FLAG_SVG)) {
-                                            html = html.replace(item.pattern, item.replacement);
-                                            changed = true;
-                                        }
+                                    const replacement = Array.isArray(item) ? item[1] : item.replacement;
+                                    const pattern = Array.isArray(item) ? new RegExp(item[0], 'g') : item.pattern;
+                                    if (item.condition && !item.condition(html)) return;
+                                    if (html.includes(replacement.indexOf('#DC143C') >= 0 ? POLAND_FLAG_SVG : UKRAINE_FLAG_SVG)) return;
+                                    const next = replaceInText(html, pattern, replacement);
+                                    if (next !== html) {
+                                        html = next;
+                                        changed = true;
                                     }
                                 });
                                 if (changed) {
