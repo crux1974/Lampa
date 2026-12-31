@@ -18,7 +18,7 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '0.5.0';
+    var VERSION = '0.6.0';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
@@ -29,7 +29,9 @@
         hour:   ' г ',
         min:    ' хв',
         left:   'лишилось ',
-        done:   'переглянуто'
+        done:   'переглянуто',
+        seeds:  'сіди ',
+        sound:  'Звук TS'
     };
 
     /* ---------------- допоміжне ---------------- */
@@ -50,6 +52,10 @@
     function textOf(root, selector) {
         var node = root.querySelector(selector);
         return node ? node.textContent.replace(/\s+/g, ' ').replace(/^ | $/g, '') : '';
+    }
+
+    function inside(node, selector) {
+        return !!(node.closest && node.closest(selector));
     }
 
     var ICON = {
@@ -230,7 +236,11 @@
     /* Запис з екрана кінотеатру: TS, CAM, Telesync… Повертає позначку або '' */
     var RX_CAM = /(^|[\s●,;·(\[|\/])(hd-?ts|hd-?cam|cam-?rip|cam|telesync|telecine|ts-?rip|ts|tc|екранка|экранка)(?=$|[\s●,;·)\]|\/])/i;
 
+    /* «Звук с TS» — з екранки взято лише звук, зображення звичайне */
+    var RX_CAM_SOUND = /звук\s+(с|з|із)\s+(ts|тс|cam|екранки|экранки)/i;
+
     function camOf(text) {
+        text = text.replace(new RegExp(RX_CAM_SOUND.source, 'gi'), ' ');
         var found = text.match(RX_CAM);
         if (!found) return '';
         return /cam/i.test(found[2]) ? 'CAM' : /^(tc|telecine)$/i.test(found[2]) ? 'TC' : 'TS';
@@ -240,7 +250,9 @@
     var WORDS = [
         [/дублированный/gi, 'Дубльований'], [/многоголосый/gi, 'Багатоголосий'], [/двухголосый/gi, 'Двоголосий'],
         [/одноголосый/gi, 'Одноголосий'], [/авторский/gi, 'Авторський'], [/украинский|украинская/gi, 'Українською'],
-        [/польский|польская/gi, 'Польською'], [/оригинал(ьный)?/gi, 'Оригінал'], [/субтитры/gi, 'Субтитри']
+        [/польский|польская/gi, 'Польською'], [/оригинал(ьный)?/gi, 'Оригінал'], [/субтитры/gi, 'Субтитри'],
+        [/закадровый/gi, 'закадровий'], [/профессиональный/gi, 'Професійний'], [/любительский/gi, 'Аматорський'],
+        [/официальный/gi, 'офіційний'], [/студия/gi, 'Студія'], [/чистый звук/gi, 'чистий звук'], [/звук с(?=\s)/gi, 'звук із']
     ];
 
     function translate(text) {
@@ -259,7 +271,7 @@
     var LANGS = [
         ['UA', / (ua|ukr|ukrainian|укр|українськ[а-яіїєґ]*|украинск[а-я]*) /],
         ['EN', / (en|eng|english|original|оригінал[а-яіїєґ]*|оригинал[а-я]*|англ[а-яіїєґ]*) /],
-        ['PL', / (pl|pol|polish|polski|lektor|dubbing|польськ[а-яіїєґ]*|польск[а-я]*) /],
+        ['PL', / (pl|pol|polish|polski|lektor|dubbing(?! pro)|польськ[а-яіїєґ]*|польск[а-я]*) /],
         ['RU', / (ru|rus|russian|рус|русск[а-я]*|російськ[а-яіїєґ]*) /],
         ['DE', / (ger|deu|german|німецьк[а-яіїєґ]*|немецк[а-я]*) /],
         ['FR', / (fr|fre|fra|french|французьк[а-яіїєґ]*|французск[а-я]*) /],
@@ -270,26 +282,42 @@
 
     /* Студії, які озвучують однією мовою: у назві рядка мову вони зазвичай не пишуть */
     var STUDIOS = [
-        ['UA', /ledoyen|цікава ідея|dniprofilm|дніпрофільм|postmodern|постмодерн|так треба продакшн|в одне рило|колодій|гуртом|uateam|ukrdub|cinemavoice|novator ?film|pryanik|treLemore|exit studio|fanvox|amanogawa|gwean|melodic ?voice|inari|1\+1|новий канал|(^|[^a-zа-я])(ictv|стб)([^a-zа-я]|$)/i],
-        ['RU', /dragon ?money|riobest|viruse ?project|resound|baibako|байбако|hdrezka|rezka|lostfilm|newstudio|tvshows|red ?head ?sound|jaskier|alexfilm|кубик в кубе|кураж|пифагор|невафильм|мосфильм|flarrow|le-production|ideafilm|coldfilm|gears ?media|novafilm|amedia|кинопоиск|jetvis|видеосервис|omskbird|anilibria|anidub|animevost|shiza/i],
+        ['UA', /ledoyen|ua ?flix|ua ?film|цікава ідея|dniprofilm|дніпрофільм|postmodern|постмодерн|так треба продакшн|в одне рило|колодій|гуртом|uateam|ukrdub|cinemavoice|novator ?film|pryanik|treLemore|exit studio|fanvox|amanogawa|gwean|melodic ?voice|inari|1\+1|новий канал|(^|[^a-zа-я])(ictv|стб)([^a-zа-я]|$)/i],
+        ['RU', /win ?media|яроцк|продубляж|tvo[ёе]|твоё|dubbing ?-?pro|dragon ?money|riobest|viruse ?project|resound|baibako|байбако|hdrezka|rezka|lostfilm|newstudio|tvshows|red ?head ?sound|jaskier|alexfilm|кубик в кубе|кураж|пифагор|невафильм|мосфильм|flarrow|le-production|ideafilm|coldfilm|gears ?media|novafilm|amedia|кинопоиск|jetvis|видеосервис|omskbird|anilibria|anidub|animevost|shiza/i],
         ['PL', /lektor|canal\+|(^|[^a-z])(tvp|tvn|polsat)([^a-z]|$)/i]
     ];
 
-    function studioLangs(voice) {
-        for (var i = 0; i < STUDIOS.length; i++) if (STUDIOS[i][1].test(voice)) return [STUDIOS[i][0]];
+    /* Джерела, де озвучка майже завжди однією мовою: підказка, коли рядок про мову мовчить */
+    var SOURCES = [
+        ['UA', /махно|makhno|kinoukr|eneyida|ua ?film|ua ?flix|uakino|uaserial|bamboo|ashdi|klon ?fun|unimay|(^|[^a-z])ua|ua([^a-z]|$)/i],
+        ['RU', /vibix|hdvb|collaps|zetflix|videohub|pizdatoehd|kinobase|kinogo|kinotochka|kinoteatr|rutube|vk ?вид|leproduction|alloha|lumex|videodb|(^|[^a-z])(lift|rhs)([^a-z]|$)/i]
+    ];
+
+    function matchLang(list, text) {
+        for (var i = 0; i < list.length; i++) if (list[i][1].test(text)) return [list[i][0]];
         return [];
+    }
+
+    /* Кілька озвучок через кому («LeDoyen, TVShows») — збираємо мови всіх, у сталому порядку */
+    function voiceLangs(text) {
+        var found = {};
+        text.split(/[,;|●]/).forEach(function (part) {
+            var codes = langsOf(part);
+            if (!codes.length) codes = matchLang(STUDIOS, part);
+            codes.forEach(function (code) { found[code] = true; });
+        });
+        return LANGS.map(function (item) { return item[0]; }).filter(function (code) { return found[code]; });
     }
 
     /* Мову не названо: дивимося на вибрану озвучку, назву джерела і правопис */
     function guessLangs(voice, context) {
-        var found = studioLangs(voice);
-        if (!found.length) found = langsOf(context.voice);
-        if (!found.length) found = studioLangs(context.voice);
+        var letters = voice.replace(/субтитр[а-яіїєґ]*/gi, '');
+        var found = voiceLangs(context.voice);
+        if (!found.length) found = langsOf(context.name);
         if (found.length) return found;
-        if (/(^|[^a-z])ua|ua([^a-z]|$)|ukr/i.test(context.source)) return ['UA'];
-        if (/[іїєґ]/i.test(voice.replace(/субтитри/gi, ''))) return ['UA'];
-        if (/[ыэъё]/i.test(voice.replace(/субтитры/gi, ''))) return ['RU'];
-        return [];
+        if (/[іїєґ]/i.test(letters)) return ['UA'];
+        if (/[ыэъё]|студия|звук с /i.test(letters)) return ['RU'];
+        return matchLang(SOURCES, context.source);
     }
 
     function extrasOf(text) {
@@ -312,7 +340,49 @@
         }).join(' ● ');
     }
 
+    /* Lampac часто повторює назву озвучки в описі (довгу — обрізає трьома крапками) */
+    function sameText(a, b) {
+        function norm(text) { return text.toLowerCase().replace(/\s+/g, ' ').replace(/^ | $/g, ''); }
+        a = norm(a);
+        b = norm(b);
+        return a === b || (/\.\.\.$/.test(a) && b.indexOf(a.slice(0, -3)) === 0);
+    }
+
     /* ---------------- рядки таблиці ---------------- */
+
+    function leftText(total, percent) {
+        return percent >= 95 ? UA.done : UA.left + duration(Math.max(1, Math.round(total * (100 - percent) / 100)));
+    }
+
+    function progressLine(percent) {
+        var line = el('span', 'ot-line');
+        line.appendChild(el('i')).style.width = Math.min(100, percent) + '%';
+        return line;
+    }
+
+    function percentOf(row) {
+        var bar = row.querySelector('.time-line > div');
+        return bar ? Math.round(parseFloat(bar.style.width)) || 0 : 0;
+    }
+
+    /* Верхній рядок «продовжити перегляд»: у фільму прогрес спільний для всіх озвучок */
+    function decorateWatched(row, list, context) {
+        var percent = 0;
+        if (!context.serial) list.forEach(function (item) { percent = Math.max(percent, percentOf(item)); });
+
+        var key = percent + '|' + context.runtime;
+        if (row.ot_key === key) return;
+        row.ot_key = key;
+
+        var old = row.querySelector('.ot-resume');
+        if (old) row.removeChild(old);
+        if (!percent) return;
+
+        var box = el('span', 'ot-resume');
+        box.appendChild(el('span', '', percent + '%' + (context.runtime ? ' · ' + leftText(context.runtime, percent) : '')));
+        box.appendChild(progressLine(percent));
+        row.appendChild(box);
+    }
 
     function decorateRow(row, context) {
         var source = context.source;
@@ -327,14 +397,13 @@
 
         var rawTitle = textOf(row, '.online-prestige__title');
         var rawInfo = cleanInfo(textOf(row, '.online-prestige__info'), context);
-        var title = translate(rawTitle);
-        var info = translate(rawInfo);
+        var title = translate(rawTitle).replace(/[\s\\]+$/, ''); // буває обірвана назва: «Студия \\»
+        var info = translate(sameText(rawInfo, rawTitle) ? '' : rawInfo);
         var quality = textOf(row, '.online-prestige__quality');
         var time = textOf(row, '.online-prestige__time');
         var episode = textOf(row, '.online-prestige__episode-number');
         var viewed = !!row.querySelector('.online-prestige__viewed');
-        var bar = row.querySelector('.time-line > div');
-        var percent = bar ? parseInt(bar.style.width, 10) || 0 : 0;
+        var percent = percentOf(row);
 
         var key = [title, info, quality, time, episode, viewed, percent, source, context.quality, context.voice, badges.length ? badgesUrl : ''].join('|');
         if (row.ot_key === key && row.querySelector('.ot-cells')) return;
@@ -361,28 +430,35 @@
             cells.appendChild(box);
         }
 
+        // торентові джерела пишуть «якість / розмір / … / скільки роздають»
+        var seeds = rawInfo.match(/\d\s?[GMГМ][BБ]\b.*\/\s*(\d+)$/i) || rawInfo.match(/\d\s?[GMГМ][BБ]\s.*\/\s*(\d+)$/i);
+
         var name = el('span', 'ot-name');
         name.appendChild(el('span', 'ot-title', title));
         // те, що вже показано позначками (HDR, 5.1), удруге словами не пишемо
         picked.extras.forEach(function (item) { info = info.replace(new RegExp(item.rx.source, 'gi'), ''); });
         if (cam) info = info.split('●').map(function (part) { return part.replace(RX_CAM, '$1'); }).join('●');
         info = info.replace(/dolby ?vision|\bdv\b|hdr10\+?|\bhdr\b|(dolby ?)?atmos|\b5\.1\b|\b(2160|1440|1080|720|576|540|480|360|240)[pi]\b/gi, '')
-            .split(/[●,;·]/).map(function (part) { return part.replace(/^[\s\/+-]+|[\s\/+-]+$/g, ''); })
-            .filter(function (part) { return part; }).join(' · ');
+            .split(/[●,;·]|\s\/|\/\s/).map(function (part) { return part.replace(/^[\s\/+-]+|[\s\/+-]+$/g, ''); })
+            .filter(function (part) { return part; })
+            .map(function (part, i) { return i && seeds && part === seeds[1] ? UA.seeds + part : part; }).join(' · ');
         if (info) name.appendChild(el('span', 'ot-info', info));
         cells.appendChild(name);
 
         var extras = el('span', 'ot-extras');
+        if (RX_CAM_SOUND.test(rawTitle + ' ' + rawInfo)) extras.appendChild(el('span', 'ot-chip ot-chip--cam', UA.sound));
         if (cam && own) extras.appendChild(el('span', 'ot-chip ot-chip--cam', cam));
         if (badges.length) picked.extras.forEach(function (item) { extras.appendChild(badgeNode(item)); });
         else extrasOf(all).forEach(function (text) { extras.appendChild(el('span', 'ot-chip', text)); });
         cells.appendChild(extras);
 
         var langs = el('span', 'ot-langs');
-        var codes = langsOf(rawTitle + ' ' + rawInfo);
         // назву серії чи самого фільму за озвучку не вважаємо
         var voice = episode || !rawTitle || rawTitle.toLowerCase().indexOf(context.film) >= 0 ? '' : rawTitle;
+        var codes = voiceLangs(voice);
+        if (!codes.length) codes = voiceLangs(rawInfo);
         if (!codes.length && !folder) codes = guessLangs(voice, context);
+        if (codes.length > 3) langs.classList.add('ot-langs--many');
         codes.forEach(function (lang) {
             var flag = icon('ot-flag', FLAG[lang]);
             flag.setAttribute('title', FLAG_NAME[lang]);
@@ -392,13 +468,10 @@
 
         var total = folder ? 0 : minutesOf(time) || context.runtime;
         var clock = el('span', 'ot-time');
-        if (total) clock.appendChild(el('span', 'ot-total', duration(total)));
-        if (total && percent > 0) {
-            var left = Math.max(1, Math.round(total * (100 - percent) / 100));
-            clock.appendChild(el('span', 'ot-left', percent >= 95 ? UA.done : UA.left + duration(left)));
-            var line = el('span', 'ot-line');
-            line.appendChild(el('i')).style.width = Math.min(100, percent) + '%';
-            clock.appendChild(line);
+        if (total) {
+            clock.appendChild(el('span', 'ot-total', duration(total)));
+            if (percent > 0) clock.appendChild(el('span', 'ot-left', leftText(total, percent)));
+            clock.appendChild(progressLine(percent)); // порожня смужка — ще не дивилися
         }
         cells.appendChild(clock);
         cells.appendChild(el('span', 'ot-source', source));
@@ -450,16 +523,22 @@
 
             // «Aladin ~ 2160p»: окремо назва джерела, окремо заявлена ним якість
             var sourceName = source();
+            // буває і «Aladin - 2160pVIP»; дефіс усередині назви не чіпаємо
+            var parts = sourceName.match(/^(.*?)\s*(?:[~≈]|\s[-–—]\s*(?=\d{3,4}(?:p|\b)|[248]k|f?hd))(.*)$/i) || ['', sourceName, ''];
             var context = {
-                source: sourceName.replace(/\s*[~≈].*$/, '') || sourceName,
-                quality: qualityOf((sourceName.match(/[~≈](.*)$/) || ['', ''])[1]),
+                name: sourceName,
+                source: parts[1].replace(/^[★☆\s]+/, '').replace(/\s*\((укра[иї]нс[а-яіїєґ]*|рус[а-яіїєґ]*)\)/i, '') || sourceName,
+                quality: qualityOf(parts[2]),
                 voice: textOf(root, '.filter--filter > div'),
                 serial: !!(movie.name || movie.original_name),
                 tagline: String(movie.tagline || '').replace(/\s+/g, ' ').replace(/^ | $/g, '').toLowerCase(),
                 film: String(movie.title || movie.name || '').toLowerCase() || '\n',
                 runtime: movie.name ? 0 : parseInt(movie.runtime, 10) || 0
             };
-            rows().forEach(function (row) { decorateRow(row, context); });
+            var list = rows();
+            list.forEach(function (row) { decorateRow(row, context); });
+            var watched = root.querySelector('.online-prestige-watched');
+            if (watched) decorateWatched(watched, list, context);
             self.count();
         };
 
@@ -469,11 +548,13 @@
                 var target = list[i].target;
                 if (list[i].type === 'attributes') {
                     if (target.classList.contains('online-prestige')) self.count();
-                } else if (!target.closest || !target.closest('.ot-cells,.ot-foot')) changed = true;
+                    // після плеєра Lampa змінює лише ширину смужки прогресу
+                    else if (inside(target, '.time-line')) changed = true;
+                } else if (!inside(target, '.ot-cells,.ot-foot,.ot-resume')) changed = true;
             }
             if (changed) self.render();
         });
-        observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+        observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
 
         this.destroy = function () {
             observer.disconnect();
@@ -557,6 +638,7 @@
         '.ot-langs{display:flex;justify-content:flex-end;min-width:7em;margin:0 .6em}',
         '.ot-flag{display:flex;margin-left:.4em;border-radius:.12em;overflow:hidden}',
         '.ot-flag svg{display:block;width:2em;height:1.3em}',
+        '.ot-langs--many .ot-flag{margin-left:.25em}.ot-langs--many .ot-flag svg{width:1.5em;height:1em}',
         '.ot-time{display:flex;flex-direction:column;align-items:flex-end;width:10.5em;white-space:nowrap;line-height:1.3;color:rgba(255,255,255,.85)}',
         '.ot-total{font-size:1.15em}',
         '.ot-left{font-size:.95em;color:#ffd24a}',
@@ -567,6 +649,7 @@
 
         /* «продовжити перегляд» — тонким рядком */
         '.ot-page .online-prestige-watched{margin:0 0 .5em !important;border-radius:.25em}',
+        '.ot-resume{flex-shrink:0;width:15em;margin-left:auto;padding-left:1em;text-align:right;white-space:nowrap;color:#ffd24a}',
 
         '.ot-foot{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:center;padding:.9em 2.9em 1.1em;font-size:1.1em;color:rgba(255,255,255,.7);background:linear-gradient(to top,rgba(10,13,22,1) 78%,rgba(10,13,22,0))}',
         '.ot-hint{display:flex;align-items:center;margin-right:2em}',
