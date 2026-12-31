@@ -1,5 +1,5 @@
 /*!
- * Каганець: онлайн-таблиця 0.9.0
+ * Каганець: онлайн-таблиця 0.9.1
  *
  * Сторінка «Онлайн» таблицею: логотипи якості, назва, прапорці озвучки, час, джерело.
  * У тій самій таблиці — рядки з інших балансерів Lampac.
@@ -14,7 +14,7 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '0.9.0';
+    var VERSION = '0.9.1';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
@@ -615,15 +615,47 @@
 
             catalog.sources = list.filter(function (item) {
                 // параметри користувача йдуть лише на той самий сервер
-                return item && typeof item.url === 'string' && item.show !== false && balancerOf(item.url) && originOf(item.url) === catalog.origin;
+                return item && typeof item.url === 'string' && balancerOf(item.url) && originOf(item.url) === catalog.origin &&
+                    (item.show !== false || query.serial === '0' && RX_RUS_ONLY.test(balancerOf(item.url)));
             }).map(function (item) {
                 var name = plain(item.name);
-                return { path: balancerOf(item.url), key: String(item.balanser || name.split(' ')[0]).toLowerCase(), name: name, url: item.url };
+                return { path: balancerOf(item.url), key: String(item.balanser || name.split(' ')[0]).toLowerCase(), name: name, url: item.url, empty: item.show === false };
             });
             extras.forEach(function (extra) { extra.enqueue(); });
         } else if (catalog && typeof data === 'string' && /videos__(item|button)/.test(data) && originOf(url) === catalog.origin) {
             catalog.current = balancerOf(url);
         }
+    }
+
+    /* Rutube і VK шукають лише за назвою, і українською фільму там немає. Питаємо їх російською, а показуємо нашу.
+     * done(назва) або done(''), якщо російська назва невідома чи така сама */
+    var RX_RUS_ONLY = /^(rutubemovie|vkmovie)$/;
+    var rusTitles = {};
+
+    function rusTitle(object, done) {
+        var movie = object.movie || {};
+        if (movie.name || object.clarification || !/^\d+$/.test(movie.id) || !/^(tmdb|cub)?$/.test(movie.source || '') || !Lampa.TMDB || !Lampa.TMDB.key) return done('');
+        var saved = rusTitles[movie.id];
+        if (typeof saved === 'string') return done(saved);
+        if (saved) return saved.push(done);
+
+        var waiting = rusTitles[movie.id] = [done];
+        function finish(title, failed) {
+            if (failed) delete rusTitles[movie.id]; // наступного разу спробуємо ще
+            else rusTitles[movie.id] = title;
+            waiting.splice(0).forEach(function (call) { call(title); });
+        }
+        var network = new Lampa.Reguest();
+        network.timeout(8000);
+        network.silent(Lampa.TMDB.api('movie/' + movie.id + '?api_key=' + Lampa.TMDB.key() + '&language=ru-RU'), function (json) {
+            var title = plain(json && json.title);
+            finish(/[а-яё]/i.test(title) && title.toLowerCase() !== plain(movie.title).toLowerCase() ? title : '');
+        }, function () { finish('', true); });
+    }
+
+    /* «Rutube ~ 2160p» — це найкраще, що там буває, а не якість кожного ролика: справжню беремо з самого ролика */
+    function honest(path, quality) {
+        return RX_RUS_ONLY.test(path || '') ? '' : quality;
     }
 
     function parseRows(html, selector) {
@@ -668,6 +700,17 @@
             return changeBalanser.apply(comp, arguments);
         };
 
+        // те саме, коли Rutube чи VK вибрано єдиним джерелом: запит робить сам Lampac
+        var request = comp.request, turn = 0;
+        if (request) comp.request = function (url) {
+            var now = ++turn;
+            if (!RX_RUS_ONLY.test(balancerOf(String(url)))) return request.apply(comp, arguments);
+            rusTitle(object, function (title) {
+                if (now === turn) request.call(comp, title ? url.replace(/([?&]title=)[^&]*/, function (all, name) { return name + encodeURIComponent(title); }) : url);
+            });
+        };
+
+        this.path = '';   // адреса джерела сторінки
         this.source = ''; // справжня назва джерела: на кнопці тепер може стояти «Всі»
         if (filter) sourceMenu();
 
@@ -711,6 +754,11 @@
         comp.display = function (list) {
             self.stop();
             videos = list || [];
+            self.path = catalog ? catalog.current : '';
+            var rus = RX_RUS_ONLY.test(self.path) && rusTitles[movie.id];
+            if (typeof rus === 'string' && rus) videos.forEach(function (row) {
+                if (typeof row.text === 'string') row.text = ourTitle(row.text, rus);
+            });
             entered = null;
             // сервер знає якість кожного рядка, але Lampac її не показує — тоді вся сторінка мала б якість із назви джерела
             comp.draw = function (items, params) {
@@ -766,6 +814,7 @@
 
         this.destroy = function () {
             self.stop();
+            turn++;
             var i = extras.indexOf(self);
             if (i >= 0) extras.splice(i, 1);
         };
@@ -818,7 +867,7 @@
         function requestUrl(own, url) {
             var have = queryOf(url), add = [];
             for (var name in own.catalog.query) {
-                if (!(name in have) && !/^(life|memkey|seen|nws_id)$/.test(name)) add.push(name + '=' + own.catalog.query[name]);
+                if (!(name in have) && !/^(life|memkey|seen|nws_id)$/.test(name)) add.push(name + '=' + (name === 'title' && own.rus && RX_RUS_ONLY.test(balancerOf(url)) ? encodeURIComponent(own.rus) : own.catalog.query[name]));
             }
             var nws = Lampa.Storage.get('lampac_nws_id', '') || '';
             if (nws && !('nws_id' in have)) add.push('nws_id=' + encodeURIComponent(nws));
@@ -878,6 +927,28 @@
         }
 
         function search(own, source, done) {
+            if (!RX_RUS_ONLY.test(source.path)) return find(own, source, done);
+            rusTitle(object, function (title) {
+                if (run !== own) return;
+                own.rus = title;
+                // сервер уже шукав за нашою назвою й нічого не знайшов — удруге не питаємо
+                if (!title && source.empty) return done([]);
+                find(own, source, function (list) {
+                    if (title) list.forEach(function (row) {
+                        ['title', 'voice_name'].forEach(function (name) { row[name] = ourTitle(row[name], title); });
+                        row.ot_info = row.ot_info.map(function (text) { return ourTitle(text, title); }).filter(function (text) { return text !== row.title; });
+                    });
+                    done(list);
+                });
+            });
+        }
+
+        function ourTitle(text, title) {
+            var i = text.toLowerCase().replace(/ё/g, 'е').indexOf(title.toLowerCase().replace(/ё/g, 'е'));
+            return i < 0 ? text : text.slice(0, i) + movie.title + text.slice(i + title.length);
+        }
+
+        function find(own, source, done) {
             ask(own, source.url, function (html) {
                 if (!serial) return done(films(html));
 
@@ -1067,7 +1138,7 @@
             });
             var row = html[0];
             element.ot_row = row;
-            row.ot_extra = { name: source.name, voice: element.voice_name };
+            row.ot_extra = { name: source.name, path: source.path, voice: element.voice_name };
 
             var loader = row.querySelector('.online-prestige__loader');
             if (loader) loader.parentNode.removeChild(loader);
@@ -1340,7 +1411,7 @@
             var context = {
                 name: sourceName,
                 source: parts.title,
-                quality: parts.quality,
+                quality: honest(extra && extra.path, parts.quality),
                 voice: textOf(root, '.filter--filter > div'),
                 serial: !!(movie.name || movie.original_name),
                 tagline: String(movie.tagline || '').replace(/\s+/g, ' ').replace(/^ | $/g, '').toLowerCase(),
@@ -1354,7 +1425,7 @@
                 for (var name in context) own[name] = context[name];
                 own.name = row.ot_extra.name;
                 own.source = from.title;
-                own.quality = from.quality;
+                own.quality = honest(row.ot_extra.path, from.quality);
                 own.voice = row.ot_extra.voice;
                 decorateRow(row, own);
             }
