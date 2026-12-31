@@ -1,5 +1,5 @@
 /*!
- * Каганець: онлайн в одному плагіні 0.5.0
+ * Каганець: онлайн в одному плагіні 0.6.1
  *
  * Частина 1. Сторінка «Онлайн» таблицею: логотипи якості, назва, прапорці озвучки, час, джерело.
  *            Логотипи беруться з набору бейджів торентів (типово Elite), з адреси їхнього автора.
@@ -18,7 +18,7 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '0.6.0';
+    var VERSION = '0.6.1';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
@@ -31,7 +31,8 @@
         left:   'лишилось ',
         done:   'переглянуто',
         seeds:  'сіди ',
-        sound:  'Звук TS'
+        cam:    'екранка',
+        sound:  'звук'
     };
 
     /* ---------------- допоміжне ---------------- */
@@ -62,6 +63,7 @@
         bolt:   '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M13.4 3.5L6 13.4h4.8l-1 7.1L17.4 10h-5z" fill="currentColor"/></svg>',
         check:  '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6.5 12.5l3.8 3.8 7.4-8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
         back:   '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 6L4.5 10.5 9 15M5 10.5h9.5a4.5 4.5 0 0 1 0 9H11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        sound:  '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 9.2v5.6h3.6l5 4.2V5l-5 4.2z" fill="currentColor"/><path d="M15 8.6a4.8 4.8 0 0 1 0 6.8M17.8 5.8a8.8 8.8 0 0 1 0 12.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
         folder: '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 7.5a2 2 0 0 1 2-2h3.6l2 2H18a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="currentColor"/></svg>'
     };
 
@@ -136,14 +138,24 @@
 
     var badges = [];
     var badgesUrl = '';
+    var badgesWait = null; // сторінки, що чекають на набір; null — нічого не вантажиться
 
     function loadBadges(done) {
         var url = badgeUrl();
-        if (url === badgesUrl) return;
+        if (url === badgesUrl) {
+            if (badgesWait) badgesWait.push(done);
+            return;
+        }
         badgesUrl = url;
         badges = [];
+        badgesWait = [done];
 
-        function fail() { badgesUrl = ''; } // без набору лишаються звичайні плашки 4K / FHD
+        // без набору лишаються звичайні плашки 4K / FHD
+        function fail() {
+            if (url !== badgesUrl) return;
+            badgesUrl = '';
+            badgesWait = null;
+        }
 
         try {
             var xhr = new XMLHttpRequest();
@@ -162,7 +174,9 @@
                         };
                     }).filter(function (item) { return item; });
                 } catch (e) { return fail(); }
-                done();
+                var waiting = badgesWait || [];
+                badgesWait = null;
+                waiting.forEach(function (call) { call(); });
             };
             xhr.onerror = xhr.ontimeout = fail;
             xhr.send();
@@ -184,6 +198,17 @@
         image.onerror = function () { if (image.parentNode) image.parentNode.replaceChild(label(), image); };
         image.src = item.image;
         return image;
+    }
+
+    /* Плашка екранки в дусі набору Elite: чорний верх із металевим написом, кольорова смуга з підписом */
+    function camPlate(name, sound) {
+        var node = el('span', 'ot-plate' + (sound ? ' ot-plate--sound' : ''));
+        var top = el('span', 'ot-plate__top');
+        if (sound) top.appendChild(icon('ot-plate__icon', ICON.sound));
+        top.appendChild(el('b', '', name));
+        node.appendChild(top);
+        node.appendChild(el('span', 'ot-plate__bar', sound ? UA.sound : UA.cam));
+        return node;
     }
 
     var RESOLUTION = { '4K': '2160p', '2K': '1440p', FHD: '1080p', HD: '720p' };
@@ -234,7 +259,7 @@
     }
 
     /* Запис з екрана кінотеатру: TS, CAM, Telesync… Повертає позначку або '' */
-    var RX_CAM = /(^|[\s●,;·(\[|\/])(hd-?ts|hd-?cam|cam-?rip|cam|telesync|telecine|ts-?rip|ts|tc|екранка|экранка)(?=$|[\s●,;·)\]|\/])/i;
+    var RX_CAM = /(^|[\s●,;·(\[|\/])(hd-?ts|hd-?cam|cam-?rip|cam|telesync|telecine|ts-?rip|ts|tc|hd-?тс|тс|екранка|экранка)(?=$|[\s●,;·)\]|\/])/i;
 
     /* «Звук с TS» — з екранки взято лише звук, зображення звичайне */
     var RX_CAM_SOUND = /звук\s+(с|з|із)\s+(ts|тс|cam|екранки|экранки)/i;
@@ -319,6 +344,12 @@
         if (/[ыэъё]|студия|звук с /i.test(letters)) return ['RU'];
         return matchLang(SOURCES, context.source);
     }
+
+    /* Прапорці й мова озвучки потрібні і меню «Джерела» у плеєрі (частина 2) */
+    window.lampa_online_table_shared = {
+        flags: FLAG,
+        voice: function (name) { return guessLangs(name, { voice: name, name: '', source: '' }); }
+    };
 
     function extrasOf(text) {
         var out = [];
@@ -425,8 +456,8 @@
         var picked = folder ? { main: null, extras: [] } : pickBadges(size, all);
         if (!folder) {
             var box = el('span', 'ot-size');
-            var plate = 'ot-quality ot-quality--' + (size === cam && cam ? 'cam' : RESOLUTION[size] || 'sd');
-            box.appendChild(picked.main ? badgeNode(picked.main) : el('span', plate, size || UA.auto));
+            var plate = 'ot-quality ot-quality--' + (RESOLUTION[size] || 'sd');
+            box.appendChild(picked.main ? badgeNode(picked.main) : cam && size === cam ? camPlate(cam) : el('span', plate, size || UA.auto));
             cells.appendChild(box);
         }
 
@@ -437,6 +468,7 @@
         name.appendChild(el('span', 'ot-title', title));
         // те, що вже показано позначками (HDR, 5.1), удруге словами не пишемо
         picked.extras.forEach(function (item) { info = info.replace(new RegExp(item.rx.source, 'gi'), ''); });
+        info = info.replace(new RegExp(RX_CAM_SOUND.source, 'gi'), ''); // є окрема плашка
         if (cam) info = info.split('●').map(function (part) { return part.replace(RX_CAM, '$1'); }).join('●');
         info = info.replace(/dolby ?vision|\bdv\b|hdr10\+?|\bhdr\b|(dolby ?)?atmos|\b5\.1\b|\b(2160|1440|1080|720|576|540|480|360|240)[pi]\b/gi, '')
             .split(/[●,;·]|\s\/|\/\s/).map(function (part) { return part.replace(/^[\s\/+-]+|[\s\/+-]+$/g, ''); })
@@ -446,8 +478,8 @@
         cells.appendChild(name);
 
         var extras = el('span', 'ot-extras');
-        if (RX_CAM_SOUND.test(rawTitle + ' ' + rawInfo)) extras.appendChild(el('span', 'ot-chip ot-chip--cam', UA.sound));
-        if (cam && own) extras.appendChild(el('span', 'ot-chip ot-chip--cam', cam));
+        if (RX_CAM_SOUND.test(rawTitle + ' ' + rawInfo)) extras.appendChild(camPlate('TS', true));
+        if (cam && own) extras.appendChild(camPlate(cam));
         if (badges.length) picked.extras.forEach(function (item) { extras.appendChild(badgeNode(item)); });
         else extrasOf(all).forEach(function (text) { extras.appendChild(el('span', 'ot-chip', text)); });
         cells.appendChild(extras);
@@ -556,12 +588,15 @@
         });
         observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
 
+        var destroyed = false;
+
         this.destroy = function () {
+            destroyed = true;
             observer.disconnect();
         };
 
         this.render();
-        loadBadges(function () { self.render(); });
+        loadBadges(function () { if (!destroyed) self.render(); });
     }
 
     /* Оформлення прив'язане до самої сторінки, а не до її даних: коли змінюють джерело,
@@ -655,7 +690,17 @@
         '.ot-hint{display:flex;align-items:center;margin-right:2em}',
         '.ot-key{display:flex;margin-right:.6em;padding:.2em .45em;border-radius:.25em;color:#fff;background:rgba(255,255,255,.2)}',
         '.ot-key svg{width:1.2em;height:1.2em}',
-        '.ot-quality.ot-quality--cam,.ot-chip.ot-chip--cam{color:#1a0f00;background:#ff9f1a}',
+        '.ot-plate{display:flex;flex-direction:column;box-sizing:border-box;width:3.7em;height:2.1em;border:.08em solid #ffb199;border-radius:.3em;overflow:hidden;background:#000}',
+        '.ot-plate__top{display:flex;flex:1 1 0;align-items:center;justify-content:center;min-height:0}',
+        '.ot-plate__top b{font-size:1.12em;font-weight:800;line-height:1;letter-spacing:.03em;color:#ff7a45;background:linear-gradient(to bottom,#ffd0b5,#ff7a45 50%,#e0401a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}',
+        '.ot-plate__icon{display:flex;margin-right:.2em;color:#ffb52e}',
+        '.ot-plate__icon svg{width:1.05em;height:1.05em}',
+        '.ot-plate__bar{flex-shrink:0;height:1.4em;font-size:.56em;font-weight:800;line-height:1.4em;letter-spacing:.04em;text-align:center;text-transform:uppercase;color:#fff;background:linear-gradient(to right,#c42a0c,#f0562a 50%,#c42a0c)}',
+        '.ot-plate--sound{border-color:#ffe3a0}',
+        '.ot-plate--sound .ot-plate__top b{color:#ffb52e;background-image:linear-gradient(to bottom,#ffe9b0,#ffb52e 50%,#e08a00)}',
+        '.ot-plate--sound .ot-plate__bar{color:#1a0f00;background:linear-gradient(to right,#e08a00,#ffc247 50%,#e08a00)}',
+        '.ot-extras .ot-plate{margin-right:.5em}',
+        '.ot-size .ot-plate{font-size:1.12em}',
         '.ot-hint b{margin-right:.6em;padding:.15em .5em;border-radius:.25em;font-weight:600;color:#fff;background:rgba(255,255,255,.2)}',
         '.ot-count{margin-left:auto}',
 
@@ -663,9 +708,17 @@
         '.ot-page .explorer__files-head{padding:0 1em .5em !important}',
         '.ot-page .torrent-list{padding:0 .5em 2em !important}',
         '.ot-title-line{font-size:1.6em}',
-        '.ot-foot,.ot-info,.ot-extras,.ot-source,.ot-time{display:none}',
+        '.ot-foot{display:none}',
         '.ot-langs{min-width:0;margin:0}',
-        '.ot-cells{padding:.25em .6em}',
+        /* два поверхи: назва з прапорцями, під нею позначки, джерело і час */
+        '.ot-cells{flex-wrap:wrap;padding:.6em}',
+        '.ot-cells::before{content:"";order:1;width:100%;height:.35em}',
+        '.ot-cells > .ot-name{flex-direction:column;align-items:stretch}',
+        '.ot-info{margin-left:0;font-size:1em}',
+        '.ot-extras{order:2}',
+        '.ot-extras .ot-badge{height:1.5em}',
+        '.ot-source{order:3;flex:1 1 4em;min-width:0;width:auto;padding-left:0;font-size:1em}',
+        '.ot-time{order:4;width:auto;min-width:7em;margin-left:1em}',
         '}'
     ].join('\n');
 
@@ -692,7 +745,7 @@
     if (window.lampa_stream_nodes_plugin) return;
     window.lampa_stream_nodes_plugin = true;
 
-    var VERSION = '1.3.0';
+    var VERSION = '1.3.1';
     var CONTROLLER = 'stream_nodes';
     var LOAD_TIMEOUT = 10000; // мс на відповідь одного джерела
 
@@ -865,7 +918,8 @@
     var AUDIO_ALIAS = {
         uk: 'UA', ua: 'UA', ukr: 'UA', ukrainian: 'UA', 'українська': 'UA', 'укр': 'UA',
         en: 'EN', eng: 'EN', english: 'EN', 'англійська': 'EN', 'англ': 'EN',
-        pl: 'PL', pol: 'PL', polish: 'PL', polski: 'PL', 'польська': 'PL'
+        pl: 'PL', pol: 'PL', polish: 'PL', polski: 'PL', 'польська': 'PL',
+        ru: 'RU', rus: 'RU', russian: 'RU', 'російська': 'RU'
     };
 
     function audioList(value) {
@@ -879,6 +933,13 @@
             if (out.indexOf(name) < 0) out.push(name);
         });
         return out.sort(function (a, b) { return audioRank(a) - audioRank(b); });
+    }
+
+    /* Lampac передає не мову, а назву озвучки: мову визначаємо так само, як у таблиці «Онлайн» */
+    function audioOf(playData) {
+        if (playData.audioTrack) return playData.audioTrack;
+        var voice = plain(playData.voice_name);
+        return voice ? window.lampa_online_table_shared.voice(voice).join(', ') : '';
     }
 
     function audioRank(name) {
@@ -1122,7 +1183,7 @@
                     streamUrl: url,
                     label: item && typeof item === 'object' ? item.label : '',
                     resolution: name,
-                    audioTrack: playData.audioTrack
+                    audioTrack: audioOf(playData)
                 }, { providerName: currentProvider(playData) });
                 if (node) nodes.push(node);
             }
@@ -1264,7 +1325,7 @@
 
     function currentNode(own) {
         var url = absUrl(own.data.url);
-        return new StreamNode('@current', t('current'), own.data.title || formatOf(url), url, '', own.data.audioTrack);
+        return new StreamNode('@current', t('current'), own.data.title || formatOf(url), url, '', audioOf(own.data));
     }
 
     /* Потік, з якого почалося відтворення, завжди є в меню, щоб до нього можна було повернутися */
@@ -1392,11 +1453,7 @@
         close: '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'
     };
 
-    var FLAG = {
-        UA: '<svg viewBox="0 0 3 2" preserveAspectRatio="none"><rect width="3" height="1" fill="#0057B7"/><rect y="1" width="3" height="1" fill="#FFD700"/></svg>',
-        PL: '<svg viewBox="0 0 8 5" preserveAspectRatio="none"><rect width="8" height="5" fill="#DC143C"/><rect width="8" height="2.5" fill="#FFFFFF"/></svg>',
-        EN: '<svg viewBox="0 0 60 30" preserveAspectRatio="none"><rect width="60" height="30" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#FFF" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" stroke="#C8102E" stroke-width="2"/><path d="M30,0V30M0,15H60" stroke="#FFF" stroke-width="10"/><path d="M30,0V30M0,15H60" stroke="#C8102E" stroke-width="6"/></svg>'
-    };
+    var FLAG = window.lampa_online_table_shared.flags;
 
     /* ------------------------------------------------------------------ */
     /*  Єдина кнопка у плеєрі                                              */
