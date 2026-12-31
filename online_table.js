@@ -1,5 +1,5 @@
 /*!
- * Каганець: онлайн-таблиця 0.8.1
+ * Каганець: онлайн-таблиця 0.9.0
  *
  * Сторінка «Онлайн» таблицею: логотипи якості, назва, прапорці озвучки, час, джерело.
  * У тій самій таблиці — рядки з інших балансерів Lampac.
@@ -14,7 +14,7 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '0.8.1';
+    var VERSION = '0.9.0';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
@@ -32,6 +32,10 @@
         voice:  'Озвучку не вказано',
         other:  'Те саме в іншому джерелі',
         next:   '{from} не відповідає, пробую {to}',
+        all:    'Всі',
+        from:   'Джерело',
+        sort:   'Сортувати',
+        orders: { quality: 'За якістю', lang: 'За мовою', source: 'За джерелом', size: 'За розміром', seeds: 'За сідами', episode: 'За серіями' },
         search: 'Шукаю в інших джерелах: {done} з {total}'
     };
 
@@ -258,6 +262,33 @@
         return low ? low[2] + 'p' : '';
     }
 
+    /* Найвища якість із набору посилань {'720p': …, '1080p': …} */
+    function bestOf(map) {
+        return Object.keys(map && typeof map === 'object' ? map : {}).filter(qualityOf).sort(function (a, b) { return heightOf(b) - heightOf(a); })[0] || '';
+    }
+
+    function heightOf(text) {
+        var size = qualityOf(String(text));
+        return parseInt(RESOLUTION[size] || size, 10) || 0;
+    }
+
+    /* Найвища роздільність зі списку потоків .m3u8. Рахуємо за шириною: широкоекранне 1920x800 — це теж 1080p */
+    function playlistQuality(text) {
+        var best = 0;
+        String(text).split('\n').forEach(function (line) {
+            if (line.indexOf('#EXT-X-STREAM-INF') !== 0) return;
+            var m = line.match(/RESOLUTION=(\d+)x(\d+)/i), name = line.match(/NAME="([^"]*)"/i);
+            var height = 0;
+            if (m) [[3200, 2160], [2200, 1440], [1700, 1080], [1100, 720], [800, 480], [1, 360]].some(function (step) {
+                if (Math.max(+m[1], Math.round(m[2] * 16 / 9)) < step[0]) return false;
+                height = step[1];
+                return true;
+            });
+            best = Math.max(best, height || (name ? heightOf(name[1]) : 0));
+        });
+        return best ? best + 'p' : '';
+    }
+
     /* Запис з екрана кінотеатру: TS, CAM, Telesync… Повертає позначку або '' */
     var RX_CAM = /(^|[\s●,;·(\[|\/])(hd-?ts|hd-?cam|cam-?rip|cam|telesync|telecine|ts-?rip|ts|tc|hd-?тс|тс|екранка|экранка)(?=$|[\s●,;·)\]|\/])/i;
 
@@ -461,6 +492,7 @@
         // рядок мовчить про якість — показуємо заявлену джерелом; для екранки це було б неправдою
         var size = own || (cam ? cam : context.quality);
         row.ot_rank = cam ? -1 : parseInt(RESOLUTION[size] || size, 10) || 0; // екранка — нижче за нормальні копії
+        row.ot_unknown = !folder && !size;
         var picked = folder ? { main: null, extras: [] } : pickBadges(size, all);
         if (!folder) {
             var box = el('span', 'ot-size');
@@ -501,6 +533,9 @@
         row.ot_lang = Math.min.apply(null, codes.map(function (code) { return LANGS.map(function (item) { return item[0]; }).indexOf(code); }).concat(99));
         row.ot_same = episode || folder ? '' : sameKey(row, rawTitle + (RX_CAM_SOUND.test(rawInfo) ? ' ts' : ''), rawInfo, codes);
         row.ot_source = source;
+        row.ot_episode = parseInt(episode, 10) || 0;
+        var weight = rawInfo.match(/(\d+(?:[.,]\d+)?)\s?([GMГМ])[BБ]/i);
+        row.ot_size = weight ? parseFloat(weight[1].replace(',', '.')) * (/[mм]/i.test(weight[2]) ? 1 : 1024) : 0;
         row.ot_seeds = seeds ? +seeds[1] : 0;
         if (codes.length > 3) langs.classList.add('ot-langs--many');
         codes.forEach(function (lang) {
@@ -543,7 +578,8 @@
     }
 
     function plain(value) {
-        return String(value === null || value === undefined ? '' : value).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').replace(/^ | $/g, '');
+        // «Pid<s>T</s>or» — одне слово, тому рядкові теги прибираємо без пробілу
+        return String(value === null || value === undefined ? '' : value).replace(/<\/?(s|b|i|u|em|strong|span|small|sup|sub)(\s[^>]*)?>/gi, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').replace(/^ | $/g, '');
     }
 
     function escapeHtml(text) {
@@ -612,7 +648,7 @@
     }
 
     /* Доповнює сторінку Lampac рядками інших балансерів. Відтворення, історію й меню дій виконує сам Lampac */
-    function Extra(comp, object) {
+    function Extra(comp, object, filter) {
         var self = this;
         var movie = object.movie || {};
         var display = comp.display, draw = comp.draw, updateBalanser = comp.updateBalanser, watched = comp.watched;
@@ -622,12 +658,59 @@
         var attempt = null; // рядок, для якого зараз беремо посилання, і його запасні
         var getFileUrl = comp.getFileUrl;
 
+        var elements = []; // усе, що зараз у таблиці: для уточнення якості
+        var videos = [];   // рядки джерела, з якого відкрито сторінку
+
+        // Lampac сам перейшов на інше джерело, бо вибране мовчить
+        var changeBalanser = comp.changeBalanser;
+        if (changeBalanser) comp.changeBalanser = function (name, auto) {
+            if (auto && object.ot_only) object.ot_only = name;
+            return changeBalanser.apply(comp, arguments);
+        };
+
+        this.source = ''; // справжня назва джерела: на кнопці тепер може стояти «Всі»
+        if (filter) sourceMenu();
+
+        /* Кнопка «Джерело»: типово «Всі», а вибране джерело відкривається саме */
+        function sourceMenu() {
+            var show = filter.show, chosen = filter.chosen;
+            filter.chosen = function (type, select) {
+                if (type !== 'sort') return chosen.apply(filter, arguments);
+                self.source = plain((select || [])[0]);
+                return chosen.call(filter, type, object.ot_only || !self.source ? select : [UA.all]);
+            };
+            filter.show = function (title, type) {
+                if (type !== 'sort') return show.apply(filter, arguments);
+                var list = filter.get('sort');
+                var now = (list.filter(function (item) { return item.selected; })[0] || {}).source;
+                Lampa.Select.show({
+                    title: UA.from,
+                    items: [{ title: UA.all, selected: !object.ot_only, ot_all: true }].concat(list.map(function (item) {
+                        return { title: item.title, source: item.source, ghost: item.ghost, selected: !!object.ot_only && item.source === object.ot_only };
+                    })),
+                    onBack: filter.onBack,
+                    onSelect: function (item) {
+                        object.ot_only = item.ot_all ? '' : item.source;
+                        if (!item.ot_all && item.source !== now) return filter.onSelect('sort', item); // сторінку відкриє Lampac
+                        Lampa.Select.close();
+                        filter.chosen('sort', [self.source]);
+                        // те саме джерело вже завантажене: лише додаємо або прибираємо решту
+                        self.stop(true);
+                        begin();
+                        self.changed();
+                        Lampa.Controller.toggle('content');
+                    }
+                });
+            };
+        }
+
         this.rows = [];
         this.status = '';
         this.changed = function () {};
 
-        comp.display = function (videos) {
+        comp.display = function (list) {
             self.stop();
+            videos = list || [];
             entered = null;
             // сервер знає якість кожного рядка, але Lampac її не показує — тоді вся сторінка мала б якість із назви джерела
             comp.draw = function (items, params) {
@@ -635,13 +718,14 @@
                 var render = params.onRender;
                 params.onRender = function (element, html) {
                     element.ot_row = html[0];
-                    html[0].ot_max = element.maxquality ? String(element.maxquality) : '';
+                    html[0].ot_max = String(element.maxquality || bestOf(element.qualitys) || bestOf(element.quality) || '');
+                    elements.push(element);
                     if (render) render.apply(this, arguments);
                 };
                 return draw.call(comp, items, params);
             };
             try { display.apply(comp, arguments); } finally { comp.draw = draw; }
-            begin(videos || []);
+            begin();
         };
 
         // історія «продовжити» і звичний балансер мають пам'ятати справжнє джерело
@@ -667,7 +751,9 @@
             }, waiting);
         };
 
-        this.stop = function () {
+        this.stop = function (keep) {
+            elements = keep ? elements.filter(function (element) { return !element.ot_row || !element.ot_row.ot_extra; }) : [];
+            clearTimeout(wake);
             if (run) {
                 run.requests.splice(0).forEach(function (xhr) { xhr.abort(); });
                 run.timers.forEach(clearTimeout);
@@ -684,20 +770,21 @@
             if (i >= 0) extras.splice(i, 1);
         };
 
-        function begin(videos) {
+        function begin() {
             if (!catalog || !videos.length || object.balanser || catalog.id !== encodeURIComponent(movie.id)) return;
             var first = videos[0];
             if (serial && !first.season) return; // без номера сезону не вгадуємо
             run = {
                 catalog: catalog, current: catalog.current, season: first.season || 0, voice: key(comp.getChoice ? comp.getChoice().voice_name : ''),
-                asked: {}, queue: [], active: 0, total: 0, done: 0, requests: [], timers: [], rch: null
+                asked: {}, queue: [], active: 0, total: 0, done: 0, requests: [], timers: [], rch: null,
+                only: !!object.ot_only, probing: false, probes: 0
             };
             if (extras.indexOf(self) < 0) extras.push(self);
             self.enqueue();
         }
 
         this.enqueue = function () {
-            if (!run || run.catalog !== catalog) return;
+            if (!run || run.catalog !== catalog || run.only) return;
             catalog.sources.forEach(function (source) {
                 if (run.asked[source.url] || source.path === run.current) return;
                 run.asked[source.url] = true;
@@ -738,14 +825,14 @@
             return url + (add.length ? (url.indexOf('?') < 0 ? '?' : '&') + add.join('&') : '');
         }
 
-        /* done(розмітка) або done('') */
-        function ask(own, url, done, repeated) {
+        /* done(розмітка) або done(''); з wanted — done(дані) або done(null) */
+        function ask(own, url, done, repeated, wanted) {
             url = absUrl(url, own.catalog.origin + '/');
             if (run !== own || originOf(url) !== own.catalog.origin) return done('');
             var full = requestUrl(own, url);
             var id = full.replace(/[?&]nws_id=[^&]*/, '');
             var saved = cache[id];
-            if (saved && Date.now() - saved.time < CACHE_LIFE) return done(saved.html);
+            if (!wanted && saved && Date.now() - saved.time < CACHE_LIFE) return done(saved.html);
 
             var xhr = new XMLHttpRequest();
             own.requests.push(xhr);
@@ -764,7 +851,8 @@
                 var json = null;
                 try { json = JSON.parse(xhr.responseText); } catch (e) { /* звичайна розмітка */ }
                 // джерело просить з'єднання через пристрій — його встановлює сам Lampac
-                if (json && json.rch && !repeated) return connect(own, json, function () { if (release()) ask(own, url, done, true); }, function () { finish(''); });
+                if (json && json.rch && !repeated) return connect(own, json, function () { if (release()) ask(own, url, done, true, wanted); }, function () { finish(''); });
+                if (wanted) return finish(json && !json.rch && !json.accsdb ? json : null);
                 if (json) return finish('');
                 cache[id] = { time: Date.now(), html: xhr.responseText };
                 finish(xhr.responseText);
@@ -833,20 +921,86 @@
             }
         }
 
+        /* ---- якість, про яку джерело мовчить ---- */
+
+        /* Беремо посилання так само, як при запуску, і читаємо список потоків. Відео не завантажуємо */
+        var PROBE_LIMIT = 12; // рядків на сторінку; далі — лише той, на якому стоїть фокус
+        var wake = 0;
+
+        this.wake = function () {
+            clearTimeout(wake);
+            wake = setTimeout(probe, 700); // фокус затримався на рядку
+        };
+
+        function probe() {
+            var own = run;
+            if (!own || own.probing || own.done < own.total) return; // спершу знаходимо всі рядки
+            var list = elements.filter(function (element) {
+                var row = element.ot_row;
+                // торент так не перевіряємо: запит посилання вже запускає роздачу
+                return row && row.parentNode && row.ot_unknown && !row.ot_size && !element.ot_probed && isVideo(element);
+            });
+            var element = list.filter(function (item) { return item.ot_row.classList.contains('focus'); })[0];
+            if (!element && own.probes < PROBE_LIMIT) {
+                element = list[0];
+                if (element) own.probes++;
+            }
+            if (!element) return;
+
+            own.probing = element.ot_probed = true;
+            qualityFor(own, element, function (found) {
+                if (run !== own) return;
+                own.probing = false;
+                if (found) {
+                    element.ot_row.ot_max = found;
+                    self.changed();
+                }
+                probe();
+            });
+        }
+
+        function qualityFor(own, element, done) {
+            if (element.method === 'play') return playlist(own, element.url, done);
+            ask(own, element.url, function (json) {
+                var found = json ? bestOf(json.quality) || (qualityOf(String(json.maxquality || '')) ? String(json.maxquality) : '') : '';
+                if (found || !json || typeof json.url !== 'string') return done(found);
+                playlist(own, json.url, done);
+            }, false, true);
+        }
+
+        function playlist(own, url, done) {
+            url = absUrl(url.split(' or ')[0], own.catalog.origin + '/');
+            if (!/^https?:.*\.m3u8?(?=$|[?#&\/:])/i.test(url)) return done(''); // файл цілком не качаємо
+            var network = new Lampa.Reguest();
+            var finished = false;
+            function finish(text) {
+                if (finished) return;
+                finished = true;
+                done(playlistQuality(text));
+            }
+            network.timeout(10000);
+            network['native'](url, finish, function () { finish(''); }, false, { dataType: 'text' });
+        }
+
+        this.probe = probe;
+
         /* Lampac віддає обробники запуску й меню дій саме для цього набору рядків, нічого не малюючи */
-        function handlers(elements) {
+        function handlers(list) {
             var found = {};
             comp.draw = function (items, params) { found = params || {}; };
-            try { display.call(comp, elements); } finally { comp.draw = draw; }
+            try { display.call(comp, list); } finally { comp.draw = draw; }
             return found;
         }
 
-        function add(source, elements) {
-            if (!elements.length) return;
-            elements.forEach(function (element) { prepare(source, element); });
-            var actions = handlers(elements);
+        function add(source, list) {
+            if (!list.length) return;
+            list.forEach(function (element) { prepare(source, element); });
+            var actions = handlers(list);
             if (!actions.onEnter) return;
-            elements.forEach(function (element) { self.rows.push(build(source, element, elements, actions)); });
+            list.forEach(function (element) {
+                self.rows.push(build(source, element, list, actions));
+                elements.push(element);
+            });
         }
 
         /* Ті самі позначки перегляду, що й у Lampac: прогрес спільний для всіх джерел */
@@ -857,7 +1011,7 @@
             var seen = Lampa.Utils.hash(element.season ? episode + element.voice_name : original + (element.translate || element.voice_name));
 
             element.qualitys = element.quality && typeof element.quality === 'object' ? element.quality : undefined;
-            element.quality = String(element.maxquality || Object.keys(element.qualitys || {})[0] || '');
+            element.quality = String(element.maxquality || bestOf(element.qualitys) || '');
             if (/^\d+$/.test(element.quality)) element.quality += 'p';
             element.info = element.ot_info.join(' ● ');
             element.translate_voice = element.season ? element.voice_name : undefined;
@@ -966,11 +1120,26 @@
         };
     }
 
+    /* Панель «Джерело / Фільтр» живе всередині Lampac: запам'ятовуємо її в момент створення */
+    var panel = null;
+
+    function watchFilter() {
+        var Filter = Lampa.Filter;
+        if (typeof Filter !== 'function') return;
+        function Watched(params) {
+            Filter.apply(this, arguments);
+            panel = { params: params, filter: this };
+        }
+        Watched.prototype = Filter.prototype;
+        Lampa.Filter = Watched;
+    }
+
     function hook(object, root) {
         var comp = object.activity && object.activity.component;
         if (!comp || root.ot_extra) return;
         var ready = ['display', 'draw', 'filter', 'getFileUrl'].every(function (name) { return typeof comp[name] === 'function'; });
-        if (ready) root.ot_extra = new Extra(comp, object);
+        if (ready) root.ot_extra = new Extra(comp, object, panel && panel.params === object ? panel.filter : null);
+        panel = null;
     }
 
     /* ---------------- сторінка ---------------- */
@@ -1013,21 +1182,73 @@
         this.count = function () {
             var list = rows(), index = -1;
             for (var i = 0; i < list.length; i++) if (list[i].classList.contains('focus')) index = i;
+            if (extra && index >= 0 && list[index].ot_unknown) extra.wake();
             count.textContent = list.length ? (index < 0 ? '' : index + 1 + ' / ') + list.length : '';
         };
 
         var extra = root.ot_extra || null;
 
+        /* Перший варіант — типовий. «За джерелом»: спершу вибране джерело, далі інші блоками */
+        var ORDERS = movie.name ? ['source', 'episode'] : ['quality', 'lang', 'source', 'size', 'seeds'];
+        var ORDER_KEY = movie.name ? 'online_table_sort_tv' : 'online_table_sort';
+        var COMPARE = {
+            quality: function (a, b) { return b.ot_rank - a.ot_rank || a.ot_lang - b.ot_lang; },
+            lang:    function (a, b) { return cam(a) - cam(b) || a.ot_lang - b.ot_lang || b.ot_rank - a.ot_rank; },
+            source:  function () { return 0; },
+            size:    function (a, b) { return b.ot_size - a.ot_size || COMPARE.quality(a, b); },
+            seeds:   function (a, b) { return b.ot_seeds - a.ot_seeds || COMPARE.quality(a, b); },
+            episode: function (a, b) { return (a.ot_episode || 9999) - (b.ot_episode || 9999); }
+        };
+
+        function cam(row) { return row.ot_rank < 0 ? 1 : 0; } // екранки — завжди нижче
+
+        function order() {
+            var saved = Lampa.Storage.get(ORDER_KEY, '');
+            return ORDERS.indexOf(saved) >= 0 ? saved : ORDERS[0];
+        }
+
         function sorted(list) {
-            // серії йдуть блоками: спершу вибране джерело, далі інші в порядку відповідей
-            if (movie.name) return list;
+            var compare = COMPARE[order()];
             return list.map(function (row, i) { return { row: row, i: i }; }).sort(function (a, b) {
-                return b.row.ot_rank - a.row.ot_rank || a.row.ot_lang - b.row.ot_lang || a.i - b.i;
+                return compare(a.row, b.row) || a.i - b.i;
             }).map(function (item) { return item.row; });
         }
 
+        var sorter = $('<div class="simple-button simple-button--filter hide ot-sort"><span></span><div></div></div>');
+        sorter.find('span').text(UA.sort);
+        sorter.on('hover:enter', function () {
+            Lampa.Select.show({
+                title: UA.sort,
+                items: ORDERS.map(function (name) { return { title: UA.orders[name], name: name, selected: name === order() }; }),
+                onBack: function () { Lampa.Controller.toggle('content'); },
+                onSelect: function (item) {
+                    Lampa.Storage.set(ORDER_KEY, item.name);
+                    Lampa.Select.close();
+                    self.render();
+                    var first = rows()[0];
+                    if (first && extra) extra.focus(first); // показуємо початок нового порядку
+                    Lampa.Controller.toggle('content');
+                }
+            });
+        });
+
+        /* Кнопка стоїть одразу за «Фільтром» і потрібна, лише коли є що впорядковувати */
+        function placeSorter(native) {
+            var bar = root.querySelector('.filter--filter');
+            if (!bar) return;
+            if (bar.nextElementSibling !== sorter[0]) bar.parentNode.insertBefore(sorter[0], bar.nextSibling);
+            var useful = native.length > 0 && !native[0].classList.contains('online-prestige--folder');
+            var before = sorter.hasClass('selector');
+            sorter.toggleClass('hide', !useful).toggleClass('selector', useful);
+            // пульт бачить лише кнопки зі свого переліку: щойно з'явилася — додаємо
+            var active = Lampa.Activity.active();
+            if (useful && !before && active && active.activity === object.activity && Lampa.Controller.enabled().name === 'content') Lampa.Controller.collectionAppend([sorter[0]]);
+            var label = sorter.find('div'), text = UA.orders[order()];
+            if (label.text() !== text) label.text(text);
+        }
+
         /* Однакові рядки зводить в один; решта лишаються запасними. Рядки вибраного джерела не ховаємо */
-        function merge(list, body) {
+        function merge(list, body, focused) {
             var groups = {}, order = [];
             list.forEach(function (row) {
                 row.ot_others = [];
@@ -1048,9 +1269,9 @@
                 var shown = group.filter(function (row) { return row.parentNode === body; });
                 var best = group.slice().sort(function (a, b) { return b.ot_seeds - a.ot_seeds || group.indexOf(a) - group.indexOf(b); });
                 var main = own[0] || shown[0] || best[0];
-                main.ot_others = best.filter(function (row) { return row !== main && row.ot_extra; });
+                main.ot_others = best.filter(function (row) { return row !== main && row.ot_extra && row !== focused; }); // рядок під фокусом не забираємо
                 main.ot_others.forEach(function (row) { if (row.parentNode) row.parentNode.removeChild(row); });
-                group.forEach(function (row) { if (row === main || !row.ot_extra) result.push(row); });
+                group.forEach(function (row) { if (main.ot_others.indexOf(row) < 0) result.push(row); });
             });
 
             result.forEach(function (row) {
@@ -1072,17 +1293,17 @@
             own.forEach(function (row, i) { if (row.ot_index === undefined) row.ot_index = i; });
             own = own.slice().sort(function (a, b) { return a.ot_index - b.ot_index; });
 
-            var order = merge(sorted(own.concat(extra ? extra.rows : [])), body);
-            var added = order.filter(function (row) { return row.parentNode !== body; });
+            var line = merge(sorted(own.concat(extra ? extra.rows : [])), body, focused);
+            var added = line.filter(function (row) { return row.parentNode !== body; });
             var moved = false;
             var before = null;
-            for (var i = order.length - 1; i >= 0; i--) { // знизу вгору, щоб чіпати лише рядки не на своєму місці
-                var next = order[i].nextElementSibling;
-                if (order[i].parentNode !== body || next !== before) {
-                    body.insertBefore(order[i], before);
+            for (var i = line.length - 1; i >= 0; i--) { // знизу вгору, щоб чіпати лише рядки не на своєму місці
+                var next = line[i].nextElementSibling;
+                if (line[i].parentNode !== body || next !== before) {
+                    body.insertBefore(line[i], before);
                     moved = true;
                 }
-                before = order[i];
+                before = line[i];
             }
             if (!moved) return;
 
@@ -1114,7 +1335,7 @@
             if (!foot.parentNode) root.appendChild(foot);
 
             // «Aladin ~ 2160p»: окремо назва джерела, окремо заявлена ним якість
-            var sourceName = source();
+            var sourceName = extra && extra.source || source();
             var parts = splitSource(sourceName);
             var context = {
                 name: sourceName,
@@ -1140,6 +1361,8 @@
             var native = list.filter(function (row) { return !row.ot_extra; });
             native.concat(extra ? extra.rows : []).forEach(decorate);
             arrange(native);
+            placeSorter(native);
+            if (extra) extra.probe();
             var status = root.querySelector('.ot-status');
             if (status && status.textContent !== (extra ? extra.status : '')) status.textContent = extra ? extra.status : '';
             var watched = root.querySelector('.online-prestige-watched');
@@ -1155,7 +1378,7 @@
                     if (target.classList.contains('online-prestige')) self.count();
                     // після плеєра Lampa змінює лише ширину смужки прогресу
                     else if (inside(target, '.time-line')) changed = true;
-                } else if (!inside(target, '.ot-cells,.ot-foot,.ot-resume,.ot-title-line')) changed = true;
+                } else if (!inside(target, '.ot-cells,.ot-foot,.ot-resume,.ot-title-line,.ot-sort')) changed = true;
             }
             if (changed) self.render();
         });
@@ -1217,7 +1440,7 @@
         '.ot-film{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
         '.ot-status{flex-shrink:0;margin-left:1.6em;font-size:.5em;color:#ffd24a}',
 
-        /* кнопки «Джерело» і «Фільтр» — вкладками */
+        /* кнопки «Джерело», «Фільтр» і «Сортувати» — вкладками */
         '.ot-page .torrent-filter{margin:0 !important;padding:0 !important}',
         '.ot-page .torrent-filter .simple-button{height:2.6em;margin-right:1em;padding:0 .9em;background:none !important;border-radius:0 !important;border-bottom:.15em solid transparent;color:rgba(255,255,255,.75);box-shadow:none !important}',
         '.ot-page .torrent-filter .filter--sort{border-bottom-color:rgba(255,255,255,.8)}',
@@ -1310,6 +1533,7 @@
         style.textContent = CSS;
         document.head.appendChild(style);
         extendMenu();
+        watchFilter();
         Lampa.Listener.follow('request_secuses', onResponse);
         Lampa.Listener.follow('activity', onActivity);
         console.log('Онлайн-таблиця', VERSION, 'завантажено');
