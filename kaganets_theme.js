@@ -13,6 +13,7 @@
     var BG = '#0a1220', BG2 = '#101a2e', PANEL = '#070d18';
     var Y = '#ffc72c', YL = '#ffd75e', YG = 'rgba(255,199,44,.55)', YS = 'rgba(255,199,44,.16)';
     var TX = '#eef3ff', TX2 = '#9fb0cc';
+    var INK = '#05080f'; // текст на жовтому
     var HEAD = '"Montserrat",sans-serif';
 
     var css = [
@@ -55,6 +56,21 @@
         H + '.selectbox-item.focus,' + H + '.settings-folder.focus,' + H + '.settings-param.focus,' + H + '.simple-button.focus,' + H + '.selector.focus.simple-button{background:' + Y + '!important;color:' + BG + '!important}',
         H + '.selectbox-item.focus *,' + H + '.settings-folder.focus *,' + H + '.settings-param.focus *{color:' + BG + '!important}',
         H + '.simple-button{border-radius:2em!important}',
+
+        // читабельність: текст меню й налаштувань щільніший, а на жовтому — жирний, майже чорний і без прозорості
+        H + '.menu__text,' + H + '.settings-folder__name,' + H + '.settings-param__name,' + H + '.settings-param__value,' + H + '.selectbox-item__title{font-weight:500!important}',
+        H + '.settings-param__descr,' + H + '.selectbox-item__subtitle{opacity:.8!important}',
+        H + '.menu__item.focus,' + H + '.menu__item.hover{background:' + Y + '!important;color:' + INK + '!important;box-shadow:none!important}',
+        H + '.menu__item.focus .menu__ico,' + H + '.menu__item.hover .menu__ico{color:' + INK + '!important}',
+        ['.menu__item.focus .menu__text', '.menu__item.hover .menu__text', '.menu__item.traverse .menu__text', '.settings-folder.focus .settings-folder__name', '.settings-param.focus .settings-param__name',
+         '.settings-param.focus .settings-param__value', '.selectbox-item.focus .selectbox-item__title', '.simple-button.focus', '.items-line__more.focus', '.navigation-tabs__button.focus',
+         '.tabs__button.focus', '.full-descr__tag.focus', '.full-start-new__buttons .full-start__button.focus', '.kg-nav__item.focus', '.kg-tile--small.focus .kg-tile__name'
+        ].map(function (x) { return H + x; }).join(',') + '{font-weight:700!important}',
+        H + '.selectbox-item.focus *,' + H + '.settings-folder.focus *,' + H + '.settings-param.focus *,' + H + '.kg-nav__item.focus{color:' + INK + '!important}',
+        H + '.settings-param.focus .settings-param__descr,' + H + '.selectbox-item.focus .selectbox-item__subtitle{opacity:1!important;font-weight:600!important}',
+        // білі іконки, стрілки й галочки на жовтому робимо темними; довгі назви в боковому меню вміщаємо
+        H + '.settings-folder.focus .settings-folder__icon,' + H + '.selectbox-item.focus::after,' + H + '.selectbox-item.focus .selectbox-item__checkbox,' + H + '.settings-param.focus::after{filter:brightness(0)!important}',
+        H + '.menu__item.focus .menu__text,' + H + '.menu__item.hover .menu__text,' + H + '.menu__item.traverse .menu__text{letter-spacing:-.035em}',
 
         // сторінка фільму: кадр із синім затемненням зліва
         H + '.full-start__background{filter:brightness(.7) saturate(.85)}',
