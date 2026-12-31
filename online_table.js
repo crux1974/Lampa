@@ -1,10 +1,9 @@
 /*!
- * Каганець: онлайн в одному плагіні 0.3.0
+ * Каганець: онлайн в одному плагіні 0.4.0
  *
  * Частина 1. Сторінка «Онлайн» таблицею: логотипи якості, назва, прапорці озвучки, час, джерело.
  *            Логотипи беруться з набору бейджів торентів (типово Elite), з адреси їхнього автора.
  * Частина 2. Кнопка «Джерела» у плеєрі: усі вузли StreamNode однією таблицею.
- *            Свої посилання — у файлі nodes.json, зразок лежить поруч у репозиторії.
  *
  * Встановлення: Налаштування → Розширення → Додати плагін → URL до цього файлу.
  */
@@ -19,7 +18,7 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '0.3.0';
+    var VERSION = '0.4.0';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
@@ -449,21 +448,31 @@
         loadBadges(function () { self.render(); });
     }
 
+    /* Оформлення прив'язане до самої сторінки, а не до її даних: коли змінюють джерело,
+     * Lampa копіює дані на нову сторінку, і таблицю треба збудувати заново. */
+    function rootOf(object) {
+        try {
+            var root = object.activity.render();
+            return root && root.jquery ? root[0] : root;
+        } catch (e) { return null; }
+    }
+
     function onActivity(e) {
         if (!e || !e.object || !RX_COMPONENT.test(e.component || '')) return;
+        if (e.type !== 'start' && e.type !== 'destroy') return;
+
+        var root = rootOf(e.object);
+        if (!root) return;
 
         if (e.type === 'destroy') {
-            if (e.object.ot_view) e.object.ot_view.destroy();
-            e.object.ot_view = null;
+            if (root.ot_view) root.ot_view.destroy();
+            root.ot_view = null;
             return;
         }
-        if (e.type !== 'start') return;
 
         try {
-            var root = e.object.activity.render();
-            root = root.jquery ? root[0] : root;
-            if (e.object.ot_view) e.object.ot_view.render();
-            else e.object.ot_view = new Page(root, e.object);
+            if (root.ot_view) root.ot_view.render();
+            else root.ot_view = new Page(root, e.object);
         } catch (error) {
             console.log('Онлайн-таблиця', 'помилка:', error.message); // лишається звичайний вигляд
         }
@@ -562,7 +571,7 @@
     if (window.lampa_stream_nodes_plugin) return;
     window.lampa_stream_nodes_plugin = true;
 
-    var VERSION = '1.2.0';
+    var VERSION = '1.3.0';
     var CONTROLLER = 'stream_nodes';
     var LOAD_TIMEOUT = 10000; // мс на відповідь одного джерела
 
@@ -582,7 +591,6 @@
         hint_ok:      'Увімкнути',
         hint_back:    'Закрити',
         close:        'Закрити меню',
-        list_broken:  'Помилка у списку nodes.json: {error}',
         switched:     'Увімкнено: {name}',
         node_failed:  'Вузол «{name}» не відповідає. Виберіть інше джерело'
     };
@@ -961,68 +969,6 @@
     var M3u8MediaSource = remoteSource(parseM3u8);
     var XmlMediaSource = remoteSource(parseXml);
 
-    /**
-     * Власний список, який користувач редагує вручну:
-     * { "films": [ {
-     *     "tmdbId": 123, "type": "movie",          — номер із адреси themoviedb.org; type: movie або tv
-     *     "season": 1, "episode": 2,               — лише для серій, необов'язково
-     *     "nodes": [ { "providerName": "", "label": "", "streamUrl": "", "resolution": "1080p", "audioTrack": "UA" } ]
-     * } ] }
-     */
-    var LIST_URL = 'https://crux1974.github.io/Lampa/nodes.json';
-
-    var CatalogMediaSource = extend(function (options) {
-        MediaSourceInterface.call(this, options.name);
-        this.url = options.url;
-    });
-
-    function currentCard(playData) {
-        var activity = Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
-        return playData.card || (activity && activity.movie) || {};
-    }
-
-    /* Порожнє поле у списку означає «будь-яке», заповнене має збігатися */
-    function sameField(wanted, actual) {
-        return wanted === undefined || wanted === null || wanted === '' || String(wanted) === String(actual);
-    }
-
-    function selectFilms(films, playData) {
-        var card = currentCard(playData);
-        var type = card.name || card.original_name ? 'tv' : 'movie';
-        var out = [];
-        films.forEach(function (film) {
-            if (!film || !film.tmdbId || !Array.isArray(film.nodes)) return;
-            if (String(film.tmdbId) !== String(card.id) || !sameField(film.type, type)) return;
-            if (!sameField(film.season, playData.season) || !sameField(film.episode, playData.episode)) return;
-            out = out.concat(film.nodes);
-        });
-        return out;
-    }
-
-    CatalogMediaSource.prototype.load = function (playData, done, fail) {
-        var url = absUrl(Lampa.Storage.get('stream_nodes_url', '') || this.url);
-        var xhr = new XMLHttpRequest();
-        // щохвилини нове посилання, щоб правки у списку було видно одразу
-        xhr.open('GET', url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + Math.floor(Date.now() / 60000), true);
-        xhr.timeout = LOAD_TIMEOUT;
-        xhr.onload = function () {
-            if (xhr.status === 404) return done([]); // списку ще немає
-            if (xhr.status && (xhr.status < 200 || xhr.status >= 300)) return fail(new Error('HTTP ' + xhr.status));
-            var films;
-            try {
-                films = JSON.parse(xhr.responseText.replace(/^\uFEFF/, '')).films;
-                if (!Array.isArray(films)) throw new Error('немає розділу films');
-            } catch (e) {
-                Lampa.Noty.show(escapeHtml(t('list_broken', { error: e.message })));
-                return fail(e);
-            }
-            done(toNodes(selectFilms(films, playData), { base: url }));
-        };
-        xhr.onerror = function () { fail(new Error('немає з\'єднання')); };
-        xhr.ontimeout = function () { fail(new Error('час очікування вичерпано')); };
-        xhr.send();
-    };
-
     /* Назва групи для потоку, який уже грає: балансер із даних картки або адреса сервера */
     function currentProvider(playData) {
         if (playData.providerName) return playData.providerName;
@@ -1075,7 +1021,7 @@
         });
     }
 
-    var sources = [new PlayDataMediaSource(), new CatalogMediaSource({ name: 'nodes.json', url: LIST_URL })];
+    var sources = [new PlayDataMediaSource()];
 
     function register(source) {
         if (!source || typeof source.load !== 'function') throw new Error('StreamNodes: джерело має реалізувати MediaSourceInterface');
@@ -1617,7 +1563,6 @@
         JsonMediaSource: JsonMediaSource,
         M3u8MediaSource: M3u8MediaSource,
         XmlMediaSource: XmlMediaSource,
-        CatalogMediaSource: CatalogMediaSource,
         register: register,
         unregister: unregister,
         group: groupNodes
