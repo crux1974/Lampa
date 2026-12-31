@@ -1,9 +1,9 @@
 /*!
- * Каганець: онлайн в одному плагіні 0.6.1
+ * Каганець: онлайн в одному плагіні 0.7.0
  *
  * Частина 1. Сторінка «Онлайн» таблицею: логотипи якості, назва, прапорці озвучки, час, джерело.
  *            Логотипи беруться з набору бейджів торентів (типово Elite), з адреси їхнього автора.
- * Частина 2. Кнопка «Джерела» у плеєрі: усі вузли StreamNode однією таблицею.
+ * Частина 2. Кнопка «Джерела» у плеєрі: якості потоку, інші озвучки та інші балансери Lampac однією таблицею.
  *
  * Встановлення: Налаштування → Розширення → Додати плагін → URL до цього файлу.
  */
@@ -18,7 +18,7 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '0.6.1';
+    var VERSION = '0.7.0';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
@@ -345,10 +345,14 @@
         return matchLang(SOURCES, context.source);
     }
 
-    /* Прапорці й мова озвучки потрібні і меню «Джерела» у плеєрі (частина 2) */
+    /* Розбір назв потрібен і меню «Джерела» у плеєрі (частина 2) */
     window.lampa_online_table_shared = {
         flags: FLAG,
-        voice: function (name) { return guessLangs(name, { voice: name, name: '', source: '' }); }
+        voice: function (name, source) { return guessLangs(name, { voice: name, name: '', source: source || '' }); },
+        source: function (name) { return splitSource(name).title; },
+        quality: qualityOf,
+        cam: camOf,
+        translate: translate
     };
 
     function extrasOf(text) {
@@ -513,6 +517,16 @@
 
     /* ---------------- сторінка ---------------- */
 
+    /* «★ Aladin ~ 2160p» → назва без позначок і заявлена якість */
+    function splitSource(name) {
+        // буває і «Aladin - 2160pVIP»; дефіс усередині назви не чіпаємо
+        var parts = name.match(/^(.*?)\s*(?:[~≈]|\s[-–—]\s*(?=\d{3,4}(?:p|\b)|[248]k|f?hd))(.*)$/i) || ['', name, ''];
+        return {
+            title: parts[1].replace(/^[★☆\s]+/, '').replace(/\s*\((укра[иї]нс[а-яіїєґ]*|рус[а-яіїєґ]*)\)/i, '') || name,
+            quality: qualityOf(parts[2])
+        };
+    }
+
     function Page(root, object) {
         var movie = object.movie || {};
         var self = this;
@@ -555,12 +569,11 @@
 
             // «Aladin ~ 2160p»: окремо назва джерела, окремо заявлена ним якість
             var sourceName = source();
-            // буває і «Aladin - 2160pVIP»; дефіс усередині назви не чіпаємо
-            var parts = sourceName.match(/^(.*?)\s*(?:[~≈]|\s[-–—]\s*(?=\d{3,4}(?:p|\b)|[248]k|f?hd))(.*)$/i) || ['', sourceName, ''];
+            var parts = splitSource(sourceName);
             var context = {
                 name: sourceName,
-                source: parts[1].replace(/^[★☆\s]+/, '').replace(/\s*\((укра[иї]нс[а-яіїєґ]*|рус[а-яіїєґ]*)\)/i, '') || sourceName,
-                quality: qualityOf(parts[2]),
+                source: parts.title,
+                quality: parts.quality,
                 voice: textOf(root, '.filter--filter > div'),
                 serial: !!(movie.name || movie.original_name),
                 tagline: String(movie.tagline || '').replace(/\s+/g, ' ').replace(/^ | $/g, '').toLowerCase(),
@@ -745,8 +758,9 @@
     if (window.lampa_stream_nodes_plugin) return;
     window.lampa_stream_nodes_plugin = true;
 
-    var VERSION = '1.3.1';
+    var VERSION = '2.0.0';
     var CONTROLLER = 'stream_nodes';
+    var shared = window.lampa_online_table_shared; // розбір назв із частини 1
     var LOAD_TIMEOUT = 10000; // мс на відповідь одного джерела
 
     /* ------------------------------------------------------------------ */
@@ -766,7 +780,14 @@
         hint_back:    'Закрити',
         close:        'Закрити меню',
         switched:     'Увімкнено: {name}',
-        node_failed:  'Вузол «{name}» не відповідає. Виберіть інше джерело'
+        node_failed:  'Вузол «{name}» не відповідає. Виберіть інше джерело',
+        episode:      'сезон {s}, серія {e}',
+        autoswitch:   'Автозаміна',
+        opening:      'Відкриваю: {name}',
+        no_voice:     'Озвучку не вказано',
+        broken:       'Потік не відтворюється — виберіть інше джерело',
+        searching:    'Шукаю в інших джерелах: {done} з {total}',
+        nothing:      'Інших джерел не знайдено'
     };
 
     function t(key, vars) {
@@ -939,7 +960,7 @@
     function audioOf(playData) {
         if (playData.audioTrack) return playData.audioTrack;
         var voice = plain(playData.voice_name);
-        return voice ? window.lampa_online_table_shared.voice(voice).join(', ') : '';
+        return voice ? shared.voice(voice, playData.providerName).join(', ') : '';
     }
 
     function audioRank(name) {
@@ -1159,9 +1180,24 @@
         var card = playData.card || (activity && activity.movie);
         var title = plain(playData.title);
 
+        // перегляд зі сторінки «Онлайн»: джерело відоме з її запиту
+        var list = catalogFor(playData);
+        if (list && list.page) {
+            for (var i = 0; i < list.sources.length; i++) if (list.sources[i].key === list.page.key) return sourceTitle(list.sources[i]);
+        }
+
         // у фільмів онлайн-джерела пишуть у title свою назву («Uaflix»), у серіалів там номер серії
         if (card && card.title && !card.name && title && title !== plain(card.title)) return title;
         return hostOf(playData.url);
+    }
+
+    /* Озвучка потоку, який грає; у фільмів без озвучки Lampac підставляє назву фільму — її не беремо */
+    function voiceLabel(playData) {
+        var voice = plain(playData.voice_name);
+        var activity = Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
+        var movie = activity && activity.movie || playData.card || {};
+        if (!voice || /^неизвестно$/i.test(voice) || voice === plain(movie.title || movie.name)) return '';
+        return shared.translate(voice);
     }
 
     /* Вузли, які вже є в даних відтворення: stream_nodes і quality */
@@ -1181,7 +1217,7 @@
 
                 var node = toNode({
                     streamUrl: url,
-                    label: item && typeof item === 'object' ? item.label : '',
+                    label: item && typeof item === 'object' && item.label || voiceLabel(playData),
                     resolution: name,
                     audioTrack: audioOf(playData)
                 }, { providerName: currentProvider(playData) });
@@ -1227,14 +1263,26 @@
         endSession();
         if (!data || data.iptv || !data.url) return;
 
-        session = { data: data, nodes: [], activeId: '', failed: {}, resume: 0, levels: {}, parent: null };
+        session = { data: data, nodes: [], activeId: '', failed: {}, resume: 0, levels: {}, parent: null,
+            catalog: catalogFor(data), search: null, subtitles: false, lazy: {}, origin: {}, media: null, requests: [], timers: [], rch: null, ticket: null,
+            reserve: !!data.url_reserve, handoff: false, broken: false, wanted: '' };
         var own = session;
+        own.media = snapshot(data);
         sources.slice().forEach(function (source) {
             if (session === own) loadSource(own, source);
         });
+        // якостей у даних немає, зате є інші джерела: кнопка все одно потрібна
+        if (session === own) {
+            ensureCurrent(own);
+            renderButton();
+        }
     }
 
     function endSession() {
+        if (session) {
+            session.requests.splice(0).forEach(function (xhr) { xhr.abort(); });
+            session.timers.forEach(clearTimeout);
+        }
         session = null;
         menu.destroy();
         renderButton();
@@ -1261,6 +1309,7 @@
         var added = false;
 
         nodes.forEach(function (node) {
+            if (!own.origin[node.id] && !own.lazy[node.id]) own.origin[node.id] = own.media;
             // той самий потік того самого провайдера не показуємо двічі
             for (var i = 0; i < own.nodes.length; i++) {
                 if (own.nodes[i].id === node.id) return;
@@ -1325,7 +1374,7 @@
 
     function currentNode(own) {
         var url = absUrl(own.data.url);
-        return new StreamNode('@current', t('current'), own.data.title || formatOf(url), url, '', audioOf(own.data));
+        return new StreamNode('@current', own.catalog ? currentProvider(own.data) : t('current'), voiceLabel(own.data) || own.data.title || formatOf(url), url, '', audioOf(own.data));
     }
 
     /* Потік, з якого почалося відтворення, завжди є в меню, щоб до нього можна було повернутися */
@@ -1362,6 +1411,9 @@
         var own = session;
         if (!own || !node) return;
         if (node.id === own.activeId && !own.failed[node.id]) return;
+        own.broken = false;
+        own.ticket = null;
+        if (own.lazy[node.id]) return resolveNode(own, node);
 
         var level = own.levels[node.id];
         if (level && !level.change_quality) {
@@ -1375,13 +1427,24 @@
         // ідемо на інший вузол: якості без власних посилань живуть лише в старому потоці, тож прибираємо їх
         if (!level && !hasOwnUrls(own.levels)) clearLevels(own);
 
-        // якщо попередній вузол не встиг завантажитися, тримаємо позицію, збережену раніше
-        var video = Lampa.PlayerVideo.video();
-        if (video && isFinite(video.duration) && video.currentTime > 0) own.resume = video.currentTime;
+        keepPosition(own);
+        // рядок іншого джерела, з якого вже дивилися: повертаємо і його субтитри та якості
+        if (own.origin[node.id] && own.origin[node.id] !== own.media) {
+            clearLevels(own);
+            applyMedia(own, own.origin[node.id]);
+            if (Lampa.PlayerPanel.quality) Lampa.PlayerPanel.quality(own.data.quality, node.streamUrl);
+            own.subtitles = true;
+        }
 
         delete own.data.url_reserve; // резервне посилання належало попередньому вузлу
         delete own.failed[node.id];
+        own.reserve = false;
+        play(own, node);
+    }
+
+    function play(own, node) {
         own.activeId = node.id;
+        own.handoff = false;
         renderButton();
 
         // штатна подія Lampa: плеєр сам закриває старий потік і відкриває новий
@@ -1421,6 +1484,21 @@
             menu.refresh();
         }
 
+        own.broken = false;
+        if (own.handoff) { // Lampac сам перейшов на інше джерело: оновлюємо рядок, який грає
+            own.handoff = false;
+            if (!sameUrl(own.media.url, own.data.url)) {
+                clearLevels(own);
+                own.data.providerName = t('autoswitch');
+                own.media = snapshot(own.data);
+                rebase(own, '');
+            }
+        }
+        if (own.subtitles) {
+            own.subtitles = false;
+            if (Lampa.Player.subtitles) Lampa.Player.subtitles(own.data.subtitles || []);
+        }
+
         var position = own.resume;
         own.resume = 0;
         if (position > 1 && isFinite(video.duration) && position < video.duration && Math.abs(video.currentTime - position) > 2) {
@@ -1430,7 +1508,10 @@
 
     function onVideoError(e) {
         var own = session;
-        if (!own || !e || !e.fatal || own.nodes.length < 2) return;
+        if (!own || !e || !e.fatal) return;
+        if (own.reserve) { own.reserve = false; return; } // Lampa сама пробує резервне посилання
+        if (own.data.error) own.handoff = true;
+        if (own.nodes.length < 2 && !own.catalog) return;
 
         var node = findNode(own, own.activeId);
         if (!node || own.failed[node.id]) return;
@@ -1439,6 +1520,378 @@
         renderButton();
         menu.refresh();
         Lampa.Noty.show(escapeHtml(t('node_failed', { name: nodeTitle(node) })));
+        if (!own.data.error) suggest(own); // для серій наступне джерело шукає сам Lampac
+    }
+
+    /* ------------------------------------------------------------------ */
+    /*  Інші джерела Lampac                                                */
+    /* ------------------------------------------------------------------ */
+
+    /* Lampa повідомляє про кожну відповідь сервера. Зі сторінки «Онлайн» беремо вже готове:
+     * перелік балансерів, параметри запиту і список озвучок поточного джерела. */
+    var SOURCE_TIMEOUT = 25000; // мс на одне джерело разом з усіма його кроками
+    var SOURCE_THREADS = 3;     // скільки джерел питаємо одночасно
+    var catalog = null;
+
+    function queryOf(url) {
+        var out = {};
+        (url.split('?')[1] || '').split('#')[0].split('&').forEach(function (pair) {
+            var i = pair.indexOf('=');
+            if (i > 0) out[pair.slice(0, i)] = pair.slice(i + 1); // значення лишаємо закодованими
+        });
+        return out;
+    }
+
+    function balancerOf(url) {
+        var m = url.split('?')[0].match(/\/lite\/([^\/]+)/i);
+        return m ? m[1].toLowerCase() : '';
+    }
+
+    function originOf(url) {
+        var m = absUrl(url).match(/^https?:\/\/[^\/?#]+/i);
+        return m ? m[0].toLowerCase() : '';
+    }
+
+    function onResponse(e) {
+        var url = e && e.params && typeof e.params.url === 'string' ? e.params.url : '';
+        var events = /\/lite\/events\?/i.test(url);
+        if (!events && !/\/(lifeevents\?|lite\/)/i.test(url)) return;
+
+        var data = e.data;
+        if (events || /\/lifeevents\?/i.test(url)) {
+            if (typeof data === 'string') try { data = JSON.parse(data); } catch (error) { return; }
+            var query = queryOf(url);
+            if (events) catalog = { id: query.id, origin: originOf(url), query: query, headers: e.params.headers || {}, sources: [], page: null };
+            var list = Array.isArray(data) ? data : data && data.online;
+            if (!catalog || catalog.id !== query.id || !Array.isArray(list)) return;
+
+            catalog.sources = list.filter(function (item) {
+                // адреса з ключами користувача йде лише на той самий сервер
+                return item && typeof item.url === 'string' && item.show !== false && balancerOf(item.url) && originOf(item.url) === catalog.origin;
+            }).map(function (item) {
+                return { key: balancerOf(item.url), title: plain(item.name), url: item.url };
+            });
+            if (session && session.search) enqueue(session);
+            else renderButton();
+        } else if (catalog && typeof data === 'string' && /videos__(item|button)/.test(data) && originOf(url) === catalog.origin) {
+            catalog.page = { key: balancerOf(url), html: data };
+        }
+    }
+
+    /* Перелік стосується лише того фільму, з чиєї сторінки «Онлайн» почали перегляд */
+    function catalogFor(playData) {
+        if (!catalog || !playData || playData.iptv || playData.torrent_hash) return null;
+        var activity = Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
+        var movie = activity && activity.movie;
+        if (!movie || !/lampac|bwarch|online/i.test(activity.component || '')) return null;
+        return encodeURIComponent(movie.id) === catalog.id ? catalog : null;
+    }
+
+    function requestUrl(own, url) {
+        var have = queryOf(url), add = [];
+        for (var name in own.catalog.query) {
+            if (!(name in have) && !/^(life|memkey|seen|nws_id)$/.test(name)) add.push(name + '=' + own.catalog.query[name]);
+        }
+        var nws = Lampa.Storage.get('lampac_nws_id', '') || '';
+        if (nws && !('nws_id' in have)) add.push('nws_id=' + encodeURIComponent(nws));
+        return url + (add.length ? (url.indexOf('?') < 0 ? '?' : '&') + add.join('&') : '');
+    }
+
+    /* Запит до сервера Lampac; done(відповідь) або done(null) */
+    function ask(own, url, json, done, repeated) {
+        url = absUrl(url, own.catalog.origin + '/');
+        if (session !== own || originOf(url) !== own.catalog.origin) return done(null);
+
+        var xhr = new XMLHttpRequest();
+        own.requests.push(xhr);
+        function finish(value) {
+            var i = own.requests.indexOf(xhr);
+            if (i < 0) return;
+            own.requests.splice(i, 1);
+            if (session === own) done(value);
+        }
+
+        xhr.open('GET', requestUrl(own, url), true);
+        xhr.timeout = SOURCE_TIMEOUT;
+        for (var name in own.catalog.headers) xhr.setRequestHeader(name, own.catalog.headers[name]);
+        xhr.onload = function () {
+            var data = null;
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try { data = JSON.parse(xhr.responseText); } catch (e) { data = json ? null : xhr.responseText; }
+            }
+            // джерело просить з'єднання через пристрій — його встановлює сам Lampac
+            if (data && data.rch) return repeated ? finish(null) : connect(own, data, function () {
+                if (own.requests.indexOf(xhr) < 0) return;
+                own.requests.splice(own.requests.indexOf(xhr), 1);
+                ask(own, url, json, done, true);
+            }, function () { finish(null); });
+            finish(data && data.accsdb ? null : data);
+        };
+        xhr.onerror = xhr.ontimeout = function () { finish(null); };
+        xhr.send();
+    }
+
+    /* З'єднання спільне: поки воно встановлюється, решта джерел чекає в черзі */
+    function connect(own, json, done, fail) {
+        var activity = Lampa.Activity.active();
+        var page = activity && activity.activity && activity.activity.component;
+        if (!page || typeof page.rch !== 'function') return fail();
+        if (own.rch === true) return done();
+        if (own.rch) return own.rch.push(done);
+        own.rch = [done];
+        try {
+            page.rch(json, function () {
+                var waiting = own.rch;
+                own.rch = true;
+                if (session === own && Array.isArray(waiting)) waiting.forEach(function (call) { call(); });
+            });
+        } catch (e) { own.rch = null; fail(); }
+    }
+
+    function voiceKey(text) {
+        return plain(text).toLowerCase();
+    }
+
+    function parseRows(html, selector) {
+        var out = [];
+        if (typeof html !== 'string') return out;
+        var doc = new DOMParser().parseFromString(html, 'text/html'); // скрипти й картинки тут не виконуються
+        Array.prototype.forEach.call(doc.querySelectorAll(selector + '[data-json]'), function (node) {
+            var row;
+            try { row = JSON.parse(node.getAttribute('data-json')); } catch (e) { return; }
+            if (!row || typeof row.url !== 'string') return;
+            row.text = plain(node.textContent);
+            row.season = Number(node.getAttribute('s') || row.s) || 0;
+            row.episode = Number(node.getAttribute('e') || row.e) || 0;
+            row.active = node.classList.contains('active');
+            out.push(row);
+        });
+        return out;
+    }
+
+    function isVideo(row) {
+        return row.method === 'play' || row.method === 'call';
+    }
+
+    function episodeOf(own, html) {
+        return parseRows(html, '.videos__item').filter(function (row) {
+            return isVideo(row) && row.season === Number(own.data.season) && row.episode === Number(own.data.episode);
+        })[0] || null;
+    }
+
+    function sourceTitle(source) {
+        return shared.source(source.title) || source.key;
+    }
+
+    /* Рядок меню, посилання якого беремо лише після вибору */
+    function addLazy(own, source, voice, row, out) {
+        var best = row.maxquality || Object.keys(row.quality || {})[0] || '';
+        var text = voice + ' ' + (row.text || '') + ' ' + (row.details || '');
+        var cam = shared.cam(text);
+        var quality = shared.quality(String(best)) || shared.quality(text) || (cam ? '' : shared.quality(source.title));
+        var langs = shared.voice(voice, sourceTitle(source)).join(', ');
+        var label = shared.translate(voice) || t('no_voice');
+        if (cam && !shared.cam(voice)) label += ' · ' + cam; // про екранку попереджаємо і тут
+        var id = '@src|' + source.key + '|' + voiceKey(voice) + '|' + row.url;
+        var node = new StreamNode(id, sourceTitle(source), label, absUrl(row.url, own.catalog.origin + '/'), quality, langs);
+        if (!isPlayable(node.streamUrl)) return;
+        own.lazy[id] = { source: source, voice: voice, row: row };
+        out.push(node);
+    }
+
+    /* Відповідь джерела → рядки меню: у фільму це озвучки, у серіалу — озвучки потрібної серії */
+    function rowsToNodes(own, source, html, current) {
+        var out = [];
+        var playing = current ? voiceKey(own.data.voice_name) : null;
+        var buttons = parseRows(html, '.videos__button');
+
+        if (own.data.season) {
+            var episode = episodeOf(own, html);
+            if (!buttons.length && episode) buttons = [{ text: plain(episode.voice_name || episode.details), active: true }];
+            buttons.forEach(function (button) {
+                if (playing !== null && (button.active || voiceKey(button.text) === playing)) return;
+                if (button.active && !episode) return; // цієї серії в озвучці немає
+                addLazy(own, source, button.text, button.active ? episode : { method: 'voice', url: button.url }, out);
+            });
+            return out;
+        }
+
+        parseRows(html, '.videos__item').filter(isVideo).forEach(function (row) {
+            var name = plain(row.translate || row.voice_name || row.text);
+            if (row.episode) return; // серія без номера в плеєрі: не вгадуємо
+            if (/^\d{3,4}p?$/.test(name) || /^(по умолчанию|за замовчуванням)$/i.test(name)) name = plain(row.voice_name || row.details);
+            if (playing !== null && (voiceKey(name) === playing || voiceKey(row.text) === playing || sameUrl(row.url, own.data.url))) return;
+            addLazy(own, source, name, row, out);
+        });
+        return out;
+    }
+
+    function searchSource(own, source, done) {
+        var finished = false;
+        function finish(nodes) {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            done(nodes);
+        }
+        var timer = setTimeout(function () { finish([]); }, SOURCE_TIMEOUT);
+        own.timers.push(timer);
+
+        ask(own, source.url, false, function (html) {
+            var seasons = !own.data.season ? [] : parseRows(html, '.videos__item').filter(function (row) {
+                return row.method === 'link' && !row.similar;
+            });
+            if (!seasons.length || episodeOf(own, html)) return finish(rowsToNodes(own, source, html, false));
+
+            var number = Number(own.data.season);
+            var season = seasons.filter(function (row) {
+                return Number(row.id) === number || row.season === number || Number((row.text.match(/\d+/) || [])[0]) === number;
+            })[0];
+            if (!season) return finish([]);
+            ask(own, season.url, false, function (page) { finish(rowsToNodes(own, source, page, false)); });
+        });
+    }
+
+    /* Пошук починається, лише коли меню відкрили */
+    function startSearch(own) {
+        if (own.search || !own.catalog) return;
+        own.search = { asked: {}, queue: [], active: 0, total: 0, done: 0 };
+
+        var page = own.catalog.page;
+        if (page) {
+            own.search.asked[page.key] = true;
+            var source = own.catalog.sources.filter(function (item) { return item.key === page.key; })[0] || { key: page.key, title: page.key };
+            addNodes(own, rowsToNodes(own, source, page.html, true)); // уже завантажено — без запиту
+        }
+        enqueue(own);
+    }
+
+    function enqueue(own) {
+        own.catalog.sources.forEach(function (source) {
+            if (own.search.asked[source.key]) return;
+            own.search.asked[source.key] = true;
+            own.search.queue.push(source);
+            own.search.total++;
+        });
+        pump(own);
+    }
+
+    function pump(own) {
+        var search = own.search;
+        function next(source) {
+            search.active++;
+            searchSource(own, source, function (nodes) {
+                if (session !== own) return;
+                search.active--;
+                search.done++;
+                addNodes(own, nodes);
+                pump(own);
+            });
+        }
+        while (search.active < SOURCE_THREADS && search.queue.length) next(search.queue.shift());
+        menu.status();
+    }
+
+    function searching(own) {
+        return !!own.search && own.search.done < own.search.total;
+    }
+
+    var MEDIA = ['url', 'quality', 'headers', 'segments', 'subtitles', 'subtitles_call', 'hls_manifest_timeout', 'url_reserve', 'voice_name', 'providerName'];
+
+    function snapshot(data) {
+        var out = {};
+        MEDIA.forEach(function (name) { out[name] = data[name]; });
+        return out;
+    }
+
+    function applyMedia(own, media) {
+        MEDIA.forEach(function (name) {
+            if (media[name] === undefined) delete own.data[name];
+            else own.data[name] = media[name];
+        });
+        own.media = media;
+    }
+
+    /* Посилання на потік беремо для вибраного рядка; старе відео тим часом грає далі */
+    function resolveNode(own, node) {
+        var lazy = own.lazy[node.id], ticket = own.ticket = {};
+        Lampa.Noty.show(escapeHtml(t('opening', { name: nodeTitle(node) })));
+
+        function ready(media) {
+            if (session !== own || own.ticket !== ticket) return; // тим часом вибрали інше
+            own.ticket = null;
+            var url = media && typeof media.url === 'string' ? media.url : '';
+            if (!isPlayable(absUrl(url, own.catalog.origin + '/'))) {
+                own.failed[node.id] = true;
+                menu.refresh();
+                Lampa.Noty.show(escapeHtml(t('node_failed', { name: nodeTitle(node) })));
+                return;
+            }
+
+            var links = url.split(' or '), quality = {}, chosen = absUrl(links[0], own.catalog.origin + '/'), reserve = links[1];
+            Object.keys(media.quality || {}).forEach(function (name) {
+                var item = media.quality[name];
+                if (typeof item !== 'string') return;
+                quality[name] = absUrl(item.split(' or ')[0], own.catalog.origin + '/');
+                if (parseInt(name, 10) === Number(Lampa.Storage.field('video_quality_default'))) {
+                    chosen = quality[name];
+                    reserve = item.split(' or ')[1];
+                }
+            });
+
+            keepPosition(own);
+            clearLevels(own);
+            own.nodes = own.nodes.filter(function (item) { return item.id !== node.id; });
+            delete own.failed[node.id];
+            applyMedia(own, {
+                url: chosen, quality: Object.keys(quality).length ? quality : undefined, headers: media.headers, segments: media.segments,
+                subtitles: media.subtitles, subtitles_call: media.subtitles_call, hls_manifest_timeout: media.hls_manifest_timeout,
+                url_reserve: reserve, voice_name: lazy.voice || undefined, providerName: node.providerName
+            });
+            rebase(own, node.resolution);
+            own.reserve = !!reserve;
+            own.subtitles = true;
+            play(own, findNode(own, own.activeId) || node);
+        }
+
+        function open(row) {
+            if (!row) return ready(null);
+            if (row.method === 'play') return ready(row);
+            if (row.method === 'call') return ask(own, row.url, true, function (json) {
+                if (json && !json.quality) json.quality = row.quality;
+                ready(json);
+            });
+            ask(own, row.url, false, function (html) { open(episodeOf(own, html)); }); // інша озвучка серіалу
+        }
+        own.timers.push(setTimeout(function () { ready(null); }, SOURCE_TIMEOUT * 2));
+        open(lazy.row);
+    }
+
+    /* Дані плеєра змінилися: перебудовуємо рядки потоку, який тепер грає */
+    function rebase(own, resolution) {
+        own.activeId = '';
+        new PlayDataMediaSource().load(own.data, function (nodes) {
+            if (!nodes.length) nodes = [new StreamNode('@now|' + own.data.url, currentProvider(own.data), voiceLabel(own.data) || formatOf(own.data.url), own.data.url, resolution, audioOf(own.data))];
+            nodes.forEach(function (node) { own.origin[node.id] = own.media; });
+            addNodes(own, nodes);
+            ensureCurrent(own);
+        });
+        if (Lampa.PlayerPanel.quality) Lampa.PlayerPanel.quality(own.data.quality, own.data.url);
+    }
+
+    function keepPosition(own) {
+        // якщо попередній вузол не встиг завантажитися, тримаємо позицію, збережену раніше
+        var video = Lampa.PlayerVideo.video();
+        if (video && isFinite(video.duration) && video.currentTime > 0) own.resume = video.currentTime;
+    }
+
+    /* Потік не грає: відкриваємо меню на джерелі з тією ж озвучкою */
+    function suggest(own) {
+        if (!own.catalog) return;
+        own.wanted = voiceKey(own.data.voice_name) || '\n';
+        own.broken = true;
+        if (menu.root) menu.status();
+        else menu.open();
     }
 
     /* ------------------------------------------------------------------ */
@@ -1453,7 +1906,7 @@
         close: '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'
     };
 
-    var FLAG = window.lampa_online_table_shared.flags;
+    var FLAG = shared.flags;
 
     /* ------------------------------------------------------------------ */
     /*  Єдина кнопка у плеєрі                                              */
@@ -1479,7 +1932,7 @@
 
     function renderButton() {
         if (!button) return;
-        var visible = !!session && session.nodes.length > 1;
+        var visible = !!session && (session.nodes.length > 1 || (!!session.catalog && session.nodes.length > 0 && (session.catalog.sources.length > 1 || !!session.catalog.page)));
         var panel = Lampa.PlayerPanel.render()[0];
 
         button.classList.toggle('hide', !visible);
@@ -1514,7 +1967,7 @@
 
             menu.opener = Lampa.Controller.enabled().name;
             menu.build();
-            menu.fill(session.activeId);
+            menu.fill(menu.wantedId() || session.activeId);
             document.body.appendChild(menu.root);
             Lampa.Player.render().addClass('sn-player-dim'); // щоб панель плеєра не просвічувала
 
@@ -1523,8 +1976,8 @@
                     Lampa.Controller.collectionSet(menu.root);
                     menu.focus(menu.index);
                 },
-                up: function () { menu.focus(menu.index - 1); },
-                down: function () { menu.focus(menu.index + 1); },
+                up: function () { session.wanted = ''; menu.focus(menu.index - 1); },
+                down: function () { session.wanted = ''; menu.focus(menu.index + 1); },
                 left: function () {},
                 right: function () {},
                 playpause: function () { Lampa.PlayerVideo.playpause(); },
@@ -1536,6 +1989,8 @@
                 menu.entry = Lampa.Controller.windowOpen(CONTROLLER, function () { return !!menu.root; });
             }
             Lampa.Controller.toggle(CONTROLLER);
+            startSearch(session);
+            menu.status();
         },
 
         build: function () {
@@ -1543,8 +1998,9 @@
             var head = el('div', 'sn-menu__head');
             var titles = el('div', 'sn-menu__titles');
             titles.appendChild(el('div', 'sn-menu__title', t('title')));
-            var film = plain(session.data.title);
+            var film = menu.film();
             if (film) titles.appendChild(el('div', 'sn-menu__film', film));
+            titles.appendChild(el('div', 'sn-menu__status'));
             head.appendChild(titles);
 
             var close = icon('sn-menu__close', ICON.close);
@@ -1575,14 +2031,18 @@
             menu.rows = [];
             menu.index = 0;
 
-            // одна таблиця: спершу якість, далі мова, потім провайдер
-            session.nodes.slice().sort(function (a, b) {
-                return compareNodes(a, b) || compareText(a.providerName, b.providerName);
-            }).forEach(function (node) {
+            menu.sorted().forEach(function (node) {
                 var row = menu.row(node, menu.rows.length);
                 if (node.id === focusId) menu.index = menu.rows.length;
                 menu.rows.push({ id: node.id, el: row });
                 menu.scroll.append(row);
+            });
+        },
+
+        /* Одна таблиця: спершу якість, далі мова, потім провайдер */
+        sorted: function () {
+            return session.nodes.slice().sort(function (a, b) {
+                return compareNodes(a, b) || compareText(a.providerName, b.providerName);
             });
         },
 
@@ -1628,11 +2088,44 @@
             if (menu.root) menu.root.querySelector('.sn-menu__count').textContent = (menu.index + 1) + ' / ' + menu.rows.length;
         },
 
+        /* На сторінці «Онлайн» title — це озвучка, тому назву беремо з картки */
+        film: function () {
+            var data = session.data, movie = session.catalog && Lampa.Activity.active().movie;
+            if (!movie) return plain(data.title);
+            return plain(movie.name || movie.title) + (data.season ? ' · ' + t('episode', { s: data.season, e: data.episode }) : '');
+        },
+
+        /* Рядок під назвою: хід пошуку або пояснення, чому меню відкрилося само */
+        status: function () {
+            var own = session;
+            if (!menu.root || !own) return;
+            var node = menu.root.querySelector('.sn-menu__status');
+            var search = own.search;
+            var text = searching(own) ? t('searching', { done: search.done, total: search.total })
+                : search && !Object.keys(own.lazy).length ? t('nothing') : '';
+            node.textContent = (own.broken ? t('broken') + (text ? ' · ' : '') : '') + text;
+            node.classList.toggle('sn-menu__status--broken', own.broken);
+        },
+
+        /* Після збою фокус стає на робочий рядок із тією ж озвучкою, щойно такий знайдеться */
+        wantedId: function () {
+            var own = session, found = '';
+            if (!own.wanted) return '';
+            menu.sorted().forEach(function (node) {
+                var from = own.lazy[node.id] || own.origin[node.id];
+                if (found || !from || from === own.media || own.failed[node.id]) return;
+                if (voiceKey(from.source ? from.voice : from.voice_name) === own.wanted) found = node.id;
+            });
+            if (found) own.wanted = '';
+            return found;
+        },
+
         /* Нові вузли надійшли, поки меню відкрите: перемальовуємо, фокус лишається на місці */
         refresh: function () {
             if (!menu.root || !session) return;
             var current = menu.rows[menu.index];
-            menu.fill(current ? current.id : session.activeId);
+            menu.fill(menu.wantedId() || (current ? current.id : session.activeId));
+            menu.status();
             if (Lampa.Controller.enabled().name === CONTROLLER) {
                 Lampa.Controller.collectionSet(menu.root);
                 menu.focus(menu.index);
@@ -1681,6 +2174,8 @@
         '.sn-menu__titles{flex:1 1 auto;min-width:0}',
         '.sn-menu__title{font-size:2em;font-weight:600;line-height:1.2}',
         '.sn-menu__film{margin-top:.25em;font-size:1.2em;line-height:1.5;color:rgba(255,255,255,.65);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.sn-menu__status{min-height:1.5em;margin-top:.15em;font-size:1.05em;line-height:1.5;color:#ffd24a}',
+        '.sn-menu__status--broken{color:#ff8a65}',
         '.sn-menu__close{display:none;flex-shrink:0;padding:.6em;margin:-.3em -.6em 0 .6em;cursor:pointer}',
         '.sn-menu__close svg{width:1.8em;height:1.8em}',
         'body.true--mobile .sn-menu__close{display:block}',
@@ -1750,6 +2245,7 @@
         injectCss();
         createButton();
 
+        Lampa.Listener.follow('request_secuses', onResponse);
         Lampa.Player.listener.follow('start', startSession);
         // якщо інший плагін зламав обробку «start», сеанс почнеться на «ready»
         Lampa.Player.listener.follow('ready', function (data) {
