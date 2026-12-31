@@ -1,5 +1,5 @@
 /*!
- * Каганець: онлайн-таблиця 0.8.0
+ * Каганець: онлайн-таблиця 0.8.1
  *
  * Сторінка «Онлайн» таблицею: логотипи якості, назва, прапорці озвучки, час, джерело.
  * У тій самій таблиці — рядки з інших балансерів Lampac.
@@ -14,7 +14,7 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '0.8.0';
+    var VERSION = '0.8.1';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
@@ -30,6 +30,8 @@
         cam:    'екранка',
         sound:  'звук',
         voice:  'Озвучку не вказано',
+        other:  'Те саме в іншому джерелі',
+        next:   '{from} не відповідає, пробую {to}',
         search: 'Шукаю в інших джерелах: {done} з {total}'
     };
 
@@ -407,6 +409,19 @@
         row.appendChild(box);
     }
 
+    /* Однакові рядки: у балансерів — та сама озвучка, мова і якість, у торентів — ще й той самий розмір.
+     * «Дубляж X» і «X» не зводимо: це можуть бути різні доріжки */
+    function sameKey(row, title, info, codes) {
+        var size = info.match(/(\d+(?:[.,]\d+)?)\s?([GMГМ])[BБ]/i);
+        var words = title.toLowerCase().replace(/ё/g, 'е').replace(/дубльований|дублированный/g, 'дубляж')
+            .replace(/оригінал|original|english|(^|[^a-z])eng(?![a-z])/g, ' оригінал ').replace(/(^|[^a-zа-яіїєґ])(studio|студія|студия|укр|ukr)(?![a-zа-яіїєґ])/g, '$1 ');
+        if (!/[a-zа-яіїєґ0-9]/.test(words)) words = title.toLowerCase();
+        var parts = (size ? words.split(',') : [words]).map(function (part) {
+            return part.replace(/[^a-zа-яіїєґ0-9+]+/g, '').replace(/(оригінал)+/g, 'оригінал');
+        }).sort();
+        return [row.ot_rank, codes.join(''), size ? parseFloat(size[1].replace(',', '.')) + (/[mм]/i.test(size[2]) ? 'm' : 'g') : 'online', parts.join(',')].join('|');
+    }
+
     function decorateRow(row, context) {
         var source = context.source;
         if (row.classList.contains('online-prestige-watched')) return;
@@ -467,7 +482,7 @@
             .split(/[●,;·]|\s\/|\/\s/).map(function (part) { return part.replace(/^[\s\/+-]+|[\s\/+-]+$/g, ''); })
             .filter(function (part) { return part; })
             .map(function (part, i) { return i && seeds && part === seeds[1] ? UA.seeds + part : part; }).join(' · ');
-        if (info) name.appendChild(el('span', 'ot-info', info));
+        if (info) name.appendChild(el('span', 'ot-info' + (seeds ? ' ot-info--size' : ''), info));
         cells.appendChild(name);
 
         var extras = el('span', 'ot-extras');
@@ -484,6 +499,9 @@
         if (!codes.length) codes = voiceLangs(rawInfo);
         if (!codes.length && !folder) codes = guessLangs(voice, context);
         row.ot_lang = Math.min.apply(null, codes.map(function (code) { return LANGS.map(function (item) { return item[0]; }).indexOf(code); }).concat(99));
+        row.ot_same = episode || folder ? '' : sameKey(row, rawTitle + (RX_CAM_SOUND.test(rawInfo) ? ' ts' : ''), rawInfo, codes);
+        row.ot_source = source;
+        row.ot_seeds = seeds ? +seeds[1] : 0;
         if (codes.length > 3) langs.classList.add('ot-langs--many');
         codes.forEach(function (lang) {
             var flag = icon('ot-flag', FLAG[lang]);
@@ -601,6 +619,8 @@
         var serial = !!movie.name;
         var run = null;     // поточний збір рядків
         var entered = null; // джерело рядка, який увімкнули
+        var attempt = null; // рядок, для якого зараз беремо посилання, і його запасні
+        var getFileUrl = comp.getFileUrl;
 
         this.rows = [];
         this.status = '';
@@ -614,6 +634,7 @@
                 params = params || {};
                 var render = params.onRender;
                 params.onRender = function (element, html) {
+                    element.ot_row = html[0];
                     html[0].ot_max = element.maxquality ? String(element.maxquality) : '';
                     if (render) render.apply(this, arguments);
                 };
@@ -626,7 +647,25 @@
         // історія «продовжити» і звичний балансер мають пам'ятати справжнє джерело
         if (updateBalanser) comp.updateBalanser = function (name) { return updateBalanser.call(comp, entered ? entered.key : name); };
 
-        this.nativeEnter = function () { entered = null; };
+        this.nativeEnter = function (row) {
+            entered = null;
+            attempt = { row: row, others: (row.ot_others || []).slice() };
+        };
+
+        // джерело не дало посилання — вмикаємо такий самий рядок з іншого
+        comp.getFileUrl = function (file, call, waiting) {
+            var now = attempt;
+            if (!now || file.ot_row !== now.row) return getFileUrl.apply(comp, arguments);
+            return getFileUrl.call(comp, file, function (json) {
+                var next = attempt === now && !(json && json.url) ? now.others.shift() : null;
+                if (!next) {
+                    if (attempt === now) attempt = null;
+                    return call.apply(this, arguments);
+                }
+                Lampa.Noty.show(escapeHtml(UA.next.replace('{from}', now.row.ot_source).replace('{to}', next.ot_source)));
+                next.ot_play(now.others);
+            }, waiting);
+        };
 
         this.stop = function () {
             if (run) {
@@ -836,9 +875,11 @@
                     choice.episodes_view[element.season] = element.episode;
                     comp.saveChoice(choice);
                 }
+                // у торентів voice_name — це «якість / розмір / сіди», тож в історію пишемо озвучку з назви
+                var heard = /\d\s?[GMГМ][BБ]/i.test(element.voice_name) ? element.title : element.voice_name;
                 if (watched) watched.call(comp, {
                     balanser: source.key, balanser_name: splitSource(source.name).title, voice_id: 0,
-                    voice_name: element.voice_name.length > 30 ? element.voice_name.slice(0, 30) + '...' : element.voice_name,
+                    voice_name: heard.length > 30 ? heard.slice(0, 30) + '...' : heard,
                     episode: element.episode || undefined, season: element.season || undefined
                 });
             };
@@ -880,11 +921,13 @@
             html.find('.online-prestige__timeline').append(Lampa.Timeline.render(element.timeline));
             if (Lampa.Storage.cache('online_view', 5000, []).indexOf(element.ot_seen) >= 0) showViewed(element, true);
 
-            html.on('hover:enter', function () {
+            row.ot_play = function (others) {
                 entered = source;
+                attempt = { row: row, others: others };
                 if (movie.id) Lampa.Favorite.add('history', movie, 100);
                 actions.onEnter(element, html, {});
-            }).on('hover:focus', function () { self.focus(row); });
+            };
+            html.on('hover:enter', function () { row.ot_play((row.ot_others || []).slice()); }).on('hover:focus', function () { self.focus(row); });
 
             if (comp.contextMenu) comp.contextMenu({
                 html: html,
@@ -903,6 +946,26 @@
         };
     }
 
+    /* «Утримуйте OK»: у меню дій Lampac додаємо такі самі рядки з інших джерел */
+    function extendMenu() {
+        var before = window.lampac_online_context_menu;
+        window.lampac_online_context_menu = {
+            push: function (menu, extra, params) {
+                if (before && before.push) before.push(menu, extra, params);
+                var row = params && params.html && params.html[0];
+                var others = row && row.ot_others || [];
+                if (!others.length) return;
+                menu.unshift.apply(menu, [{ title: UA.other, separator: true }].concat(others.map(function (other) {
+                    return { title: escapeHtml(other.ot_source + (other.ot_seeds ? ' · ' + UA.seeds + other.ot_seeds : '')), ot_other: other };
+                })));
+            },
+            onSelect: function (item, params) {
+                if (item.ot_other) setTimeout(function () { item.ot_other.ot_play([]); }, 0); // після повернення керування сторінці
+                else if (before && before.onSelect) before.onSelect(item, params);
+            }
+        };
+    }
+
     function hook(object, root) {
         var comp = object.activity && object.activity.component;
         if (!comp || root.ot_extra) return;
@@ -917,7 +980,7 @@
         // буває і «Aladin - 2160pVIP»; дефіс усередині назви не чіпаємо
         var parts = name.match(/^(.*?)\s*(?:[~≈]|\s[-–—]\s*(?=\d{3,4}(?:p|\b)|[248]k|f?hd))(.*)$/i) || ['', name, ''];
         return {
-            title: parts[1].replace(/^[★☆\s]+/, '').replace(/\s*\((укра[иї]нс[а-яіїєґ]*|рус[а-яіїєґ]*)\)/i, '') || name,
+            title: parts[1].replace(/Ŧ/g, 'T').replace(/^[★☆\s]+/, '').replace(/\s*\((укра[иї]нс[а-яіїєґ]*|рус[а-яіїєґ]*)\)/i, '') || name,
             quality: qualityOf(parts[2])
         };
     }
@@ -963,16 +1026,54 @@
             }).map(function (item) { return item.row; });
         }
 
+        /* Однакові рядки зводить в один; решта лишаються запасними. Рядки вибраного джерела не ховаємо */
+        function merge(list, body) {
+            var groups = {}, order = [];
+            list.forEach(function (row) {
+                row.ot_others = [];
+                var key = movie.name ? '' : row.ot_same;
+                if (!key) return order.push(row);
+                if (!groups['$' + key]) {
+                    groups['$' + key] = [];
+                    order.push(groups['$' + key]);
+                }
+                groups['$' + key].push(row);
+            });
+
+            var result = [];
+            order.forEach(function (group) {
+                if (!Array.isArray(group)) return result.push(group);
+                var own = group.filter(function (row) { return !row.ot_extra; });
+                // рядок, який уже на екрані, не підміняємо: на ньому може стояти фокус
+                var shown = group.filter(function (row) { return row.parentNode === body; });
+                var best = group.slice().sort(function (a, b) { return b.ot_seeds - a.ot_seeds || group.indexOf(a) - group.indexOf(b); });
+                var main = own[0] || shown[0] || best[0];
+                main.ot_others = best.filter(function (row) { return row !== main && row.ot_extra; });
+                main.ot_others.forEach(function (row) { if (row.parentNode) row.parentNode.removeChild(row); });
+                group.forEach(function (row) { if (row === main || !row.ot_extra) result.push(row); });
+            });
+
+            result.forEach(function (row) {
+                var cell = row.querySelector('.ot-source');
+                var more = cell && cell.querySelector('.ot-more');
+                var text = row.ot_others.length ? '+' + row.ot_others.length : '';
+                if (!cell || (more ? more.textContent : '') === text) return;
+                if (more) cell.removeChild(more);
+                if (text) cell.appendChild(el('span', 'ot-more', text));
+            });
+            return result;
+        }
+
         /* Додає рядки інших джерел і впорядковує таблицю, не збиваючи фокус */
         function arrange(own) {
             if (!own.length || own[0].classList.contains('online-prestige--folder')) return;
             var body = own[0].parentNode;
             var focused = body.querySelector('.online-prestige.focus');
-            var added = extra ? extra.rows.filter(function (row) { return row.parentNode !== body; }) : [];
             own.forEach(function (row, i) { if (row.ot_index === undefined) row.ot_index = i; });
             own = own.slice().sort(function (a, b) { return a.ot_index - b.ot_index; });
 
-            var order = sorted(own.concat(extra ? extra.rows : []));
+            var order = merge(sorted(own.concat(extra ? extra.rows : [])), body);
+            var added = order.filter(function (row) { return row.parentNode !== body; });
             var moved = false;
             var before = null;
             for (var i = order.length - 1; i >= 0; i--) { // знизу вгору, щоб чіпати лише рядки не на своєму місці
@@ -997,7 +1098,7 @@
         }
         root.addEventListener('hover:enter', function (e) {
             var row = e.target.closest && e.target.closest('.online-prestige');
-            if (extra && row && !row.ot_extra) extra.nativeEnter();
+            if (extra && row && !row.ot_extra) extra.nativeEnter(row);
         }, true);
 
         this.render = function () {
@@ -1145,6 +1246,8 @@
         '.ot-cells > .ot-name{display:flex;align-items:baseline;flex:1 1 0;min-width:0;margin:0 1em}',
         '.ot-title{flex:0 1 auto;font-size:1.3em;font-weight:600;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
         '.ot-info{flex:0 4 auto;min-width:0;margin-left:1em;font-size:1.05em;line-height:1.5;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.ot-info--size{flex-shrink:0}', // розмір відрізняє схожі роздачі, тому не обрізаємо
+        '.ot-more{display:inline-block;vertical-align:middle;margin-left:.5em;padding:0 .4em;border-radius:.6em;font-size:.8em;font-weight:700;line-height:1.35;color:#fff;background:rgba(255,255,255,.22)}',
         '.ot-extras{display:flex;align-items:center}',
         '.ot-chip{margin-right:.5em;padding:.3em .6em;border-radius:.3em;font-size:.95em;font-weight:600;background:rgba(0,0,0,.5)}',
         '.ot-langs{display:flex;justify-content:flex-end;min-width:7em;margin:0 .6em}',
@@ -1193,6 +1296,7 @@
         '.ot-cells::before{content:"";order:1;width:100%;height:.35em}',
         '.ot-cells > .ot-name{flex-direction:column;align-items:stretch}',
         '.ot-info{margin-left:0;font-size:1em}',
+        '.ot-info--size{flex-shrink:1}',
         '.ot-extras{order:2}',
         '.ot-extras .ot-badge{height:1.5em}',
         '.ot-source{order:3;flex:1 1 4em;min-width:0;width:auto;padding-left:0;font-size:1em}',
@@ -1205,6 +1309,7 @@
         style.id = 'ot-style';
         style.textContent = CSS;
         document.head.appendChild(style);
+        extendMenu();
         Lampa.Listener.follow('request_secuses', onResponse);
         Lampa.Listener.follow('activity', onActivity);
         console.log('Онлайн-таблиця', VERSION, 'завантажено');
