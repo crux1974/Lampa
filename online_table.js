@@ -1,5 +1,5 @@
 /*!
- * Каганець: онлайн в одному плагіні 0.4.0
+ * Каганець: онлайн в одному плагіні 0.5.0
  *
  * Частина 1. Сторінка «Онлайн» таблицею: логотипи якості, назва, прапорці озвучки, час, джерело.
  *            Логотипи беруться з набору бейджів торентів (типово Elite), з адреси їхнього автора.
@@ -18,7 +18,7 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '0.4.0';
+    var VERSION = '0.5.0';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
@@ -55,6 +55,7 @@
     var ICON = {
         bolt:   '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M13.4 3.5L6 13.4h4.8l-1 7.1L17.4 10h-5z" fill="currentColor"/></svg>',
         check:  '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6.5 12.5l3.8 3.8 7.4-8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        back:   '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 6L4.5 10.5 9 15M5 10.5h9.5a4.5 4.5 0 0 1 0 9H11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
         folder: '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 7.5a2 2 0 0 1 2-2h3.6l2 2H18a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="currentColor"/></svg>'
     };
 
@@ -220,9 +221,19 @@
         if (/2160|\b4k\b|uhd/i.test(text)) return '4K';
         if (/1440|\b2k\b/i.test(text)) return '2K';
         if (/1080|fhd|full ?hd/i.test(text)) return 'FHD';
-        if (/720|\bhd\b/i.test(text)) return 'HD';
-        var low = text.match(/\b(\d{3})p?\b/);
-        return low ? low[1] + 'p' : '';
+        if (/720|\bhd\b(?!-?(ts|cam|r))/i.test(text)) return 'HD';
+        // лише справжні розміри кадру: «777.UA Studio» — це назва студії, а не 777p
+        var low = text.match(/(^|[^\d.])(240|360|480|540|576)p?(?![\d.])/i);
+        return low ? low[2] + 'p' : '';
+    }
+
+    /* Запис з екрана кінотеатру: TS, CAM, Telesync… Повертає позначку або '' */
+    var RX_CAM = /(^|[\s●,;·(\[|\/])(hd-?ts|hd-?cam|cam-?rip|cam|telesync|telecine|ts-?rip|ts|tc|екранка|экранка)(?=$|[\s●,;·)\]|\/])/i;
+
+    function camOf(text) {
+        var found = text.match(RX_CAM);
+        if (!found) return '';
+        return /cam/i.test(found[2]) ? 'CAM' : /^(tc|telecine)$/i.test(found[2]) ? 'TC' : 'TS';
     }
 
     /* Російські позначки озвучки з джерел показуємо українською */
@@ -257,9 +268,23 @@
         ['JP', / (jp|jpn|jap|japanese|японськ[а-яіїєґ]*|японск[а-я]*) /]
     ];
 
+    /* Студії, які озвучують однією мовою: у назві рядка мову вони зазвичай не пишуть */
+    var STUDIOS = [
+        ['UA', /ledoyen|цікава ідея|dniprofilm|дніпрофільм|postmodern|постмодерн|так треба продакшн|в одне рило|колодій|гуртом|uateam|ukrdub|cinemavoice|novator ?film|pryanik|treLemore|exit studio|fanvox|amanogawa|gwean|melodic ?voice|inari|1\+1|новий канал|(^|[^a-zа-я])(ictv|стб)([^a-zа-я]|$)/i],
+        ['RU', /dragon ?money|riobest|viruse ?project|resound|baibako|байбако|hdrezka|rezka|lostfilm|newstudio|tvshows|red ?head ?sound|jaskier|alexfilm|кубик в кубе|кураж|пифагор|невафильм|мосфильм|flarrow|le-production|ideafilm|coldfilm|gears ?media|novafilm|amedia|кинопоиск|jetvis|видеосервис|omskbird|anilibria|anidub|animevost|shiza/i],
+        ['PL', /lektor|canal\+|(^|[^a-z])(tvp|tvn|polsat)([^a-z]|$)/i]
+    ];
+
+    function studioLangs(voice) {
+        for (var i = 0; i < STUDIOS.length; i++) if (STUDIOS[i][1].test(voice)) return [STUDIOS[i][0]];
+        return [];
+    }
+
     /* Мову не названо: дивимося на вибрану озвучку, назву джерела і правопис */
     function guessLangs(voice, context) {
-        var found = langsOf(context.voice);
+        var found = studioLangs(voice);
+        if (!found.length) found = langsOf(context.voice);
+        if (!found.length) found = studioLangs(context.voice);
         if (found.length) return found;
         if (/(^|[^a-z])ua|ua([^a-z]|$)|ukr/i.test(context.source)) return ['UA'];
         if (/[іїєґ]/i.test(voice.replace(/субтитри/gi, ''))) return ['UA'];
@@ -279,10 +304,11 @@
 
     /* Прибираємо рейтинг, а у фільмів ще й дату виходу та слоган */
     function cleanInfo(info, context) {
+        var date = /^\d{1,2}\s+(січ|лют|бер|квіт|трав|черв|лип|серп|вер|жовт|лист|груд|янв|фев|мар|апр|ма[яй]|июн|июл|авг|сен|окт|ноя|дек)[а-яіїєґё]*\.?(\s+\d{4})?(\s*р\.?)?$/i;
         return info.split('●').map(function (part) { return part.replace(/^\s+|\s+$/g, ''); }).filter(function (part) {
             if (!part || (/^\d{1,2}([.,]\d)?$/.test(part) && !/^(2\.0|5\.1|7\.1)$/.test(part))) return false; // 5.1 — це звук, а не рейтинг
             if (context.serial) return true;
-            return part.toLowerCase() !== context.tagline && !/^(\d{1,2}\s+\S+\s+)?(19|20)\d\d(\s*р\.?)?$/.test(part);
+            return part.toLowerCase() !== context.tagline && !date.test(part) && !/^(\d{1,2}\s+\S+\s+)?(19|20)\d\d(\s*р\.?)?$/.test(part);
         }).join(' ● ');
     }
 
@@ -310,7 +336,7 @@
         var bar = row.querySelector('.time-line > div');
         var percent = bar ? parseInt(bar.style.width, 10) || 0 : 0;
 
-        var key = [title, info, quality, time, episode, viewed, percent, source, context.voice, badges.length ? badgesUrl : ''].join('|');
+        var key = [title, info, quality, time, episode, viewed, percent, source, context.quality, context.voice, badges.length ? badgesUrl : ''].join('|');
         if (row.ot_key === key && row.querySelector('.ot-cells')) return;
         row.ot_key = key;
 
@@ -323,11 +349,15 @@
         if (episode) cells.appendChild(el('span', 'ot-state ot-state--episode' + (viewed ? ' ot-state--viewed' : ''), episode));
         else cells.appendChild(icon('ot-state' + (viewed ? ' ot-state--viewed' : '') + (folder ? ' ot-state--folder' : ''), folder ? ICON.folder : viewed ? ICON.check : ICON.bolt));
 
-        var size = qualityOf(quality) || qualityOf(all);
+        var cam = folder ? '' : camOf(rawTitle + ' ● ' + rawInfo + ' ● ' + quality);
+        var own = qualityOf(quality) || qualityOf(all);
+        // рядок мовчить про якість — показуємо заявлену джерелом; для екранки це було б неправдою
+        var size = own || (cam ? cam : context.quality);
         var picked = folder ? { main: null, extras: [] } : pickBadges(size, all);
         if (!folder) {
             var box = el('span', 'ot-size');
-            box.appendChild(picked.main ? badgeNode(picked.main) : el('span', 'ot-quality ot-quality--' + (RESOLUTION[size] || 'sd'), size || UA.auto));
+            var plate = 'ot-quality ot-quality--' + (size === cam && cam ? 'cam' : RESOLUTION[size] || 'sd');
+            box.appendChild(picked.main ? badgeNode(picked.main) : el('span', plate, size || UA.auto));
             cells.appendChild(box);
         }
 
@@ -335,13 +365,15 @@
         name.appendChild(el('span', 'ot-title', title));
         // те, що вже показано позначками (HDR, 5.1), удруге словами не пишемо
         picked.extras.forEach(function (item) { info = info.replace(new RegExp(item.rx.source, 'gi'), ''); });
-        info = info.replace(/dolby ?vision|\bdv\b|hdr10\+?|\bhdr\b|(dolby ?)?atmos|\b5\.1\b/gi, '')
+        if (cam) info = info.split('●').map(function (part) { return part.replace(RX_CAM, '$1'); }).join('●');
+        info = info.replace(/dolby ?vision|\bdv\b|hdr10\+?|\bhdr\b|(dolby ?)?atmos|\b5\.1\b|\b(2160|1440|1080|720|576|540|480|360|240)[pi]\b/gi, '')
             .split(/[●,;·]/).map(function (part) { return part.replace(/^[\s\/+-]+|[\s\/+-]+$/g, ''); })
             .filter(function (part) { return part; }).join(' · ');
         if (info) name.appendChild(el('span', 'ot-info', info));
         cells.appendChild(name);
 
         var extras = el('span', 'ot-extras');
+        if (cam && own) extras.appendChild(el('span', 'ot-chip ot-chip--cam', cam));
         if (badges.length) picked.extras.forEach(function (item) { extras.appendChild(badgeNode(item)); });
         else extrasOf(all).forEach(function (text) { extras.appendChild(el('span', 'ot-chip', text)); });
         cells.appendChild(extras);
@@ -383,9 +415,9 @@
         root.classList.add('ot-page');
 
         var foot = el('div', 'ot-foot');
-        [['OK', UA.ok], ['↩', UA.back]].forEach(function (hint) {
+        [['OK', UA.ok], ['', UA.back]].forEach(function (hint) {
             var item = el('span', 'ot-hint');
-            item.appendChild(el('b', '', hint[0]));
+            item.appendChild(hint[0] ? el('b', '', hint[0]) : icon('ot-key', ICON.back));
             item.appendChild(el('span', '', hint[1]));
             foot.appendChild(item);
         });
@@ -416,8 +448,11 @@
             }
             if (!foot.parentNode) root.appendChild(foot);
 
+            // «Aladin ~ 2160p»: окремо назва джерела, окремо заявлена ним якість
+            var sourceName = source();
             var context = {
-                source: source(),
+                source: sourceName.replace(/\s*[~≈].*$/, '') || sourceName,
+                quality: qualityOf((sourceName.match(/[~≈](.*)$/) || ['', ''])[1]),
                 voice: textOf(root, '.filter--filter > div'),
                 serial: !!(movie.name || movie.original_name),
                 tagline: String(movie.tagline || '').replace(/\s+/g, ' ').replace(/^ | $/g, '').toLowerCase(),
@@ -535,6 +570,9 @@
 
         '.ot-foot{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:center;padding:.9em 2.9em 1.1em;font-size:1.1em;color:rgba(255,255,255,.7);background:linear-gradient(to top,rgba(10,13,22,1) 78%,rgba(10,13,22,0))}',
         '.ot-hint{display:flex;align-items:center;margin-right:2em}',
+        '.ot-key{display:flex;margin-right:.6em;padding:.2em .45em;border-radius:.25em;color:#fff;background:rgba(255,255,255,.2)}',
+        '.ot-key svg{width:1.2em;height:1.2em}',
+        '.ot-quality.ot-quality--cam,.ot-chip.ot-chip--cam{color:#1a0f00;background:#ff9f1a}',
         '.ot-hint b{margin-right:.6em;padding:.15em .5em;border-radius:.25em;font-weight:600;color:#fff;background:rgba(255,255,255,.2)}',
         '.ot-count{margin-left:auto}',
 
