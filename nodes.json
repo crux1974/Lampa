@@ -1,0 +1,25 @@
+{
+  "films": [
+    {
+      "tmdbId": 1000000001,
+      "type": "movie",
+      "title": "Приклад: замініть номер, назву й посилання на свої",
+      "nodes": [
+        {
+          "providerName": "Мій сервер",
+          "label": "Основний",
+          "streamUrl": "https://example.com/film-1080.m3u8",
+          "resolution": "1080p",
+          "audioTrack": "UA"
+        },
+        {
+          "providerName": "Мій сервер",
+          "label": "Запасний",
+          "streamUrl": "https://example.com/film-720.mp4",
+          "resolution": "720p",
+          "audioTrack": "PL, EN"
+        }
+      ]
+    }
+  ]
+}
