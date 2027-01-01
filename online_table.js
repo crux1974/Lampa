@@ -14,10 +14,12 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '0.9.2';
+    var VERSION = '0.9.3';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
+        upto:   'до ',
+        mbit:   ' Мбіт/с',
         auto:   'Авто',
         ok:     'Дивитися',
         back:   'Назад',
@@ -215,6 +217,16 @@
         return node;
     }
 
+    /* У наборі Elite немає 2K — малюємо свою плашку в тому самому золотому стилі */
+    function plate2K() {
+        var node = el('span', 'ot-plate ot-plate--gold');
+        var top = el('span', 'ot-plate__top');
+        top.appendChild(el('b', '', '2K'));
+        node.appendChild(top);
+        node.appendChild(el('span', 'ot-plate__bar', 'Quad HD'));
+        return node;
+    }
+
     var RESOLUTION = { '4K': '2160p', '2K': '1440p', FHD: '1080p', HD: '720p' };
 
     /* Плашка роздільності окремо, щоб назви в таблиці стояли рівно одна під одною */
@@ -287,6 +299,65 @@
             best = Math.max(best, height || (name ? heightOf(name[1]) : 0));
         });
         return best ? best + 'p' : '';
+    }
+
+    var CODE_LANG = { uk: 'UA', en: 'EN', pl: 'PL', ru: 'RU', de: 'DE', fr: 'FR', it: 'IT', es: 'ES', ja: 'JP' };
+
+    /* Що список потоків каже про найкращий варіант: кодек, HDR, звук, бітрейт і мови доріжок.
+     * Показуємо лише написане там прямо; чого немає — того не вигадуємо */
+    function playlistMeta(text) {
+        var lines = String(text).split(/\r?\n/), best = null, score = -1;
+        function attr(line, name) {
+            var m = line.match(new RegExp('[:,]' + name + '=(?:"([^"]*)"|([^,]*))', 'i'));
+            return m ? m[1] !== undefined ? m[1] : m[2] : '';
+        }
+
+        lines.forEach(function (line) {
+            if (line.indexOf('#EXT-X-STREAM-INF') !== 0) return;
+            var width = parseInt(attr(line, 'RESOLUTION'), 10) || heightOf(attr(line, 'NAME')) * 16 / 9;
+            var own = width * 1e9 + (parseInt(attr(line, 'BANDWIDTH'), 10) || 0);
+            if (own > score) { score = own; best = line; }
+        });
+        var meta = { quality: playlistQuality(text), words: '', tags: [], rate: '', langs: [] };
+        if (!best) return meta;
+
+        var codecs = attr(best, 'CODECS').toLowerCase(), range = attr(best, 'VIDEO-RANGE').toUpperCase(), words = [];
+        if (/dvh|dva/.test(codecs)) words.push('Dolby Vision');
+        else if (range === 'PQ') words.push('HDR10');
+        else if (range === 'HLG') words.push('HDR');
+        if (/hvc1|hev1|dvh/.test(codecs)) words.push('HEVC');
+        else if (/avc[13]/.test(codecs)) words.push('AVC');
+        else if (/av01/.test(codecs)) meta.tags.push('AV1');
+        else if (/vp0?9/.test(codecs)) meta.tags.push('VP9');
+
+        var group = attr(best, 'AUDIO'), channels = 0, joc = false, found = {};
+        lines.forEach(function (line) {
+            if (line.indexOf('#EXT-X-MEDIA:') !== 0 || attr(line, 'TYPE').toUpperCase() !== 'AUDIO' || group && attr(line, 'GROUP-ID') !== group) return;
+            var count = attr(line, 'CHANNELS');
+            channels = Math.max(channels, parseInt(count, 10) || 0);
+            if (/joc/i.test(count)) joc = true;
+            var codes = voiceLangs(attr(line, 'NAME'));
+            var code = attr(line, 'LANGUAGE').toLowerCase().split('-')[0];
+            if (!codes.length) codes = CODE_LANG[code] ? [CODE_LANG[code]] : langsOf(code);
+            codes.forEach(function (lang) { found[lang] = true; });
+        });
+        meta.langs = LANGS.map(function (item) { return item[0]; }).filter(function (code) { return found[code]; });
+
+        if (joc) words.push('Atmos');
+        if (/ec-3/.test(codecs)) words.push('DDP');
+        else if (/ac-3/.test(codecs)) words.push('AC3');
+        else if (/dts/.test(codecs)) words.push('DTS');
+        else if (/mp4a\.40/.test(codecs)) meta.tags.push(channels === 2 ? 'AAC 2.0' : 'AAC');
+        else if (/opus/.test(codecs)) meta.tags.push('Opus');
+        if (!joc && channels === 8) words.push('7.1');
+        else if (!joc && channels === 6) words.push('5.1');
+        if (parseFloat(attr(best, 'FRAME-RATE')) >= 47) meta.tags.push(Math.round(parseFloat(attr(best, 'FRAME-RATE'))) + ' fps');
+
+        var average = parseInt(attr(best, 'AVERAGE-BANDWIDTH'), 10) || 0, peak = parseInt(attr(best, 'BANDWIDTH'), 10) || 0;
+        var rate = (average || peak) / 1e6;
+        if (rate >= 0.3) meta.rate = (average ? '' : UA.upto) + (rate < 10 ? rate.toFixed(1).replace('.0', '').replace('.', ',') : Math.round(rate)) + UA.mbit;
+        meta.words = words.join(' ');
+        return meta;
     }
 
     /* Запис з екрана кінотеатру: TS, CAM, Telesync… Повертає позначку або '' */
@@ -382,7 +453,11 @@
         if (/hdr10\+/i.test(text)) out.push('HDR10+');
         else if (/\bhdr/i.test(text)) out.push('HDR');
         if (/atmos/i.test(text)) out.push('Atmos');
-        else if (/\b5\.1\b/.test(text)) out.push('5.1');
+        else if (/\b[57]\.1\b/.test(text)) out.push(text.match(/\b[57]\.1\b/)[0]);
+        if (/\b(hevc|[hx]\.?265)\b/i.test(text)) out.push('HEVC');
+        else if (/\b(avc|[hx]\.?264)\b/i.test(text)) out.push('AVC');
+        if (/\bddp/i.test(text)) out.push('DD+');
+        else if (/\bac-?3\b/i.test(text)) out.push('Dolby Digital');
         return out;
     }
 
@@ -474,14 +549,15 @@
         var viewed = !!row.querySelector('.online-prestige__viewed');
         var percent = percentOf(row);
 
-        var key = [title, info, quality, time, episode, viewed, percent, source, context.quality, context.voice, badges.length ? badgesUrl : ''].join('|');
+        var key = [title, info, quality, time, episode, viewed, percent, source, context.quality, context.voice, badges.length ? badgesUrl : '', row.ot_meta ? 'meta' : ''].join('|');
         if (row.ot_key === key && row.querySelector('.ot-cells')) return;
         row.ot_key = key;
 
         var old = row.querySelector('.ot-cells');
         if (old) row.removeChild(old);
 
-        var all = title + ' ' + info + ' ' + quality;
+        var meta = !folder && row.ot_meta || { words: '', tags: [], rate: '', langs: [] };
+        var all = title + ' ' + info + ' ' + quality + ' ' + meta.words;
         var cells = el('div', 'ot-cells');
 
         if (episode) cells.appendChild(el('span', 'ot-state ot-state--episode' + (viewed ? ' ot-state--viewed' : ''), episode));
@@ -497,7 +573,7 @@
         if (!folder) {
             var box = el('span', 'ot-size');
             var plate = 'ot-quality ot-quality--' + (RESOLUTION[size] || 'sd');
-            box.appendChild(picked.main ? badgeNode(picked.main) : cam && size === cam ? camPlate(cam) : el('span', plate, size || UA.auto));
+            box.appendChild(picked.main ? badgeNode(picked.main) : cam && size === cam ? camPlate(cam) : size === '2K' ? plate2K() : el('span', plate, size || UA.auto));
             cells.appendChild(box);
         }
 
@@ -514,6 +590,7 @@
             .split(/[●,;·]|\s\/|\/\s/).map(function (part) { return part.replace(/^[\s\/+-]+|[\s\/+-]+$/g, ''); })
             .filter(function (part) { return part; })
             .map(function (part, i) { return i && seeds && part === seeds[1] ? UA.seeds + part : part; }).join(' · ');
+        if (meta.rate) info += (info ? ' · ' : '') + meta.rate;
         if (info) name.appendChild(el('span', 'ot-info' + (seeds ? ' ot-info--size' : ''), info));
         cells.appendChild(name);
 
@@ -522,6 +599,7 @@
         if (cam && own) extras.appendChild(camPlate(cam));
         if (badges.length) picked.extras.forEach(function (item) { extras.appendChild(badgeNode(item)); });
         else extrasOf(all).forEach(function (text) { extras.appendChild(el('span', 'ot-chip', text)); });
+        meta.tags.forEach(function (text) { extras.appendChild(el('span', 'ot-tag', text)); });
         cells.appendChild(extras);
 
         var langs = el('span', 'ot-langs');
@@ -537,6 +615,8 @@
         var weight = rawInfo.match(/(\d+(?:[.,]\d+)?)\s?([GMГМ])[BБ]/i);
         row.ot_size = weight ? parseFloat(weight[1].replace(',', '.')) * (/[mм]/i.test(weight[2]) ? 1 : 1024) : 0;
         row.ot_seeds = seeds ? +seeds[1] : 0;
+        // мови, прямо названі в потоці, точніші за здогад; порядок рядків через них не міняємо, щоб таблиця не стрибала
+        if (meta.langs.length) codes = meta.langs;
         if (codes.length > 3) langs.classList.add('ot-langs--many');
         codes.forEach(function (lang) {
             var flag = icon('ot-flag', FLAG[lang]);
@@ -1175,23 +1255,23 @@
             var list = elements.filter(function (element) {
                 var row = element.ot_row;
                 // торент так не перевіряємо: запит посилання вже запускає роздачу
-                return row && row.parentNode && row.ot_unknown && !row.ot_size && !element.ot_probed && isVideo(element);
+                return row && row.parentNode && !row.ot_size && !element.ot_probed && isVideo(element);
             });
             var element = list.filter(function (item) { return item.ot_row.classList.contains('focus'); })[0];
             if (!element && own.probes < PROBE_LIMIT) {
-                element = list[0];
+                element = list.filter(function (item) { return item.ot_row.ot_unknown; })[0] || list[0]; // спершу рядки зовсім без якості
                 if (element) own.probes++;
             }
             if (!element) return;
 
             own.probing = element.ot_probed = true;
-            qualityFor(own, element, function (found) {
+            qualityFor(own, element, function (found, meta) {
                 if (run !== own) return;
                 own.probing = false;
-                if (found) {
-                    element.ot_row.ot_max = found;
-                    self.changed();
-                }
+                var row = element.ot_row, fresh = false;
+                if (found && row.ot_unknown) { row.ot_max = found; fresh = true; }
+                if (meta && (meta.words || meta.tags.length || meta.rate || meta.langs.length)) { row.ot_meta = meta; fresh = true; }
+                if (fresh) self.changed();
                 probe();
             });
         }
@@ -1200,8 +1280,8 @@
             if (element.method === 'play') return playlist(own, element.url, done);
             ask(own, element.url, function (json) {
                 var found = json ? bestOf(json.quality) || (qualityOf(String(json.maxquality || '')) ? String(json.maxquality) : '') : '';
-                if (found || !json || typeof json.url !== 'string') return done(found);
-                playlist(own, json.url, done);
+                if (!json || typeof json.url !== 'string') return done(found);
+                playlist(own, json.url, function (size, meta) { done(found || size, meta); });
             }, false, true);
         }
 
@@ -1213,7 +1293,8 @@
             function finish(text) {
                 if (finished) return;
                 finished = true;
-                done(playlistQuality(text));
+                var meta = playlistMeta(text);
+                done(meta.quality, meta);
             }
             network.timeout(10000);
             network['native'](url, finish, function () { finish(''); }, false, { dataType: 'text' });
@@ -1419,7 +1500,7 @@
         this.count = function () {
             var list = rows(), index = -1;
             for (var i = 0; i < list.length; i++) if (list[i].classList.contains('focus')) index = i;
-            if (extra && index >= 0 && list[index].ot_unknown) extra.wake();
+            if (extra && index >= 0 && !list[index].ot_size && !list[index].ot_meta) extra.wake();
             count.textContent = list.length ? (index < 0 ? '' : index + 1 + ' / ') + list.length : '';
         };
 
@@ -1739,6 +1820,10 @@
         '.ot-plate--sound{border-color:#ffe3a0}',
         '.ot-plate--sound .ot-plate__top b{color:#ffb52e;background-image:linear-gradient(to bottom,#ffe9b0,#ffb52e 50%,#e08a00)}',
         '.ot-plate--sound .ot-plate__bar{color:#1a0f00;background:linear-gradient(to right,#e08a00,#ffc247 50%,#e08a00)}',
+        '.ot-plate--gold{border-color:#e9d9a6}',
+        '.ot-plate--gold .ot-plate__top b{font-size:1.14em;color:#f0b429;background-image:linear-gradient(to bottom,#ffe9a8,#f0b429 50%,#c07d08)}',
+        '.ot-plate--gold .ot-plate__bar{color:#1a0f00;background:linear-gradient(to right,#c98a12,#ffd35a 50%,#c98a12)}',
+        '.ot-tag{margin-right:.5em;padding:.2em .45em;border:1px solid rgba(255,255,255,.55);border-radius:.3em;font-size:.9em;font-weight:800;line-height:1.2;letter-spacing:.03em;white-space:nowrap;color:#e8eef8}',
         '.ot-extras .ot-plate{margin-right:.5em}',
         '.ot-size .ot-plate{font-size:1.12em}',
         '.ot-hint b{margin-right:.6em;padding:.15em .5em;border-radius:.25em;font-weight:600;color:#fff;background:rgba(255,255,255,.2)}',
