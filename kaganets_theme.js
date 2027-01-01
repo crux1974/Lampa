@@ -10,11 +10,21 @@
     window.__kg_theme = true;
 
     var H = 'html.kg-theme ';
+    var HC = 'html.kg-theme:not(.kg-styled) '; // картка фільму: якщо вибрано стиль зі своєю карткою, тема її не чіпає
     var BG = '#0a1220', BG2 = '#101a2e', PANEL = '#070d18';
     var Y = '#ffc72c', YL = '#ffd75e', YG = 'rgba(255,199,44,.55)', YS = 'rgba(255,199,44,.16)';
     var TX = '#eef3ff', TX2 = '#9fb0cc';
     var INK = '#05080f'; // текст на жовтому
     var HEAD = '"Montserrat",sans-serif';
+    var ROOT = document.documentElement.className;
+    // стиль «Матрікс» перефарбовує й саму тему: зелений замість жовтого
+    var MATRIX = /sui-style-matrix/.test(ROOT);
+    if (MATRIX) {
+        BG = '#020604'; BG2 = '#06120b'; PANEL = '#010302';
+        Y = '#00ff66'; YL = '#8dffb0'; YG = 'rgba(0,255,102,.55)'; YS = 'rgba(0,255,102,.16)';
+        TX = '#d9ffe6'; TX2 = '#6fbf8a'; INK = '#001a08';
+        HEAD = '"DejaVu Sans Mono","Roboto Mono","Courier New",monospace';
+    }
 
     var css = [
         // фон усього застосунку
@@ -73,21 +83,21 @@
         H + '.menu__item.focus .menu__text,' + H + '.menu__item.hover .menu__text,' + H + '.menu__item.traverse .menu__text{letter-spacing:-.035em}',
 
         // сторінка фільму: кадр із синім затемненням зліва
-        H + '.full-start__background{filter:brightness(.7) saturate(.85)}',
-        H + '.full-start-new{background:linear-gradient(90deg,rgba(10,18,32,.96) 0,rgba(10,18,32,.8) 35%,rgba(10,18,32,.2) 75%,transparent)!important}',
-        H + '.full-start__background{-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 25%,#000 60%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 25%,#000 60%)}',
-        H + '.full-start-new__title{font-family:' + HEAD + '!important;color:#fff!important}',
-        H + '.full-start-new__head,' + H + '.full-start-new__tagline{color:' + TX2 + '!important}',
-        H + '.full-descr__text{color:#c9d4ea!important}',
+        HC + '.full-start__background{filter:brightness(.7) saturate(.85)}',
+        HC + '.full-start-new{background:linear-gradient(90deg,rgba(10,18,32,.96) 0,rgba(10,18,32,.8) 35%,rgba(10,18,32,.2) 75%,transparent)!important}',
+        HC + '.full-start__background{-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 25%,#000 60%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 25%,#000 60%)}',
+        HC + '.full-start-new__title{font-family:' + HEAD + '!important;color:#fff!important}',
+        HC + '.full-start-new__head,' + HC + '.full-start-new__tagline{color:' + TX2 + '!important}',
+        HC + '.full-descr__text{color:#c9d4ea!important}',
 
         // кнопки «Онлайн / Торренти / …» — пігулки; вибрана — жовта зі сяйвом
-        H + '.full-start-new__buttons .full-start__button{border-radius:2em!important;background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.18)!important;color:' + TX + '!important}',
-        H + '.full-start-new__buttons .full-start__button.focus,' + H + '.full-start-new__buttons .full-start__button:hover{background:' + Y + '!important;border-color:' + Y + '!important;color:' + BG + '!important;box-shadow:0 0 0 .25em rgba(255,199,44,.25),0 .5em 1.8em ' + YG + '!important}',
-        H + '.full-start-new__buttons .full-start__button.focus svg{color:' + BG + '!important}',
+        HC + '.full-start-new__buttons .full-start__button{border-radius:2em!important;background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.18)!important;color:' + TX + '!important}',
+        HC + '.full-start-new__buttons .full-start__button.focus,' + HC + '.full-start-new__buttons .full-start__button:hover{background:' + Y + '!important;border-color:' + Y + '!important;color:' + BG + '!important;box-shadow:0 0 0 .25em rgba(255,199,44,.25),0 .5em 1.8em ' + YG + '!important}',
+        HC + '.full-start-new__buttons .full-start__button.focus svg{color:' + BG + '!important}',
 
         // вкладки й теги під описом
-        H + '.full-descr__tag{border-radius:2em!important;background:rgba(255,255,255,.06)!important}',
-        H + '.full-descr__tag.focus{background:' + Y + '!important;color:' + BG + '!important}',
+        HC + '.full-descr__tag{border-radius:2em!important;background:rgba(255,255,255,.06)!important}',
+        HC + '.full-descr__tag.focus{background:' + Y + '!important;color:' + BG + '!important}',
         H + '.full-person.focus .full-person__photo{box-shadow:0 0 0 .2em ' + Y + ',0 0 1.2em ' + YG + '!important}',
 
         // торренти / онлайн-список
@@ -155,31 +165,31 @@
         // картка фільму «Афіша з постером»: постер у золотій рамці зліва, розмитий кадр фоном,
         // справа — рядок країн, лого, рейтинг/вік/статус/студії в рядок, тривалість і жанри, 2 рядки опису, кнопки;
         // «Детально» — лише нижче першого екрана
-        H + '.full-start__background{opacity:.55!important;filter:brightness(.5) saturate(1.1)!important;-webkit-mask-image:none!important;mask-image:none!important}',
-        H + '.full-start-new{background:linear-gradient(90deg,rgba(7,13,24,.2),rgba(7,13,24,.75))!important}',
-        H + '.full-start-new__body{align-items:center!important;padding-bottom:1.2em!important}',
-        H + '.full-start-new__left{display:block!important;flex:0 0 22em!important;width:22em!important;margin:0 3em 0 2em!important;perspective:60em}',
-        H + '.full-start-new__left .full-start-new__poster,' + H + '.full-start-new__left img{border-radius:1em!important;border:.18em solid ' + Y + ';box-shadow:0 0 3em rgba(255,199,44,.35),0 2.5em 4em rgba(0,0,0,.6);transform:rotateY(10deg);transform-origin:left center}',
-        H + '.full-start-new__right{display:flex!important;flex-direction:row;flex-wrap:wrap;align-items:center;align-content:center;column-gap:.7em;row-gap:.6em;padding-left:0!important}',
-        H + '.full-start-new__head,' + H + '.full-start-new__title,' + H + '.kg-fdescr,' + H + '.full-start-new__buttons{flex:0 0 100%;margin:0!important}',
-        H + '.full-start-new__head{order:1;color:' + Y + '!important;letter-spacing:.12em;text-transform:uppercase;font-size:.95em!important;font-family:' + HEAD + '}',
-        H + '.ifx-original-title{display:none!important}',
-        H + '.full-start-new__title{order:2}',
-        H + '.sui-logo-img{width:auto!important;height:auto!important;max-height:13vh!important;max-width:30vw!important}',
-        H + '.sui-rates{order:3;margin:0!important;flex:0 0 auto!important;width:auto!important;display:inline-flex!important;align-items:center}',
-        H + '.full-start-new__rate-line{order:4;margin:0!important;display:flex!important;gap:.5em;flex:0 0 auto!important;width:auto!important}',
-        H + '.full-start__pg,' + H + '.full-start__status{border-radius:.5em!important}',
-        H + '.sui-studios{order:5;margin:0!important;flex:0 0 auto!important;width:auto!important;opacity:.6;transform:scale(.8);transform-origin:left}',
-        H + '.full-start-new__details{order:6;margin:0!important;padding:0!important;flex:1 1 100%!important}',
-        H + '.full-start-new__details > div{display:flex;flex-direction:row!important;flex-wrap:wrap;align-items:center;gap:.5em}',
-        H + '.full-start-new__details > div > div{display:inline-flex!important;flex-wrap:nowrap;margin:0!important}',
-        H + '.sui-uat{display:none!important}',
-        H + '.kg-fdescr{order:7;max-width:44em;font-size:1.05em;line-height:1.5;color:#d3dcef;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
-        H + '.full-start-new__buttons{order:8;margin-top:.2em!important;flex-wrap:nowrap!important}',
-        H + '.full-start-new__buttons .full-start__button{transform:scale(.86);transform-origin:left center;margin-right:-.9em!important}',
+        HC + '.full-start__background{opacity:.55!important;filter:brightness(.5) saturate(1.1)!important;-webkit-mask-image:none!important;mask-image:none!important}',
+        HC + '.full-start-new{background:linear-gradient(90deg,rgba(7,13,24,.2),rgba(7,13,24,.75))!important}',
+        HC + '.full-start-new__body{align-items:center!important;padding-bottom:1.2em!important}',
+        HC + '.full-start-new__left{display:block!important;flex:0 0 22em!important;width:22em!important;margin:0 3em 0 2em!important;perspective:60em}',
+        HC + '.full-start-new__left .full-start-new__poster,' + HC + '.full-start-new__left img{border-radius:1em!important;border:.18em solid ' + Y + ';box-shadow:0 0 3em rgba(255,199,44,.35),0 2.5em 4em rgba(0,0,0,.6);transform:rotateY(10deg);transform-origin:left center}',
+        HC + '.full-start-new__right{display:flex!important;flex-direction:row;flex-wrap:wrap;align-items:center;align-content:center;column-gap:.7em;row-gap:.6em;padding-left:0!important}',
+        HC + '.full-start-new__head,' + HC + '.full-start-new__title,' + HC + '.kg-fdescr,' + HC + '.full-start-new__buttons{flex:0 0 100%;margin:0!important}',
+        HC + '.full-start-new__head{order:1;color:' + Y + '!important;letter-spacing:.12em;text-transform:uppercase;font-size:.95em!important;font-family:' + HEAD + '}',
+        HC + '.ifx-original-title{display:none!important}',
+        HC + '.full-start-new__title{order:2}',
+        HC + '.sui-logo-img{width:auto!important;height:auto!important;max-height:13vh!important;max-width:30vw!important}',
+        HC + '.sui-rates{order:3;margin:0!important;flex:0 0 auto!important;width:auto!important;display:inline-flex!important;align-items:center}',
+        HC + '.full-start-new__rate-line{order:4;margin:0!important;display:flex!important;gap:.5em;flex:0 0 auto!important;width:auto!important}',
+        HC + '.full-start__pg,' + HC + '.full-start__status{border-radius:.5em!important}',
+        HC + '.sui-studios{order:5;margin:0!important;flex:0 0 auto!important;width:auto!important;opacity:.6;transform:scale(.8);transform-origin:left}',
+        HC + '.full-start-new__details{order:6;margin:0!important;padding:0!important;flex:1 1 100%!important}',
+        HC + '.full-start-new__details > div{display:flex;flex-direction:row!important;flex-wrap:wrap;align-items:center;gap:.5em}',
+        HC + '.full-start-new__details > div > div{display:inline-flex!important;flex-wrap:nowrap;margin:0!important}',
+        HC + '.sui-uat{display:none!important}',
+        HC + '.kg-fdescr{order:7;max-width:44em;font-size:1.05em;line-height:1.5;color:#d3dcef;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
+        HC + '.full-start-new__buttons{order:8;margin-top:.2em!important;flex-wrap:nowrap!important}',
+        HC + '.full-start-new__buttons .full-start__button{transform:scale(.86);transform-origin:left center;margin-right:-.9em!important}',
         // жовтою заливкою світиться лише кнопка під фокусом (щоб було видно, де пульт); перша «Онлайн» без фокусу — лише золота рамка
-        H + '.full-start-new__buttons .full-start__button.view--online:not(.focus){border-color:' + Y + '!important;box-shadow:inset 0 0 0 1px ' + Y + '!important}',
-        H + '.full-start-new__reactions{display:none!important}',
+        HC + '.full-start-new__buttons .full-start__button.view--online:not(.focus){border-color:' + Y + '!important;box-shadow:inset 0 0 0 1px ' + Y + '!important}',
+        HC + '.full-start-new__reactions{display:none!important}',
 
         // вогник угорі панелі; у відкритому меню — з написом
         H + 'body.menu--open .wrap__left .menu::before{content:"КАГАНЕЦЬ";display:block;height:3em;margin:.4em .5em 1em;background:url("' + FLAME + '") .9em center/2.6em no-repeat;background-position:.9em center;padding-left:4.1em;line-height:3em;font-family:' + HEAD + ';font-weight:700;font-size:1.05em;letter-spacing:.08em;color:' + Y + '}',
@@ -227,22 +237,36 @@
         try { if (Lampa.TMDB && Lampa.TMDB.image) u = Lampa.TMDB.image('/t/p/' + size + path); } catch (e) { }
         return u;
     }
+    var OWN = 'https://kaganets.pp.ua/tmdb/'; // свій сервер: запасний шлях, коли TMDB недоступний
     var logoCache = {};
     function logo(d, cb) {
         var tv = !!(d.name || d.first_air_date || d.media_type === 'tv'), k = (tv ? 'tv' : 'movie') + d.id;
         if (k in logoCache) return cb(logoCache[k]);
+        var q = (tv ? 'tv/' : 'movie/') + d.id + '/images?include_image_language=uk,en,null';
+        (function ask(own) {
         var x = new XMLHttpRequest();
-        x.open('GET', tmdb((tv ? 'tv/' : 'movie/') + d.id + '/images?include_image_language=uk,en,null'), true);
+        x.open('GET', own ? OWN + 'api/3/' + q + '&api_key=' + Lampa.TMDB.key() : tmdb(q), true);
         x.timeout = 8000;
         x.onload = function () {
             var arr = [], pick = null;
             try { arr = JSON.parse(x.responseText).logos || []; } catch (e) { }
             ['uk', 'en', null].some(function (l) { for (var i = 0; i < arr.length; i++) if (arr[i].iso_639_1 === l) { pick = arr[i]; return true; } return false; });
-            logoCache[k] = pick ? img('w500', pick.file_path.replace(/\.svg$/, '.png')) : '';
+            if (!arr.length && !own) return ask(true);
+            logoCache[k] = pick ? pick.file_path.replace(/\.svg$/, '.png') : '';
             cb(logoCache[k]);
         };
-        x.onerror = x.ontimeout = function () { logoCache[k] = ''; cb(''); };
+        // збій мережі не запам'ятовуємо: спершу пробуємо свій сервер, а потім — наступного разу
+        x.onerror = x.ontimeout = function () { if (own) cb(''); else ask(true); };
         x.send();
+        })(false);
+    }
+    // картинка TMDB: звичайним шляхом, а якщо не вийшло чи мовчить 8 с — через свій сервер
+    function loadImg(size, path, done) {
+        var pic = new Image(), ways = [img(size, path), OWN + 'img/t/p/' + size + path], wait;
+        function next() { clearTimeout(wait); var u = ways.shift(); if (!u) { pic.onerror = pic.onload = null; return; } wait = setTimeout(next, 8000); pic.src = u; }
+        pic.onerror = next;
+        pic.onload = function () { clearTimeout(wait); pic.onerror = pic.onload = null; done(pic); };
+        next();
     }
     function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function ensureHero(act) {
@@ -292,15 +316,11 @@
             (d.genre_ids || []).map(function (g) { return GENRES[g]; }).filter(Boolean).slice(0, 2).map(function (g) { return '<span class="kg-hero__chip kg-hero__chip--g">' + g + '</span>'; }).join('') + '</div>' +
             (d.overview && !isRu(d.overview) ? '<div class="kg-hero__descr">' + esc(d.overview) + '</div>' : '');
         bg.classList.remove('on');
-        var src = img('w780', d.backdrop_path || d.poster_path), id = d.id;
-        var pic = new Image();
-        pic.onload = function () { if (heroCur !== id) return; bg.style.backgroundImage = 'url("' + src + '")'; bg.classList.add('on'); };
-        pic.src = src;
+        var id = d.id;
+        loadImg('w780', d.backdrop_path || d.poster_path, function (pic) { if (heroCur !== id) return; bg.style.backgroundImage = 'url("' + pic.src + '")'; bg.classList.add('on'); });
         logo(d, function (u) {
             if (!u || heroCur !== id) return;
-            var li = new Image();
-            li.onload = function () { if (heroCur !== id) return; var n = info.querySelector('.kg-hero__name'); if (n) { n.innerHTML = ''; li.className = 'kg-hero__logo'; li.alt = title; n.appendChild(li); } };
-            li.src = u;
+            loadImg('w500', u, function (li) { if (heroCur !== id) return; var n = info.querySelector('.kg-hero__name'); if (n) { n.innerHTML = ''; li.className = 'kg-hero__logo'; li.alt = title; n.appendChild(li); } });
         });
     }
     /* ---------- меню «Вітрина-мозаїка» ---------- */
@@ -461,6 +481,7 @@
     }
     /* ---------- верхня навігація ---------- */
     var TABS = [['main', 'Головна'], ['movie', 'Фільми'], ['tv', 'Серіали'], ['cartoon', 'Мультфільми'], ['favorite', 'Вибране'], ['more', 'Усе ▦']];
+    if (/sui-style-netflix/.test(ROOT)) TABS.splice(3, 1, ['netflix', 'Netflix']); // стиль Netflix — це окрема сторінка; стає на місце «Мультфільмів» (вони є в «Усе»), бо всі вкладки не вміщаються
     var navEl = null, navCur = 'main', navPending = null;
     function menuItem(act) { return document.querySelector('.menu .menu__item[data-action="' + act + '"]'); }
     function setActive(id) {
@@ -475,7 +496,7 @@
         if (!acts || !document.querySelector('.menu .menu__item')) return false;
         navEl = document.createElement('div');
         navEl.className = 'kg-nav';
-        navEl.innerHTML = '<div class="kg-nav__logo"><i></i>КАГАНЕЦЬ</div>' + TABS.filter(function (t) { return t[0] === 'more' || menuItem(t[0]); }).map(function (t) {
+        navEl.innerHTML = '<div class="kg-nav__logo"><i></i>КАГАНЕЦЬ</div>' + TABS.filter(function (t) { return t[0] === 'more' || t[0] === 'netflix' || menuItem(t[0]); }).map(function (t) {
             return '<div class="kg-nav__item selector" data-id="' + t[0] + '">' + t[1] + '</div>';
         }).join('');
         body.insertBefore(navEl, acts);
@@ -484,6 +505,8 @@
                 var id = el.getAttribute('data-id');
                 if (id === 'more') return openMenu();
                 var mi = menuItem(id);
+                // пункт Netflix плагін додає в меню пізніше за нас — тоді відкриваємо сторінку самі
+                if (!mi && id === 'netflix') { try { if (Lampa.Component.get('netflix')) { setActive(id); Lampa.Activity.push({ url: '', title: 'Netflix', component: 'netflix', page: 1 }); } } catch (e) { } return; }
                 if (!mi) return;
                 setActive(id);
                 navPending = id;
@@ -506,6 +529,7 @@
             if (navPending) { id = navPending; navPending = null; }
             else if (o.source === 'kgsv' || o.component === 'main') id = 'main';
             else if (o.component === 'category' && (o.url === 'movie' || o.url === 'tv') && !o.genres) id = o.url;
+            else if (o.component === 'netflix') id = 'netflix';
             else if (o.component === 'bookmarks' || o.component === 'favorite') id = 'favorite';
             else if (o.component === 'full' || o.component === 'actor' || o.component === 'person') return;   // картка фільму — вкладка лишається
             setActive(id);
@@ -517,7 +541,7 @@
     function cardDescrInit() {
         try {
             Lampa.Listener.follow('full', function (e) {
-                if (e.type !== 'complite' || !wide()) return;
+                if (e.type !== 'complite' || !wide() || /kg-styled/.test(ROOT)) return; // картку малює вибраний стиль
                 setTimeout(function () {
                     try {
                         var root = e.object && e.object.activity ? e.object.activity.render()[0] : document.querySelector('.activity--active');
@@ -556,6 +580,7 @@
         var st = document.createElement('style');
         st.id = 'kg-theme-css';
         st.textContent = css + '\n' + wideCss;
+        if (MATRIX) st.textContent = st.textContent.replace(/255,199,44/g, '0,255,102').replace(/rgba\((10,18,32|7,13,24)/g, 'rgba(1,5,3');
         (document.head || document.documentElement).appendChild(st);
         // шрифт теми (кирилиця): Montserrat
         try {

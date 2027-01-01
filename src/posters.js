@@ -152,7 +152,8 @@
 
     /* тема «Стильного інтерфейсу» (Cardify, Obsidian, Apple TV, Netflix) */
     function suiTheme() {
-        try { return String(Lampa.Storage.get('sui_style_active', '') || ''); } catch (e) { return ''; }
+        // у темі діє стиль, вибраний на цьому пристрої
+        try { var th = localStorage.getItem('kg_theme'); return String((th && th !== 'none' ? localStorage.getItem('kg_theme_style') : Lampa.Storage.get('sui_style_active', '')) || ''); } catch (e) { return ''; }
     }
     var THEME_BADGES = { cardify: 'neon', obsidian: 'panel', appletv: 'appletv', netflix: 'color' };
 

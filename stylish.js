@@ -40,7 +40,7 @@
     window.__sui_base = true;
 
 
-    var SUI_VERSION = '3.0.12310901';
+    var SUI_VERSION = '3.0.01010851';
     // Функції «Інтерфейс +», яких немає в меню «Стильного інтерфейсу», вимкнені
     var SUI_FORCED = {
         interface_mod_new_theme_select: 'default',
@@ -70,7 +70,7 @@
         });
     } catch (e) { }
 
-    var SUI_STYLE = (function () { try { return String(Lampa.Storage.get('sui_style_active', '') || ''); } catch (e) { return ''; } })();
+    var SUI_STYLE = (function () { try { var th = localStorage.getItem('kg_theme'); return String((th && th !== 'none' ? localStorage.getItem('kg_theme_style') : Lampa.Storage.get('sui_style_active', '')) || ''); } catch (e) { return ''; } })();
     var IFX_TITLE_SIZE_DEFAULT = 0.75;
     var IFX_TMDB_UA_TTL_MS = 1000 * 60 * 60 * 24 * 2;
     var IFX_TMDB_UA_CACHE_PREFIX = 'ifx_tmdb_ua_title_v1.7:';
@@ -3589,6 +3589,7 @@
     }
 
     /* ---- Лого / Постер ---- */
+    var KG_TMDB = 'https://kaganets.pp.ua/tmdb/'; // свій сервер: запасний шлях, коли TMDB недоступний
     function titleEl(root) { return root.find('.full-start-new__title, .full-start__title').first(); }
     function restoreTitle(t) {
         var h = t.data('sui-orig');
@@ -3620,8 +3621,8 @@
         if (!on('logo')) return;
         var tries = 0;
         var t = setInterval(function () {
-            if (++tries > 12) return clearInterval(t);
             var box = root.find('.applecation__logo');
+            if (++tries > 12) { clearInterval(t); if (!box.length) applyLogo(root, m, true); return; }
             if (!box.length) return;
             if (box.find('img').length) return clearInterval(t);
             if (tries < 6) return; // даємо Applecation ~1,5 с на власне лого
@@ -3640,15 +3641,17 @@
                     box.html('').append(img).addClass('loaded');
                     root.find('.applecation__content-wrapper .full-start-new__title, .full-start-new__title').first().hide();
                 };
+                img.onerror = function () { img.onerror = null; img.src = KG_TMDB + 'img/t/p/w500' + path; };
                 img.src = src;
             });
         }, 250);
     }
 
     function logoDbg(msg) { try { if (S('logo_debug', false) === true || S('logo_debug', false) === 'true') Lampa.Noty.show('Лого: ' + msg, { time: 12000 }); } catch (e) { } }
-    function applyLogo(root, m) {
+    function applyLogo(root, m, plain) {
         logoDbg('старт, тема ' + ((activeStyle() || {}).id || 'без теми'));
-        if (styleIs('appletv')) return appleLogoFix(root, m);
+        // на телефоні Apple TV не малює свою картку — там лого ставимо звичайним шляхом
+        if (styleIs('appletv') && !plain && (landscape() || root.find('.applecation__logo').length)) return appleLogoFix(root, m);
         var t = titleEl(root);
         logoDbg(t.length ? 'назва знайдена' : 'НЕ знайдено місце назви');
         if (!t.length) return;
@@ -3682,30 +3685,37 @@
                 t.empty().append(img);
                 placeTitle(root, t);
             };
-            // Проксі картинок Lampac не дає CORS-заголовка — тоді пробуємо напряму TMDB, а далі без CORS (без «білого лого»)
-            var step = 0, direct = 'https://image.tmdb.org/t/p/' + S('logo_quality', 'original') + path.replace(/\.svg$/, '.png');
+            // Проксі картинок Lampac не дає CORS-заголовка — тоді пробуємо напряму TMDB, свій сервер Каганця, а далі без CORS (без «білого лого»).
+            // Сервер може й мовчати (VPN) — тоді не чекаємо довше 8 с на спробу
+            var step = 0, file = S('logo_quality', 'original') + path.replace(/\.svg$/, '.png');
+            var ways = [src, 'https://image.tmdb.org/t/p/' + file, KG_TMDB + 'img/t/p/' + file].filter(function (u, i, a) { return a.indexOf(u) === i; });
+            var wait = null, loaded = img.onload;
+            img.onload = function () { clearTimeout(wait); img.onerror = null; loaded(); };
             img.onerror = function () {
+                clearTimeout(wait);
                 step++;
                 logoDbg('помилка картинки, спроба ' + step);
-                if (step === 1 && direct !== src) { img.src = direct; return; }
-                if (step <= 2) { img.removeAttribute('crossorigin'); img.crossOrigin = null; img.src = src + (src.indexOf('?') < 0 ? '?' : '&') + 'nc=1'; return; }
-                cacheSet('sui_img', ck, '', 6 * 3600e3); textTitle(root, t);
+                if (step < ways.length) return go(ways[step]);
+                if (step === ways.length) { img.removeAttribute('crossorigin'); img.crossOrigin = null; return go(src + (src.indexOf('?') < 0 ? '?' : '&') + 'nc=1'); }
+                img.onerror = img.onload = null;
+                textTitle(root, t); // підвела мережа, а не TMDB: не запам'ятовуємо, наступного разу спробуємо знову
             };
-            img.src = src;
+            var go = function (u) { clearTimeout(wait); wait = setTimeout(function () { if (img.onerror) img.onerror(); }, 8000); img.src = u; };
+            go(src);
         };
         var c = cacheGet('sui_img', ck, 30 * 864e5);
-        if (c !== undefined && c !== null) { logoDbg('з кешу'); return show(c); }
+        if (c) { logoDbg('з кешу'); return show(c === '-' ? '' : c); } // '-' — на TMDB лого немає; порожнє лишали старі версії після збою мережі
         // Кілька джерел: проксі TMDB у Lampa (буває, віддає лише картинки без мови),
         // потім напряму TMDB, потім проксі твого сервера
         var ipath = (isTv(m) ? 'tv/' : 'movie/') + m.id + '/images?include_image_language=' + lang + ',en,null';
         var key = '4ef0d7355d9ffb5151e987764708ce96'; try { key = Lampa.TMDB.key() || key; } catch (e) { }
-        var srcs = [tmdbUrl(ipath), 'https://api.themoviedb.org/3/' + ipath + '&api_key=' + key, location.origin + '/tmdb/api/3/' + ipath + '&api_key=' + key];
+        var srcs = [tmdbUrl(ipath), 'https://api.themoviedb.org/3/' + ipath + '&api_key=' + key, KG_TMDB + 'api/3/' + ipath + '&api_key=' + key, location.origin + '/tmdb/api/3/' + ipath + '&api_key=' + key];
         var failed = false, report = [];
         function sum(final) { report.push(final); logoDbg(report.join(' · ')); }
         (function next(i) {
             if (i >= srcs.length) {
                 sum(failed ? 'жодне джерело не дало лого' : 'лого немає на TMDB');
-                if (!failed) cacheSet('sui_img', ck, '', 6 * 3600e3);
+                if (!failed) cacheSet('sui_img', ck, '-', 6 * 3600e3);
                 return show('');
             }
             getJSON(srcs[i], function (j) {
@@ -4123,7 +4133,7 @@
         var pos = S('dt_pos', 'bottom');
         // Cardify і Apple TV показують опис по-своєму — не дублюємо
         // Cardify і Apple TV показують опис по-своєму; тема «Каганець» на широкому екрані має свій опис під лого — не дублюємо
-        if (pos === 'bottom' || styleIs('appletv') || styleIs('cardify') || (themeOn() && landscape())) return;
+        if (pos === 'bottom' || styleIs('appletv') || styleIs('cardify') || (themeCard() && landscape())) return;
         var orig = root.find('.full-descr').first();
         if (!orig.length) {
             // блок «Детально» Lampa домальовує трохи пізніше
@@ -4188,7 +4198,7 @@
         }
     }
     /* Obsidian, Netflix, Матрікс: усе після кнопок («Детально», «Режисер», «Актори»…) починається за нижнім краєм екрана — видно лише після прокрутки */
-    function foldOn() { return (styleIs('obsidian') || styleIs('netflix') || styleIs('matrix') || themeOn()) && landscape(); }
+    function foldOn() { return (styleIs('obsidian') || styleIs('netflix') || styleIs('matrix') || themeCard()) && landscape(); }
     function foldFit(root) {
         var hero = root.find('.full-start-new').first();
         if (!hero.length) return;
@@ -4313,7 +4323,15 @@
         { id: 'matrix', no: '3.5', name: 'Стиль Матрікс', author: 'Каганець', url: 'https://crux1974.github.io/Lampa/matrix.js' }
     ];
     function styleById(id) { for (var i = 0; i < STYLE_LIST.length; i++) if (STYLE_LIST[i].id === id) return STYLE_LIST[i]; return null; }
-    function activeStyle() { var s = styleById(S('style_active', '')); return s && styleUrl(s) ? s : null; }
+    function activeStyle() { var s = styleById(styleId()); return s && styleUrl(s) ? s : null; }
+    // У темі діє лише стиль, вибраний на цьому пристрої: спільний акаунт міг принести чужий
+    function styleId() {
+        if (!themeOn()) return S('style_active', '');
+        try { return localStorage.getItem('kg_theme_style') || ''; } catch (e) { return ''; }
+    }
+    // ці стилі мають власну картку фільму — тема віддає картку їм; Netflix — окрема сторінка, картка лишається від теми
+    function styleCard() { var a = activeStyle(); return !!(a && a.id !== 'netflix'); }
+    function themeCard() { return themeOn() && !styleCard(); }
     function styleUrl(s) { return trim(S('style_url_' + s.id, '')) || s.url; }
     function styleIs(id) { var a = activeStyle(); return !!(a && a.id === id); }
 
@@ -4324,7 +4342,7 @@
         if (location.protocol === 'https:' && /^http:\/\//i.test(u)) u = HTTPS_MIRROR[st.id] || u.replace(/^http:/i, 'https:');
         return u;
     }
-    /* ---- ТЕМИ: повністю інший інтерфейс (меню, головна, картка). Тема замінює стиль. ---- */
+    /* ---- ТЕМИ: повністю інший інтерфейс (меню, головна, картка). Стиль працює і всередині теми. ---- */
     var THEME_LIST = [
         { id: 'kaganets', name: 'Тема Каганець', descr: 'Синьо-жовта: панель меню з вогником, банер на головній, картка з лого на весь екран', url: 'https://crux1974.github.io/Lampa/kaganets_theme.js' }
     ];
@@ -4344,7 +4362,7 @@
     function setTheme(id) {
         if (themeId() === (id || '')) return;
         try { localStorage.setItem('kg_theme', id || 'none'); } catch (e) { }
-        if (id) { setS('style_active', ''); setS('style_just', 'theme-' + id); }
+        if (id) { try { localStorage.setItem('kg_theme_style', S('style_active', '') || ''); } catch (e) { } } // вибраний стиль переходить у тему
         Lampa.Noty.show(id ? 'Тему увімкнено — перезапуск Lampa…' : 'Стандартна тема Lampa — перезапуск…');
         setTimeout(function () { try { window.location.reload(); } catch (e) { } }, 600);
     }
@@ -4352,7 +4370,7 @@
         var th = activeTheme();
         if (!th || window.__kg_theme_loaded) return;
         window.__kg_theme_loaded = th.id;
-        document.documentElement.className += ' kg-theme kg-theme-' + th.id;
+        document.documentElement.className += ' kg-theme kg-theme-' + th.id + (styleCard() ? ' kg-styled' : '');
         var url = th.url + '?v=' + Math.floor(Date.now() / 6e5);
         try { var sc = document.createElement('script'); sc.src = url; (document.head || document.documentElement).appendChild(sc); } catch (e) { }
     })();
@@ -4360,7 +4378,7 @@
     // Завантаження активного стилю якомога раніше (до появи головної сторінки)
     (function loadStyle() {
         var st = activeStyle();
-        if (!st || window.__sui_style_loaded || themeOn()) return;
+        if (!st || window.__sui_style_loaded) return;
         window.__sui_style_loaded = st.id;
         window.__sui_style_state = 'loading';
         document.documentElement.className += ' sui-style-' + st.id;
@@ -4385,10 +4403,10 @@
     }
 
     function setStyle(id) {
-        var prev = S('style_active', '');
-        if (prev === id && !themeOn()) return;
+        if ((styleId() || '') === (id || '')) return;
+        // тему закріплюємо явно: без цього вона «за замовчуванням» вимкнулася б, щойно вибрано стиль
+        if (themeOn()) { try { localStorage.setItem('kg_theme', themeId()); localStorage.setItem('kg_theme_style', id || ''); } catch (e) { } }
         setS('style_active', id);
-        if (id) { try { localStorage.setItem('kg_theme', 'none'); } catch (e) { } }
         setS('style_just', id || '');
         Lampa.Noty.show(id ? 'Стиль змінено — перезапуск Lampa…' : 'Стиль вимкнено — перезапуск Lampa…');
         setTimeout(function () { try { window.location.reload(); } catch (e) { } }, 600);
@@ -5257,7 +5275,7 @@
         // ---- 3. Стилі: вибір одним натисканням ----
         Lampa.Template.add('settings_' + STYLES_C, '<div></div>');
         Lampa.Template.add('settings_stylish_ui_style_urls', '<div></div>');
-        var actSt = themeOn() ? null : activeStyle(), mark = function (on) { return on ? '✓ ' : ''; };
+        var actSt = activeStyle(), mark = function (on) { return on ? '✓ ' : ''; };
         var actTh = activeTheme(), THEMES_C = 'stylish_ui_themes';
         Lampa.Template.add('settings_' + THEMES_C, '<div></div>');
         ttl(THEMES_C, 'themes_head', 'Теми — новий інтерфейс: меню, головна, картка фільму. Вмикається лише на цьому пристрої');
@@ -5272,12 +5290,12 @@
                 setTheme(th.id);
             });
         });
-        ttl(STYLES_C, 'styles_head', 'Стилі — лише оформлення стандартного інтерфейсу' + (actTh ? '. Зараз увімкнена тема — вибір стилю її вимкне' : ''));
-        ttl(STYLES_C, 'styles_status', actSt ? 'Активний: ' + actSt.name : 'Активний: без стилю (стандартна Lampa)');
+        ttl(STYLES_C, 'styles_head', 'Стилі — оформлення картки фільму й постерів' + (actTh ? '. Працюють разом з увімкненою темою: ' + actTh.name : ''));
+        ttl(STYLES_C, 'styles_status', actSt ? 'Активний: ' + actSt.name : actTh ? 'Активний: без стилю (вигляд теми)' : 'Активний: без стилю (стандартна Lampa)');
         if (actSt && actSt.comp) btn(STYLES_C, 'style_settings', '⚙ Налаштування: ' + actSt.name, 'Власне меню активного стилю від автора', function () {
             openStyleSettings(actSt, function () { open(STYLES_C); });
         });
-        btn(STYLES_C, 'style_go_none', mark(!actSt) + 'Без стилю', !actSt ? 'Активний' : 'Стандартний вигляд Lampa. Lampa перезапуститься', function () {
+        btn(STYLES_C, 'style_go_none', mark(!actSt) + 'Без стилю', !actSt ? 'Активний' : (actTh ? 'Вигляд самої теми' : 'Стандартний вигляд Lampa') + '. Lampa перезапуститься', function () {
             if (!actSt) return Lampa.Noty.show('Уже без стилю');
             setStyle('');
         });
@@ -5519,7 +5537,8 @@
 
     /* тема «Стильного інтерфейсу» (Cardify, Obsidian, Apple TV, Netflix) */
     function suiTheme() {
-        try { return String(Lampa.Storage.get('sui_style_active', '') || ''); } catch (e) { return ''; }
+        // у темі діє стиль, вибраний на цьому пристрої
+        try { var th = localStorage.getItem('kg_theme'); return String((th && th !== 'none' ? localStorage.getItem('kg_theme_style') : Lampa.Storage.get('sui_style_active', '')) || ''); } catch (e) { return ''; }
     }
     var THEME_BADGES = { cardify: 'neon', obsidian: 'panel', appletv: 'appletv', netflix: 'color' };
 
