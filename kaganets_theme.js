@@ -537,6 +537,25 @@
         var t = setInterval(function () { if (buildNav()) clearInterval(t); }, 500);
     }
 
+    /* Після перезапуску Lampa відкривається одразу на тій самій картці, і в історії немає головної: «Назад» пропонує вихід.
+     * Підкладаємо головну під першу сторінку — тоді «Назад» веде на неї, а вихід пропонується вже звідти */
+    function homeUnder() {
+        try {
+            var list = Lampa.Activity.all(), first = list[0];
+            if (!window.appready || !first || !first.activity || first.source === 'kgsv' && first.kg_sv_home || first.component === 'main') return;
+            // стартовою сторінкою навмисно вибрано «Вибране», «Історію» чи «Мої торенти»
+            if (first.component !== 'full' && /^(favorite|mytorrents)/.test(Lampa.Storage.field('start_page') || '')) return;
+            var own = Lampa.Storage.get('suix_svityt_main', true);
+            if (own !== false && own !== 'false' && Lampa.Api.sources.kgsv) list.unshift({ url: '', title: '🔥 Каганець світить', component: 'category', source: 'kgsv', page: 1, kg_sv_home: true });
+            else list.unshift({ url: '', title: Lampa.Lang.translate('title_main'), component: 'main', source: Lampa.Storage.field('source'), page: 1 });
+        } catch (e) { }
+    }
+    function homeUnderInit() {
+        Lampa.Listener.follow('activity', function (e) { if (e.type === 'start') setTimeout(homeUnder, 0); });
+        // тема могла завантажитися вже після відкриття картки
+        var n = 0, t = setInterval(function () { homeUnder(); if (++n > 40) clearInterval(t); }, 500);
+    }
+
     /* опис фільму на першому екрані картки (2 рядки), бо «Детально» тепер нижче */
     function cardDescrInit() {
         try {
@@ -594,5 +613,5 @@
     }
     inject();
     heroInit();
-    var w = setInterval(function () { if (window.Lampa && Lampa.Listener) { clearInterval(w); if (wide()) { try { navInit(); } catch (e) { } try { mosaicInit(); } catch (e) { } try { cardDescrInit(); } catch (e) { } } } }, 300);
+    var w = setInterval(function () { if (window.Lampa && Lampa.Listener) { clearInterval(w); try { homeUnderInit(); } catch (e) { } if (wide()) { try { navInit(); } catch (e) { } try { mosaicInit(); } catch (e) { } try { cardDescrInit(); } catch (e) { } } } }, 300);
 })();
