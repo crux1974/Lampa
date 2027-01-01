@@ -1,5 +1,5 @@
 /*!
- * Каганець: онлайн-таблиця 0.9.1
+ * Каганець: онлайн-таблиця 0.9.2
  *
  * Сторінка «Онлайн» таблицею: логотипи якості, назва, прапорці озвучки, час, джерело.
  * У тій самій таблиці — рядки з інших балансерів Lampac.
@@ -14,7 +14,7 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '0.9.1';
+    var VERSION = '0.9.2';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
@@ -562,7 +562,7 @@
 
     /* Lampa повідомляє про кожну відповідь сервера: звідси беремо вже готовий перелік балансерів і параметри запиту */
     var SOURCE_TIMEOUT = 25000; // мс на один запит до джерела
-    var SOURCE_THREADS = 3;     // скільки джерел питаємо одночасно
+    var FIRST_WAIT = 6000;      // мс: скільки чекаємо на перше джерело, коли інші вже відповіли
     var CACHE_LIFE = 300000;    // мс: повторне відкриття сторінки не навантажує сервер
     var catalog = null;
     var cache = {};
@@ -627,6 +627,65 @@
         }
     }
 
+    /* Один запит на всіх: сторінка могла вже запустити його наперед */
+    var loads = {};
+    var line = [], busy = 0;
+
+    /* Через https усі запити йдуть одним з'єднанням, а на звичайному http браузер дає лише 6: одне лишаємо самому Lampac */
+    function launch() {
+        while (line.length && (busy < 5 || /^https:/i.test(line[0].url))) {
+            busy++;
+            line.shift().send(true);
+        }
+    }
+
+    function load(id, url, headers, call, urgent) {
+        var task = loads[id];
+        if (!task) {
+            task = loads[id] = { url: url, calls: [], xhr: null, retry: 0, send: send };
+            line[urgent ? 'unshift' : 'push'](task);
+        } else if (urgent && line.indexOf(task) > 0) line.unshift(line.splice(line.indexOf(task), 1)[0]);
+        task.calls.push(call);
+        launch();
+        return { abort: function () {
+            var i = task.calls.indexOf(call);
+            if (i >= 0) task.calls.splice(i, 1);
+            if (task.calls.length || loads[id] !== task) return;
+            delete loads[id];
+            clearTimeout(task.retry);
+            if (!task.xhr) { line.splice(line.indexOf(task), 1); return; }
+            task.xhr.abort();
+            busy--;
+            launch();
+        } };
+
+        function send(again) {
+            var xhr = task.xhr = new XMLHttpRequest();
+            xhr.open('GET', url, true);
+            xhr.timeout = SOURCE_TIMEOUT;
+            for (var name in headers) xhr.setRequestHeader(name, headers[name]);
+            xhr.onload = function () {
+                // забагато запитів одразу — сервер просить зачекати
+                if (xhr.status === 429 && again) { task.retry = setTimeout(function () { send(false); }, 1200); return; }
+                finish(xhr.status, xhr.responseText);
+            };
+            xhr.onerror = xhr.ontimeout = function () { finish(0, ''); };
+            xhr.send();
+        }
+
+        function finish(status, text) {
+            if (loads[id] !== task) return;
+            delete loads[id];
+            busy--;
+            task.calls.splice(0).forEach(function (done) { done(status, text); });
+            launch();
+        }
+    }
+
+    function jsonOf(text) {
+        try { return JSON.parse(text); } catch (e) { return null; /* звичайна розмітка */ }
+    }
+
     /* Rutube і VK шукають лише за назвою, і українською фільму там немає. Питаємо їх російською, а показуємо нашу.
      * done(назва) або done(''), якщо російська назва невідома чи така сама */
     var RX_RUS_ONLY = /^(rutubemovie|vkmovie)$/;
@@ -689,6 +748,11 @@
         var entered = null; // джерело рядка, який увімкнули
         var attempt = null; // рядок, для якого зараз беремо посилання, і його запасні
         var getFileUrl = comp.getFileUrl;
+        var warmed = {};    // джерела, запущені наперед
+        var shown = false;  // Lampac уже показав сторінку
+        var closed = false;
+        var slow = 0, firstPath = '', unique = 0;
+        extras.push(self);
 
         var elements = []; // усе, що зараз у таблиці: для уточнення якості
         var videos = [];   // рядки джерела, з якого відкрито сторінку
@@ -704,11 +768,28 @@
         var request = comp.request, turn = 0;
         if (request) comp.request = function (url) {
             var now = ++turn;
-            if (!RX_RUS_ONLY.test(balancerOf(String(url)))) return request.apply(comp, arguments);
+            watchFirst(balancerOf(String(url)));
+            if (!RX_RUS_ONLY.test(balancerOf(String(url)))) return joined(String(url), now) || request.apply(comp, arguments);
             rusTitle(object, function (title) {
                 if (now === turn) request.call(comp, title ? url.replace(/([?&]title=)[^&]*/, function (all, name) { return name + encodeURIComponent(title); }) : url);
             });
         };
+
+        // «не відповідає»: не чекаємо відліку, якщо інше джерело вже готове
+        var doesNotAnswer = comp.doesNotAnswer;
+        if (doesNotAnswer) comp.doesNotAnswer = function (error) {
+            if (error && error.accsdb || !leaveFirst()) {
+                shown = shown || !!(error && error.accsdb);
+                doesNotAnswer.apply(comp, arguments);
+                clearTimeout(slow);
+                if (shown) return;
+                slow = setTimeout(function check() { if (!closed && !shown && !leaveFirst()) slow = setTimeout(check, 300); }, 300);
+                // людина сама вирішила лишитися чи вибрати інше
+                object.activity.render().find('.online-empty .cancel, .online-empty .change').on('hover:enter', function () { clearTimeout(slow); });
+            }
+        };
+        var similars = comp.similars;
+        if (similars) comp.similars = function () { shown = true; clearTimeout(slow); return similars.apply(comp, arguments); };
 
         this.path = '';   // адреса джерела сторінки
         this.source = ''; // справжня назва джерела: на кнопці тепер може стояти «Всі»
@@ -752,6 +833,8 @@
         this.changed = function () {};
 
         comp.display = function (list) {
+            shown = true;
+            clearTimeout(slow);
             self.stop();
             videos = list || [];
             self.path = catalog ? catalog.current : '';
@@ -813,6 +896,8 @@
         };
 
         this.destroy = function () {
+            closed = true;
+            clearTimeout(slow);
             self.stop();
             turn++;
             var i = extras.indexOf(self);
@@ -833,7 +918,8 @@
         }
 
         this.enqueue = function () {
-            if (!run || run.catalog !== catalog || run.only) return;
+            if (!run) return warm();
+            if (run.catalog !== catalog || run.only) return;
             catalog.sources.forEach(function (source) {
                 if (run.asked[source.url] || source.path === run.current) return;
                 run.asked[source.url] = true;
@@ -854,7 +940,7 @@
                     pump(own);
                 });
             }
-            while (own.active < SOURCE_THREADS && own.queue.length) next(own.queue.shift());
+            while (own.queue.length) next(own.queue.shift());
             if (run !== own) return;
             self.status = own.done < own.total ? UA.search.replace('{done}', own.done).replace('{total}', own.total) : '';
             self.changed();
@@ -880,34 +966,114 @@
             if (run !== own || originOf(url) !== own.catalog.origin) return done('');
             var full = requestUrl(own, url);
             var id = full.replace(/[?&]nws_id=[^&]*/, '');
-            var saved = cache[id];
-            if (!wanted && saved && Date.now() - saved.time < CACHE_LIFE) return done(saved.html);
+            var saved = !wanted && !repeated && cache[id];
+            if (saved && Date.now() - saved.time < CACHE_LIFE) {
+                if (!saved.once) return done(saved.html);
+                delete cache[id];
+                if (Date.now() - saved.time < 30000) return answer(saved.status, saved.html);
+            }
 
-            var xhr = new XMLHttpRequest();
-            own.requests.push(xhr);
+            // посилання на відео й повтор після з'єднання ні з ким не ділимо
+            var request = load(wanted || repeated ? id + '#' + (++unique) : id, full, own.catalog.headers, function (status, text) { answer(status, text); }, !!wanted);
+            own.requests.push(request);
             function release() {
-                var i = own.requests.indexOf(xhr);
+                if (run !== own) return false;
+                var i = own.requests.indexOf(request);
                 if (i >= 0) own.requests.splice(i, 1);
-                return i >= 0;
+                return true;
             }
             function finish(html) { if (release()) done(html); }
 
-            xhr.open('GET', full, true);
-            xhr.timeout = SOURCE_TIMEOUT;
-            for (var name in own.catalog.headers) xhr.setRequestHeader(name, own.catalog.headers[name]);
-            xhr.onload = function () {
-                if (xhr.status < 200 || xhr.status >= 300) return finish('');
-                var json = null;
-                try { json = JSON.parse(xhr.responseText); } catch (e) { /* звичайна розмітка */ }
+            function answer(status, text) {
+                if (status < 200 || status >= 300) return finish('');
+                var json = jsonOf(text);
                 // джерело просить з'єднання через пристрій — його встановлює сам Lampac
                 if (json && json.rch && !repeated) return connect(own, json, function () { if (release()) ask(own, url, done, true, wanted); }, function () { finish(''); });
                 if (wanted) return finish(json && !json.rch && !json.accsdb ? json : null);
                 if (json) return finish('');
-                cache[id] = { time: Date.now(), html: xhr.responseText };
-                finish(xhr.responseText);
-            };
-            xhr.onerror = xhr.ontimeout = function () { finish(''); };
-            xhr.send();
+                cache[id] = { time: Date.now(), html: text };
+                finish(text);
+            }
+        }
+
+        /* Запускаємо всі джерела, щойно сервер їх назвав: не чекаємо, поки відповість перше */
+        function warm() {
+            if (closed || shown || object.ot_only || object.balanser || !catalog || catalog.id !== encodeURIComponent(movie.id)) return;
+            if (Lampa.Activity.active() !== object) return;
+            var own = catalog;
+            own.sources.forEach(function (source) {
+                if (warmed[source.url]) return;
+                warmed[source.url] = true;
+                if (!RX_RUS_ONLY.test(source.path)) return ahead({ catalog: own }, source);
+                rusTitle(object, function (title) { if (!closed && (title || !source.empty)) ahead({ catalog: own, rus: title }, source); });
+            });
+        }
+
+        function idOf(own, source) {
+            return requestUrl(own, absUrl(source.url, own.catalog.origin + '/')).replace(/[?&]nws_id=[^&]*/, '');
+        }
+
+        function ahead(own, source) {
+            var id = idOf(own, source);
+            if (cache[id] && Date.now() - cache[id].time < (cache[id].once ? 30000 : CACHE_LIFE)) return;
+            load(id, requestUrl(own, absUrl(source.url, own.catalog.origin + '/')), own.catalog.headers, function (status, text) {
+                if (status >= 200 && status < 300 && !jsonOf(text)) cache[id] = { time: Date.now(), html: text };
+                else if (!run) cache[id] = { time: Date.now(), html: text, status: status, once: true }; // відмову чи прохання про з'єднання розбере збір рядків
+            });
+        }
+
+        /* Перше джерело вже запитане разом з усіма — віддаємо Lampac ту саму відповідь, а не питаємо вдруге */
+        function joined(url, now) {
+            if (object.ot_only || object.balanser || !catalog || typeof comp.parse !== 'function' || typeof comp.doesNotAnswer !== 'function') return false;
+            var own = catalog, plainUrl = absUrl(url).split('?')[0], asked = queryOf(url);
+            var source = own.sources.filter(function (item) { return absUrl(item.url, own.origin + '/').split('?')[0] === plainUrl; })[0];
+            if (!source || !warmed[source.url]) return false;
+            for (var name in asked) if (!(name in own.query) && !(name in queryOf(source.url)) && !/^(nws_id|uid|token|account_email|cub_id|rchtype|box_mac)$/.test(name)) return false; // уже не перша сторінка джерела
+            var id = idOf({ catalog: own }, source), saved = cache[id];
+            if (saved && !saved.once && Date.now() - saved.time < CACHE_LIFE) setTimeout(function () { give(200, saved.html); }, 0);
+            else if (loads[id]) load(id, '', null, give, true);
+            else return false;
+            return true;
+
+            function give(status, text) {
+                if (closed || now !== turn) return;
+                if (status < 200 || status >= 300) return comp.doesNotAnswer({});
+                if (/videos__(item|button)/.test(text)) own.current = source.path;
+                comp.parse(text);
+            }
+        }
+
+        /* Джерело, яке вже відповіло й має що показати */
+        function readySource() {
+            if (object.ot_only || object.balanser || !catalog || catalog.id !== encodeURIComponent(movie.id)) return null;
+            return catalog.sources.filter(function (source) {
+                if (source.empty || RX_RUS_ONLY.test(source.path) || (object.ot_dead || []).indexOf(source.path) >= 0) return false;
+                var saved = cache[idOf({ catalog: catalog }, source)];
+                return saved && !saved.once && Date.now() - saved.time < CACHE_LIFE && parseRows(saved.html, '.videos__item').some(function (row) { return isVideo(row) || serial && !row.similar; });
+            })[0] || null;
+        }
+
+        /* Перше джерело мовчить — відкриваємо сторінку з того, що вже відповіло; запит до повільного триває далі */
+        function leaveFirst() {
+            var path = firstPath, next;
+            if (closed || shown || !path || Lampa.Activity.active() !== object) return false;
+            object.ot_dead = (object.ot_dead || []).concat(path);
+            next = readySource();
+            if (!next) { object.ot_dead = object.ot_dead.filter(function (item) { return item !== path; }); return false; }
+            shown = true;
+            clearTimeout(slow);
+            comp.changeBalanser(next.key, true);
+            return true;
+        }
+
+        function watchFirst(path) {
+            firstPath = path;
+            clearTimeout(slow);
+            if (shown || serial || object.ot_only || object.balanser) return; // серіал продовжуємо там, де його дивилися
+            slow = setTimeout(function check() {
+                if (closed || shown) return;
+                if (!/^(content|items_line|full_start)$/.test(Lampa.Controller.enabled().name) || !leaveFirst()) slow = setTimeout(check, 1000);
+            }, FIRST_WAIT);
         }
 
         /* З'єднання спільне: поки воно встановлюється, решта джерел чекає */
