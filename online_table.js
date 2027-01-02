@@ -1,9 +1,9 @@
 /*!
- * Каганець: онлайн-таблиця 0.9.2
+ * Каганець: онлайн-таблиця 1.0.0
  *
- * Сторінка «Онлайн» таблицею: логотипи якості, назва, прапорці озвучки, час, джерело.
- * У тій самій таблиці — рядки з інших балансерів Lampac.
- * Логотипи беруться з набору бейджів торентів (типово Elite), з адреси їхнього автора.
+ * Сторінка «Онлайн» картками: озвучка з прапорцями, назва, якість, звук, перегляд, джерело.
+ * Основа — режим «Всі»: в одній таблиці рядки всіх джерел, які дає сервер Lampac.
+ * Усі плашки намальовано стилями, жодних картинок із мережі.
  *
  * Встановлення: Налаштування → Розширення → Додати плагін → URL до цього файлу.
  */
@@ -14,7 +14,7 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '0.9.3';
+    var VERSION = '1.0.0';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
@@ -23,14 +23,22 @@
         auto:   'Авто',
         ok:     'Дивитися',
         back:   'Назад',
-        long:   'Утримуйте OK: дії',
+        watch:  'Дивитися (OK)',
+        hold:   'Утримуйте OK',
+        info:   'Інформація',
+        subs:   'Субтитри',
+        dub:    'Дубляж',
+        orig:   'Оригінал',
+        torrent: 'Торент',
+        online: 'Онлайн',
+        quality: 'Якість',
+        facts:  { voice: 'Озвучка', tracks: 'Доріжки', quality: 'Якість', size: 'Розмір', seeds: 'Роздають', rate: 'Бітрейт', from: 'Джерело', same: 'Те саме є в' },
         hour:   ' г ',
         min:    ' хв',
         left:   'лишилось ',
         done:   'переглянуто',
         seeds:  'сіди ',
-        cam:    'екранка',
-        sound:  'звук',
+        sound:  'Звук TS',
         voice:  'Озвучку не вказано',
         other:  'Те саме в іншому джерелі',
         next:   '{from} не відповідає, пробую {to}',
@@ -66,10 +74,10 @@
     }
 
     var ICON = {
-        bolt:   '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M13.4 3.5L6 13.4h4.8l-1 7.1L17.4 10h-5z" fill="currentColor"/></svg>',
-        check:  '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6.5 12.5l3.8 3.8 7.4-8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
         back:   '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 6L4.5 10.5 9 15M5 10.5h9.5a4.5 4.5 0 0 1 0 9H11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-        sound:  '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 9.2v5.6h3.6l5 4.2V5l-5 4.2z" fill="currentColor"/><path d="M15 8.6a4.8 4.8 0 0 1 0 6.8M17.8 5.8a8.8 8.8 0 0 1 0 12.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+        magnet: '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7 4v8a5 5 0 0 0 10 0V4M5 8h4M15 8h4" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>',
+        play:   '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M8.5 5.5L18.5 12l-10 6.5z" fill="currentColor"/></svg>',
+        crown:  '<svg viewBox="0 0 20 16" xmlns="http://www.w3.org/2000/svg"><path d="M1 2l5 5 4-6 4 6 5-5-2 13H3z" fill="#ffc72c"/></svg>',
         folder: '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 7.5a2 2 0 0 1 2-2h3.6l2 2H18a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="currentColor"/></svg>'
     };
 
@@ -97,157 +105,50 @@
 
     var FLAG_NAME = { UA: 'Українська', EN: 'Англійська', PL: 'Польська', RU: 'Російська', DE: 'Німецька', FR: 'Французька', IT: 'Італійська', ES: 'Іспанська', JP: 'Японська' };
 
-    /* ---------------- плашки якості: той самий набір, що й у торентах ---------------- */
+    /* ---------------- плашки якості й формату ---------------- */
 
-    /* Набір вибирають у «Стильному інтерфейсі» (бейджі торентів); тут лише читаємо цей вибір */
-    var GH = 'https://raw.githubusercontent.com/';
-    var BADGE_PREFIX = 'suix_';
-    var BADGE_SETS = {
-        min_white:  GH + 'sweatycab/nuvio-minimalist-badges/main/badges-white.json',
-        min_white2: GH + 'sweatycab/nuvio-minimalist-badges/main/badges-white-no-codecs.json',
-        min_mixed:  GH + 'sweatycab/nuvio-minimalist-badges/main/badges-mixed.json',
-        min_mixed2: GH + 'sweatycab/nuvio-minimalist-badges/main/badges-mixed-no-codecs.json',
-        pb_logos:   GH + 'crux1974/Lampa/main/badges/pastebin-5xiu5fLL.json',
-        elite:      GH + 'leonevz/Elite-Badges/main/badges.json',
-        nard:       GH + 'vowl313/NardBadges/refs/heads/main/NardBadges.json',
-        nard_slim:  GH + 'vowl313/NardBadges/refs/heads/main/NardBadges_Slim.json',
-        bf_color:   GH + '9mousaa/BetterFormatter/main/presets/colored-bgb-combo-nodv.json',
-        bf_mono:    GH + '9mousaa/BetterFormatter/main/presets/mono-bgb-combo-nodv.json'
+    /* Чорний верх із цифрою, кольоровий низ із підписом: кожна якість має свій колір */
+    var PLATE = {
+        '4K': ['4K', 'Ultra HD', '4k'], '2K': ['2K', 'Quad HD', '2k'], FHD: ['1080p', 'Full HD', 'fhd'], HD: ['720p', 'HD', 'hd'],
+        TS: ['TS', 'екранка', 'cam'], TC: ['TC', 'екранка', 'cam'], CAM: ['CAM', 'екранка', 'cam']
     };
 
-    function badgeUrl() {
-        var own = String(Lampa.Storage.get(BADGE_PREFIX + 'bdg_url', '') || '').match(/https?:\/\/[^\s,;"'<>]+/);
-        if (own) return /pastebin\.com\/(raw\/)?5xiu5fLL/.test(own[0]) ? BADGE_SETS.pb_logos : own[0];
-
-        var id = String(Lampa.Storage.get(BADGE_PREFIX + 'bdg_set', 'elite') || 'elite');
-        if (id.indexOf('kit_') === 0) return GH + 'jyotiprakash101/nuvio-badge-kit/main/' + id.slice(4) + '.json';
-        if (id.indexOf('fr_') === 0) return GH + 'farizmohd70/FR-Badges/main/badges-' + id.slice(3) + '.json';
-        return BADGE_SETS[id] || BADGE_SETS.elite;
-    }
-
-    /* Регулярні вирази наборів записані для Java — переводимо в JS */
-    function toRegExp(pattern) {
-        var flags = '';
-        var text = String(pattern)
-            .replace(/\(\?([imsux]+)\)/g, function (m, f) { if (f.indexOf('i') >= 0) flags = 'i'; return ''; })
-            .replace(/\(\?([imsux]+)(-[imsux]+)?:/g, function (m, f, off) { if (f.indexOf('i') >= 0 && !off) flags = 'i'; return '(?:'; })
-            .replace(/\(\?>/g, '(?:').replace(/\\[Zz]/g, '$').replace(/\\A/g, '^').replace(/([*+?}])\+/g, '$1');
-        try { return new RegExp(text, flags); } catch (e) { return null; }
-    }
-
-    /* #AARRGGBB → rgba() */
-    function color(value) {
-        var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value || '');
-        if (m) return 'rgba(' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16) + ',' + parseInt(m[4], 16) + ',' + (parseInt(m[1], 16) / 255).toFixed(2) + ')';
-        return /^#[0-9a-f]{6}$/i.test(value || '') ? value : '';
-    }
-
-    var badges = [];
-    var badgesUrl = '';
-    var badgesWait = null; // сторінки, що чекають на набір; null — нічого не вантажиться
-
-    function loadBadges(done) {
-        var url = badgeUrl();
-        if (url === badgesUrl) {
-            if (badgesWait) badgesWait.push(done);
-            return;
-        }
-        badgesUrl = url;
-        badges = [];
-        badgesWait = [done];
-
-        // без набору лишаються звичайні плашки 4K / FHD
-        function fail() {
-            if (url !== badgesUrl) return;
-            badgesUrl = '';
-            badgesWait = null;
-        }
-
-        try {
-            var xhr = new XMLHttpRequest();
-            xhr.open('GET', url, true);
-            xhr.timeout = 15000;
-            xhr.onload = function () {
-                if (url !== badgesUrl) return;
-                try {
-                    badges = (JSON.parse(xhr.responseText).filters || []).map(function (item) {
-                        var rx = item && item.name && item.pattern && item.isEnabled !== false ? toRegExp(item.pattern) : null;
-                        // прапорці мов із набору не беремо: для мов є окрема колонка
-                        if (!rx || /[\uD83C][\uDDE6-\uDDFF]/.test(item.name) || /^(multi|latino)$/i.test(item.name)) return null;
-                        return {
-                            rx: rx, name: item.name, image: /^https:\/\//i.test(item.imageURL || '') ? item.imageURL : '',
-                            back: color(item.tagColor), text: color(item.textColor), border: color(item.borderColor)
-                        };
-                    }).filter(function (item) { return item; });
-                } catch (e) { return fail(); }
-                var waiting = badgesWait || [];
-                badgesWait = null;
-                waiting.forEach(function (call) { call(); });
-            };
-            xhr.onerror = xhr.ontimeout = fail;
-            xhr.send();
-        } catch (e) { fail(); }
-    }
-
-    function badgeNode(item) {
-        function label() {
-            var node = el('span', 'ot-chip', item.name);
-            if (item.back) node.style.background = item.back;
-            if (item.text) node.style.color = item.text;
-            if (item.border) node.style.boxShadow = 'inset 0 0 0 1px ' + item.border;
-            return node;
-        }
-        if (!item.image) return label();
-
-        var image = el('img', 'ot-badge');
-        image.alt = item.name;
-        image.onerror = function () { if (image.parentNode) image.parentNode.replaceChild(label(), image); };
-        image.src = item.image;
-        return image;
-    }
-
-    /* Плашка екранки в дусі набору Elite: чорний верх із металевим написом, кольорова смуга з підписом */
-    function camPlate(name, sound) {
-        var node = el('span', 'ot-plate' + (sound ? ' ot-plate--sound' : ''));
-        var top = el('span', 'ot-plate__top');
-        if (sound) top.appendChild(icon('ot-plate__icon', ICON.sound));
-        top.appendChild(el('b', '', name));
-        node.appendChild(top);
-        node.appendChild(el('span', 'ot-plate__bar', sound ? UA.sound : UA.cam));
+    function plate(size) {
+        var look = PLATE[size] || (size ? ['SD', size, 'sd'] : [UA.auto, UA.quality, 'sd']);
+        var node = el('span', 'ot-plate ot-plate--' + look[2]);
+        node.appendChild(el('b', '', look[0]));
+        node.appendChild(el('span', '', look[1]));
         return node;
     }
 
-    /* У наборі Elite немає 2K — малюємо свою плашку в тому самому золотому стилі */
-    function plate2K() {
-        var node = el('span', 'ot-plate ot-plate--gold');
-        var top = el('span', 'ot-plate__top');
-        top.appendChild(el('b', '', '2K'));
-        node.appendChild(top);
-        node.appendChild(el('span', 'ot-plate__bar', 'Quad HD'));
-        return node;
+    /* Формат зображення, звук і кодек — лише те, що прямо написано в рядку чи в потоці */
+    function techOf(text, tags) {
+        var out = [], m;
+        function add(kind, name) { out.push({ kind: kind, name: name }); }
+
+        if (/dolby ?vision|\bdv\b/i.test(text)) add('hdr', 'Dolby Vision');
+        else if (/hdr10\+/i.test(text)) add('hdr', 'HDR10+');
+        else if (/\bhdr10\b/i.test(text)) add('hdr', 'HDR10');
+        else if (/\bhdr\b/i.test(text)) add('hdr', 'HDR');
+        else if (/\bsdr\b/i.test(text)) add('hdr', 'SDR');
+
+        var aac = tags.filter(function (tag) { return /^(aac|opus)/i.test(tag); })[0];
+        var sound = /atmos/i.test(text) ? 'Atmos' : /true-?hd/i.test(text) ? 'TrueHD' : /dts-?(hd|x)/i.test(text) ? 'DTS-HD' : /\bdts\b/i.test(text) ? 'DTS'
+            : /\b(ddp|dd\+|e-?ac-?3)/i.test(text) ? 'DD+' : /\b(ac-?3|dd(?=[ .]?\d))/i.test(text) ? 'AC3' : aac ? aac : /\baac/i.test(text) ? 'AAC' : '';
+        m = text.match(/(?:^|[^\d.])([257]\.[01])(?![\d.]| ?[GMГМ][BБ])/i);
+        if (m && sound.indexOf(m[1]) < 0) sound = (sound ? sound + ' ' : '') + m[1];
+        if (sound) add('sound', sound);
+
+        if (/\b(hevc|[hx]\.?265)\b/i.test(text)) add('hevc', 'HEVC');
+        else if (/\b(avc|[hx]\.?264)\b/i.test(text)) add('avc', 'AVC');
+        tags.forEach(function (tag) { if (tag !== aac) add(/fps/.test(tag) ? 'hdr' : 'avc', tag); });
+        return out;
     }
+
+    /* Ці слова вже стоять позначками — удруге не пишемо */
+    var RX_TECH = /dolby ?vision|\bdv\b|hdr10\+?|\b[hs]dr\b|(dolby ?)?atmos|dolby ?digital( ?plus)?|true-?hd|\bdts(-?(hd|x))?\b|\b(ddp|dd\+|e-?ac-?3|ac-?3|aac)\b|\b(hevc|avc|[hx]\.?26[45])\b|(^|[^\d.])[257]\.[01](?![\d.]| ?[GMГМ][BБ])|\b(2160|1440|1080|720|576|540|480|360|240)[pi]\b/gi;
 
     var RESOLUTION = { '4K': '2160p', '2K': '1440p', FHD: '1080p', HD: '720p' };
-
-    /* Плашка роздільності окремо, щоб назви в таблиці стояли рівно одна під одною */
-    function pickBadges(quality, text) {
-        var result = { main: null, extras: [] };
-        var size = RESOLUTION[quality] || quality;
-        var used = {};
-
-        badges.forEach(function (item) {
-            var isSize = item.rx.test('2160p') || item.rx.test('1440p') || item.rx.test('1080p') || item.rx.test('720p') || item.rx.test('480p');
-            var id = item.image || item.name;
-            if (used[id]) return;
-            if (isSize) {
-                if (!result.main && size && item.rx.test(size)) { result.main = item; used[id] = true; }
-            } else if (item.rx.test(size + ' ' + text) && result.extras.length < 4) {
-                result.extras.push(item);
-                used[id] = true;
-            }
-        });
-        return result;
-    }
 
     /* ---------------- тривалість ---------------- */
 
@@ -447,18 +348,47 @@
         return matchLang(SOURCES, context.source);
     }
 
-    function extrasOf(text) {
-        var out = [];
-        if (/dolby ?vision|\bdv\b/i.test(text)) out.push('Dolby Vision');
-        if (/hdr10\+/i.test(text)) out.push('HDR10+');
-        else if (/\bhdr/i.test(text)) out.push('HDR');
-        if (/atmos/i.test(text)) out.push('Atmos');
-        else if (/\b[57]\.1\b/.test(text)) out.push(text.match(/\b[57]\.1\b/)[0]);
-        if (/\b(hevc|[hx]\.?265)\b/i.test(text)) out.push('HEVC');
-        else if (/\b(avc|[hx]\.?264)\b/i.test(text)) out.push('AVC');
-        if (/\bddp/i.test(text)) out.push('DD+');
-        else if (/\bac-?3\b/i.test(text)) out.push('Dolby Digital');
-        return out;
+    /* Вид озвучки для підпису біля прапорця; не названо — лишається сам прапорець */
+    function kindOf(text) {
+        if (/lektor/i.test(text)) return 'Lektor';
+        if (/дубл|дубльов|dubbing(?! ?-?pro)|(^|[^а-яіїєґ])дуб([^а-яіїєґ]|$)/i.test(text)) return UA.dub;
+        if (/оригінал|оригинал|original/i.test(text)) return UA.orig;
+        if (/багатоголос|многоголос|двоголос|двухголос|закадр|\b[md]vo\b/i.test(text)) return 'Закадровий';
+        if (/одноголос|авторськ|авторск|\bavo\b/i.test(text)) return 'Авторський';
+        return '';
+    }
+
+    /* Плашки доріжок. До двох — із підписами; більше — підпис лише в першої, решта прапорцями */
+    function trackChips(codes, voice) {
+        var box = el('span', 'ot-tracks'), kinds = {}, alone = codes.length === 1;
+        voice.split(/[,;|●]/).forEach(function (part) {
+            var kind = kindOf(part), own = voiceLangs(part);
+            if (kind === UA.orig && !own.length) own = ['EN'];
+            own.forEach(function (code) { if (kind && !kinds[code]) kinds[code] = kind; });
+        });
+        if (alone && !kinds[codes[0]]) kinds[codes[0]] = kindOf(voice);
+        var shown = codes.length > 5 ? 4 : codes.length;
+        codes.slice(0, shown).forEach(function (code, i) {
+            var chip = icon('ot-track', FLAG[code] || '');
+            chip.setAttribute('title', FLAG_NAME[code]);
+            if (kinds[code] && (codes.length < 3 || i === 0)) chip.appendChild(el('span', '', kinds[code]));
+            box.appendChild(chip);
+        });
+        if (codes.length > shown) box.appendChild(el('span', 'ot-track ot-track--more', '+' + (codes.length - shown)));
+        return box;
+    }
+
+    /* Значок джерела: зелений магніт — торент, синій трикутник — онлайн. Це вид джерела, а не його логотип */
+    function sourceCell(name, torrent, vip) {
+        var box = el('span', 'ot-source' + (torrent ? ' ot-source--torrent' : ''));
+        box.appendChild(icon('ot-mark', torrent ? ICON.magnet : ICON.play));
+        var text = el('span', 'ot-from');
+        text.appendChild(el('span', 'ot-from__name', name));
+        var kind = el('span', 'ot-kind', torrent ? UA.torrent : UA.online);
+        if (vip) kind.appendChild(icon('ot-crown', ICON.crown));
+        text.appendChild(kind);
+        box.appendChild(text);
+        return box;
     }
 
     /* Прибираємо рейтинг, а у фільмів ще й дату виходу та слоган */
@@ -549,7 +479,7 @@
         var viewed = !!row.querySelector('.online-prestige__viewed');
         var percent = percentOf(row);
 
-        var key = [title, info, quality, time, episode, viewed, percent, source, context.quality, context.voice, badges.length ? badgesUrl : '', row.ot_meta ? 'meta' : ''].join('|');
+        var key = [title, info, quality, time, episode, viewed, percent, source, context.quality, context.voice, row.ot_meta ? 'meta' : ''].join('|');
         if (row.ot_key === key && row.querySelector('.ot-cells')) return;
         row.ot_key = key;
 
@@ -560,49 +490,35 @@
         var all = title + ' ' + info + ' ' + quality + ' ' + meta.words;
         var cells = el('div', 'ot-cells');
 
-        if (episode) cells.appendChild(el('span', 'ot-state ot-state--episode' + (viewed ? ' ot-state--viewed' : ''), episode));
-        else cells.appendChild(icon('ot-state' + (viewed ? ' ot-state--viewed' : '') + (folder ? ' ot-state--folder' : ''), folder ? ICON.folder : viewed ? ICON.check : ICON.bolt));
+        if (episode) cells.appendChild(el('span', 'ot-state' + (viewed ? ' ot-state--viewed' : ''), episode));
+        else if (folder) cells.appendChild(icon('ot-state ot-state--folder', ICON.folder));
 
         var cam = folder ? '' : camOf(rawTitle + ' ● ' + rawInfo + ' ● ' + quality);
         var own = qualityOf(quality) || qualityOf(all);
-        // рядок мовчить про якість — показуємо заявлену джерелом; для екранки це було б неправдою
-        var size = own || (cam ? cam : context.quality);
+        // рядок мовчить про якість — беремо справжню з потоку, а доки її немає — заявлену джерелом; для екранки це було б неправдою
+        var size = own || cam || qualityOf(meta.quality || '') || context.quality;
         row.ot_rank = cam ? -1 : parseInt(RESOLUTION[size] || size, 10) || 0; // екранка — нижче за нормальні копії
         row.ot_unknown = !folder && !size;
-        var picked = folder ? { main: null, extras: [] } : pickBadges(size, all);
-        if (!folder) {
-            var box = el('span', 'ot-size');
-            var plate = 'ot-quality ot-quality--' + (RESOLUTION[size] || 'sd');
-            box.appendChild(picked.main ? badgeNode(picked.main) : cam && size === cam ? camPlate(cam) : size === '2K' ? plate2K() : el('span', plate, size || UA.auto));
-            cells.appendChild(box);
-        }
-
         // торентові джерела пишуть «якість / розмір / … / скільки роздають»
         var seeds = rawInfo.match(/\d\s?[GMГМ][BБ]\b.*\/\s*(\d+)$/i) || rawInfo.match(/\d\s?[GMГМ][BБ]\s.*\/\s*(\d+)$/i);
 
         var name = el('span', 'ot-name');
         name.appendChild(el('span', 'ot-title', title));
-        // те, що вже показано позначками (HDR, 5.1), удруге словами не пишемо
-        picked.extras.forEach(function (item) { info = info.replace(new RegExp(item.rx.source, 'gi'), ''); });
         info = info.replace(new RegExp(RX_CAM_SOUND.source, 'gi'), ''); // є окрема плашка
         if (cam) info = info.split('●').map(function (part) { return part.replace(RX_CAM, '$1'); }).join('●');
-        info = info.replace(/dolby ?vision|\bdv\b|hdr10\+?|\bhdr\b|(dolby ?)?atmos|\b5\.1\b|\b(2160|1440|1080|720|576|540|480|360|240)[pi]\b/gi, '')
-            .split(/[●,;·]|\s\/|\/\s/).map(function (part) { return part.replace(/^[\s\/+-]+|[\s\/+-]+$/g, ''); })
-            .filter(function (part) { return part; })
-            .map(function (part, i) { return i && seeds && part === seeds[1] ? UA.seeds + part : part; }).join(' · ');
+        info = info.replace(RX_TECH, ' ')
+            .split(/[●,;·]|\s\/|\/\s/).map(function (part) { return part.replace(/\s+/g, ' ').replace(/^[\s\/+-]+|[\s\/+-]+$/g, ''); })
+            .filter(function (part, i) { return part && !/^(неизвестно|невідомо|unknown)$/i.test(part) && !(i && seeds && part === seeds[1]); }).join(' · '); // скільки роздають — в «Інформації»
         if (meta.rate) info += (info ? ' · ' : '') + meta.rate;
-        if (info) name.appendChild(el('span', 'ot-info' + (seeds ? ' ot-info--size' : ''), info));
-        cells.appendChild(name);
+        if (info) name.appendChild(el('span', 'ot-info', info));
 
-        var extras = el('span', 'ot-extras');
-        if (RX_CAM_SOUND.test(rawTitle + ' ' + rawInfo)) extras.appendChild(camPlate('TS', true));
-        if (cam && own) extras.appendChild(camPlate(cam));
-        if (badges.length) picked.extras.forEach(function (item) { extras.appendChild(badgeNode(item)); });
-        else extrasOf(all).forEach(function (text) { extras.appendChild(el('span', 'ot-chip', text)); });
-        meta.tags.forEach(function (text) { extras.appendChild(el('span', 'ot-tag', text)); });
-        cells.appendChild(extras);
+        var tech = el('span', 'ot-extras');
+        if (!folder) tech.appendChild(plate(size));
+        if (cam && own && own !== cam) tech.appendChild(plate(cam));
+        var marks = folder ? [] : techOf(all, meta.tags);
+        if (RX_CAM_SOUND.test(rawTitle + ' ' + rawInfo)) marks.unshift({ kind: 'cam', name: UA.sound });
+        marks.slice(0, 4).forEach(function (mark) { tech.appendChild(el('span', 'ot-tech ot-tech--' + mark.kind, mark.name)); });
 
-        var langs = el('span', 'ot-langs');
         // назву серії чи самого фільму за озвучку не вважаємо
         var voice = episode || !rawTitle || rawTitle.toLowerCase().indexOf(context.film) >= 0 ? '' : rawTitle;
         var codes = voiceLangs(voice);
@@ -617,23 +533,40 @@
         row.ot_seeds = seeds ? +seeds[1] : 0;
         // мови, прямо названі в потоці, точніші за здогад; порядок рядків через них не міняємо, щоб таблиця не стрибала
         if (meta.langs.length) codes = meta.langs;
-        if (codes.length > 3) langs.classList.add('ot-langs--many');
-        codes.forEach(function (lang) {
-            var flag = icon('ot-flag', FLAG[lang]);
-            flag.setAttribute('title', FLAG_NAME[lang]);
-            langs.appendChild(flag);
-        });
-        cells.appendChild(langs);
+        var langs = el('span', 'ot-langs' + (codes.length ? '' : ' ot-langs--none'));
+        langs.appendChild(trackChips(codes, voice || (episode ? context.voice : '') || rawInfo));
+        if (/субтитр|\bsubs?\b|napisy/i.test(rawTitle + ' ' + rawInfo)) langs.appendChild(el('span', 'ot-sub', UA.subs));
+        var ok = icon('ot-sub ot-sub--ok', ICON.play);
+        ok.appendChild(el('span', '', UA.watch));
+        langs.appendChild(ok);
+        if (!folder) {
+            cells.appendChild(langs);
+            cells.appendChild(el('span', 'ot-split'));
+        }
+        cells.appendChild(name);
+        cells.appendChild(tech);
 
         var total = folder ? 0 : minutesOf(time) || context.runtime;
         var clock = el('span', 'ot-time');
         if (total) {
-            clock.appendChild(el('span', 'ot-total', duration(total)));
-            if (percent > 0) clock.appendChild(el('span', 'ot-left', leftText(total, percent)));
-            clock.appendChild(progressLine(percent)); // порожня смужка — ще не дивилися
+            // прогрес фільму в Lampa один на всі озвучки, тому «лишилось» — лише там, де рядок справді вмикали
+            var seen = percent > 0 && (viewed || context.serial);
+            clock.appendChild(el('span', seen ? 'ot-left' : 'ot-total', seen ? leftText(total, percent) : duration(total)));
+            clock.appendChild(progressLine(seen ? percent : 0));
         }
         cells.appendChild(clock);
-        cells.appendChild(el('span', 'ot-source', source));
+        var torrent = row.ot_size > 0 || /tor$/i.test(source);
+        cells.appendChild(sourceCell(source, torrent, /vip/i.test(context.name)));
+
+        row.ot_facts = {
+            voice: title,
+            tracks: codes.map(function (code) { return FLAG_NAME[code]; }).join(', '),
+            quality: [(PLATE[size] || [size])[0]].concat(marks.map(function (mark) { return mark.name; })).filter(Boolean).join(' · '),
+            size: weight ? weight[0] : '',
+            seeds: seeds ? seeds[1] : '',
+            rate: meta.rate,
+            from: source + ' · ' + (torrent ? UA.torrent : UA.online)
+        };
 
         row.appendChild(cells);
     }
@@ -1419,12 +1352,30 @@
     }
 
     /* «Утримуйте OK»: у меню дій Lampac додаємо такі самі рядки з інших джерел */
+    /* «Інформація»: усе, що відомо про рядок, зокрема сіди й розмір, яких немає в самій таблиці */
+    function showInfo(row) {
+        var facts = row.ot_facts, box = el('div', 'ot-facts');
+        facts.same = (row.ot_others || []).map(function (other) { return other.ot_source; }).filter(function (name, i, all) { return all.indexOf(name) === i; }).join(', ');
+        Object.keys(UA.facts).forEach(function (name) {
+            if (!facts[name]) return;
+            var line = el('div', 'ot-fact');
+            line.appendChild(el('span', '', UA.facts[name]));
+            line.appendChild(el('b', '', facts[name]));
+            box.appendChild(line);
+        });
+        Lampa.Modal.open({
+            title: UA.info, html: $(box), size: 'medium',
+            onBack: function () { Lampa.Modal.close(); Lampa.Controller.toggle('content'); }
+        });
+    }
+
     function extendMenu() {
         var before = window.lampac_online_context_menu;
         window.lampac_online_context_menu = {
             push: function (menu, extra, params) {
                 if (before && before.push) before.push(menu, extra, params);
                 var row = params && params.html && params.html[0];
+                if (row && row.ot_facts) menu.push({ title: UA.info, ot_info: row });
                 var others = row && row.ot_others || [];
                 if (!others.length) return;
                 menu.unshift.apply(menu, [{ title: UA.other, separator: true }].concat(others.map(function (other) {
@@ -1432,7 +1383,8 @@
                 })));
             },
             onSelect: function (item, params) {
-                if (item.ot_other) setTimeout(function () { item.ot_other.ot_play([]); }, 0); // після повернення керування сторінці
+                if (item.ot_info) setTimeout(function () { showInfo(item.ot_info); }, 0);
+                else if (item.ot_other) setTimeout(function () { item.ot_other.ot_play([]); }, 0); // після повернення керування сторінці
                 else if (before && before.onSelect) before.onSelect(item, params);
             }
         };
@@ -1479,13 +1431,12 @@
         root.classList.add('ot-page');
 
         var foot = el('div', 'ot-foot');
-        [['OK', UA.ok], ['', UA.back]].forEach(function (hint) {
-            var item = el('span', 'ot-hint');
+        [['OK', UA.ok], ['', UA.back], [UA.hold, UA.info]].forEach(function (hint, i) {
+            var item = el('span', 'ot-hint' + (i ? '' : ' ot-hint--main'));
             item.appendChild(hint[0] ? el('b', '', hint[0]) : icon('ot-key', ICON.back));
             item.appendChild(el('span', '', hint[1]));
             foot.appendChild(item);
         });
-        foot.appendChild(el('span', 'ot-hint', UA.long));
         var count = el('span', 'ot-count');
         foot.appendChild(count);
 
@@ -1593,7 +1544,7 @@
             });
 
             result.forEach(function (row) {
-                var cell = row.querySelector('.ot-source');
+                var cell = row.querySelector('.ot-kind');
                 var more = cell && cell.querySelector('.ot-more');
                 var text = row.ot_others.length ? '+' + row.ot_others.length : '';
                 if (!cell || (more ? more.textContent : '') === text) return;
@@ -1647,7 +1598,7 @@
                 var line = el('div', 'ot-title-line');
                 line.appendChild(el('span', 'ot-film', (movie.name || movie.title || object.title || '') + (year ? ' (' + year + ')' : '')));
                 line.appendChild(el('span', 'ot-status'));
-                head.insertBefore(line, head.firstChild);
+                head.appendChild(line);
                 if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update(root); // шапка стала вищою — перерахувати висоту списку
             }
             if (!foot.parentNode) root.appendChild(foot);
@@ -1702,16 +1653,12 @@
         });
         observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
 
-        var destroyed = false;
-
         this.destroy = function () {
-            destroyed = true;
             if (extra) extra.destroy();
             observer.disconnect();
         };
 
         this.render();
-        loadBadges(function () { if (!destroyed) self.render(); });
     }
 
     /* Оформлення прив'язане до самої сторінки, а не до її даних: коли змінюють джерело,
@@ -1754,98 +1701,119 @@
         '.ot-page .explorer__files-head{display:block !important;padding:0 2em .2em !important}',
         '.ot-page .scroll__content{padding-top:.4em !important}',
         '.ot-page .scroll--mask{-webkit-mask-image:none !important;mask-image:none !important}',
-        '.ot-title-line{display:flex;align-items:baseline;padding:.1em 0 .45em;font-size:2.1em;font-weight:400;line-height:1.25}',
+        '.ot-title-line{display:flex;align-items:baseline;padding:.35em .1em .25em;font-size:1.7em;font-weight:700;line-height:1.2;color:#eef3ff}',
         '.ot-film{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-        '.ot-status{flex-shrink:0;margin-left:1.6em;font-size:.5em;color:#ffd24a}',
+        '.ot-status{flex-shrink:0;margin-left:1.4em;font-size:.6em;font-weight:500;color:#ffc72c}',
 
-        /* кнопки «Джерело», «Фільтр» і «Сортувати» — вкладками */
-        '.ot-page .torrent-filter{margin:0 !important;padding:0 !important}',
-        '.ot-page .torrent-filter .simple-button{height:2.6em;margin-right:1em;padding:0 .9em;background:none !important;border-radius:0 !important;border-bottom:.15em solid transparent;color:rgba(255,255,255,.75);box-shadow:none !important}',
-        '.ot-page .torrent-filter .filter--sort{border-bottom-color:rgba(255,255,255,.8)}',
-        '.ot-page .torrent-filter .simple-button > div{background:none;padding:0 0 0 .5em;color:#fff}',
-        '.ot-page .torrent-filter .simple-button.focus{background:#2c4fc0 !important;border-radius:.3em !important;color:#fff !important}',
+        /* кнопки «Джерело», «Фільтр», «Сортувати» */
+        '.ot-page .torrent-filter{margin:0 !important;padding:.2em !important}',
+        '.ot-page .torrent-filter .simple-button{height:2.35em;margin-right:.75em;padding:0 1.1em;background:#18243c !important;border:0 !important;border-radius:.65em !important;color:#b4c2da !important;box-shadow:inset 0 0 0 .1em #2a3854 !important}',
+        '.ot-page .torrent-filter .simple-button > div{background:none;padding:0 0 0 .5em;font-weight:700;color:#eef3ff}',
+        // уточнити назву: Lampa ховає цю кнопку разом із карткою фільму, а картки в таблиці немає
+        '.ot-page .torrent-filter .filter--search{display:flex !important;-webkit-order:9;order:9}',
+        '.ot-page .torrent-filter .filter--search > div{display:none !important}',
+        '.ot-page .torrent-filter .filter--search svg{width:1.2em;height:1.2em}',
+        '.ot-page .torrent-filter .filter--search::after{content:"Пошук";margin-left:.55em}',
+        '.ot-page .torrent-filter .simple-button.focus{background:#ffc72c !important;color:#05080f !important;box-shadow:none !important}',
+        '.ot-page .torrent-filter .simple-button.focus > *{color:#05080f !important}',
 
-        /* рядки */
-        '.ot-page .torrent-list{padding:0 2em 3.6em !important}',
-        '.ot-page .online-prestige:not(.online-prestige-watched){display:block;min-height:0;margin:0 !important;padding:0;border:0;border-radius:.25em;background:none !important;box-shadow:none !important;-webkit-transform:none !important;transform:none !important}',
+        /* картки-рядки */
+        '.ot-page .torrent-list{padding:0 2em 4.4em !important}',
+        '.ot-page .online-prestige:not(.online-prestige-watched){display:block;min-height:0;margin:0 0 .5em !important;padding:0;border:0;border-radius:.75em;background:#121c30 !important;box-shadow:none !important;-webkit-transform:none !important;transform:none !important}',
         '.ot-page .online-prestige:not(.online-prestige-watched)::after{display:none !important}',
         '.ot-page .online-prestige:not(.online-prestige-watched) > *:not(.ot-cells){display:none !important}',
-        '.ot-page .online-prestige.focus:not(.online-prestige-watched){background:#2c4fc0 !important}',
-        '.ot-cells{display:flex;align-items:center;min-height:3.5em;padding:.25em .9em;color:#fff}',
+        '.ot-page .online-prestige.focus:not(.online-prestige-watched){background:#22345a !important;box-shadow:0 0 0 .19em #ffc72c !important}',
+        '.ot-cells{display:flex;align-items:center;box-sizing:border-box;height:4.9em;font-size:.9em;padding:0 1.15em;color:#eef3ff}',
         '.ot-cells > *{flex-shrink:0}',
-        '.ot-state{display:flex;align-items:center;justify-content:center;width:1.9em;height:1.9em;border-radius:50%;color:#fff;background:#2fb457}',
+        '.ot-state{display:flex;align-items:center;justify-content:center;width:2em;height:2em;margin-right:.8em;border-radius:.45em;font-weight:700;color:#05080f;background:#ffc72c}',
         '.ot-state svg{width:1.3em;height:1.3em}',
-        '.ot-state--viewed{background:rgba(255,255,255,.28)}',
-        '.ot-state--folder{background:#c98a1b}',
-        '.ot-state--episode{border-radius:.3em;font-weight:700}',
-        '.ot-size{display:flex;align-items:center;justify-content:center;width:4.9em;margin-left:.9em}',
-        '.ot-quality{box-sizing:border-box;min-width:3.6em;padding:.3em .5em;border-radius:.3em;line-height:1.2;text-align:center;font-size:1.15em;font-weight:700;background:#4b5563}',
-        '.ot-quality--2160p{background:#7c3aed}.ot-quality--1440p{background:#2563eb}.ot-quality--1080p{background:#0f8a6d}.ot-quality--720p{background:#b45f06}',
-        '.ot-badge{display:block;width:auto;height:1.9em;max-width:7em;object-fit:contain}',
-        '.ot-size .ot-badge{height:2.4em;max-width:4.7em}',
-        '.ot-extras .ot-badge{margin-right:.5em}',
-        '.ot-cells > .ot-name{display:flex;align-items:baseline;flex:1 1 0;min-width:0;margin:0 1em}',
-        '.ot-title{flex:0 1 auto;font-size:1.3em;font-weight:600;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-        '.ot-info{flex:0 4 auto;min-width:0;margin-left:1em;font-size:1.05em;line-height:1.5;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-        '.ot-info--size{flex-shrink:0}', // розмір відрізняє схожі роздачі, тому не обрізаємо
-        '.ot-more{display:inline-block;vertical-align:middle;margin-left:.5em;padding:0 .4em;border-radius:.6em;font-size:.8em;font-weight:700;line-height:1.35;color:#fff;background:rgba(255,255,255,.22)}',
-        '.ot-extras{display:flex;align-items:center}',
-        '.ot-chip{margin-right:.5em;padding:.3em .6em;border-radius:.3em;font-size:.95em;font-weight:600;background:rgba(0,0,0,.5)}',
-        '.ot-langs{display:flex;justify-content:flex-end;min-width:7em;margin:0 .6em}',
-        '.ot-flag{display:flex;margin-left:.4em;border-radius:.12em;overflow:hidden}',
-        '.ot-flag svg{display:block;width:2em;height:1.3em}',
-        '.ot-langs--many .ot-flag{margin-left:.25em}.ot-langs--many .ot-flag svg{width:1.5em;height:1em}',
-        '.ot-time{display:flex;flex-direction:column;align-items:flex-end;width:10.5em;white-space:nowrap;line-height:1.3;color:rgba(255,255,255,.85)}',
-        '.ot-total{font-size:1.15em}',
-        '.ot-left{font-size:.95em;color:#ffd24a}',
-        '.ot-line{display:block;width:100%;height:.2em;margin-top:.25em;border-radius:1em;background:rgba(255,255,255,.22);overflow:hidden}',
-        '.ot-line i{display:block;height:100%;background:#ffd24a}',
-        '.ot-source{box-sizing:border-box;width:9.5em;padding-left:1.6em;font-size:1.15em;color:rgba(255,255,255,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-        '.online-prestige.focus .ot-info,.online-prestige.focus .ot-time,.online-prestige.focus .ot-source{color:#fff}',
+        '.ot-state--viewed{color:#eef3ff;background:#3a4a6b}',
+
+        /* озвучка: плашка з прапорцем на кожну доріжку */
+        '.ot-langs{display:flex;flex-direction:column;justify-content:center;width:15.8em}',
+        '.ot-tracks{display:flex}',
+        '.ot-track{display:flex;align-items:center;height:1.9em;margin-right:.35em;padding:0 .4em;border-radius:.4em;font-weight:600;white-space:nowrap;background:#18243c}',
+        '.ot-track svg{display:block;flex-shrink:0;width:1.72em;height:1.15em;border-radius:.14em}',
+        '.ot-track span{margin-left:.45em}',
+        '.ot-track--more{font-size:.95em}',
+        '.ot-sub{display:flex;align-items:center;margin-top:.4em;line-height:1.2;white-space:nowrap;color:#b4c2da}',
+        '.ot-sub svg{width:.95em;height:.95em;margin-right:.35em}',
+        '.ot-sub--ok,.online-prestige.focus .ot-sub{display:none}',
+        '.online-prestige.focus .ot-sub--ok{display:flex;color:#eef3ff}',
+        '.online-prestige.focus .ot-track{background:#121c30}',
+        '.ot-split{width:.1em;height:3em;margin:0 1em;background:#2a3854}',
+        '.online-prestige.focus .ot-split{background:#4a5f8c}',
+
+        '.ot-cells > .ot-name{display:flex;flex-direction:column;justify-content:center;flex:1 1 0;min-width:0;margin-right:1em}',
+        '.ot-title{font-size:1.33em;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.ot-info{margin-top:.25em;line-height:1.25;color:#b4c2da;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+
+        /* якість, формат, звук, кодек */
+        '.ot-extras{display:flex;align-items:center;width:25.6em;overflow:hidden}',
+        '.ot-plate{display:flex;flex-direction:column;flex-shrink:0;box-sizing:border-box;width:5em;margin-right:.85em;border:.1em solid #aab6c9;border-radius:.45em;overflow:hidden;text-align:center;font-weight:800;color:#aab6c9;background:#05080f}',
+        '.ot-plate b{font-size:1.24em;font-weight:800;line-height:1.3}',
+        '.ot-plate span{font-size:.67em;line-height:1.5;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;color:#05080f;background:#aab6c9}',
+        '.ot-plate--4k{border-color:#ffc72c;color:#ffc72c}.ot-plate--4k span{background:#ffc72c}',
+        '.ot-plate--2k{border-color:#c08bff;color:#c08bff}.ot-plate--2k span{background:#c08bff}',
+        '.ot-plate--fhd{border-color:#3ddc97;color:#3ddc97}.ot-plate--fhd span{background:#3ddc97}',
+        '.ot-plate--hd{border-color:#5ab4ff;color:#5ab4ff}.ot-plate--hd span{background:#5ab4ff}',
+        '.ot-plate--cam{border-color:#ff7d5c;color:#ff7d5c}.ot-plate--cam span{background:#ff7d5c}',
+        '.ot-tech{margin-right:.75em;font-size:1.19em;font-weight:800;white-space:nowrap;color:#e3e9f5}',
+        '.ot-tech--sound{color:#9cc4ff}.ot-tech--cam{color:#ff7d5c}',
+        '.ot-tech--hevc{font-style:italic;color:#5fd07f}.ot-tech--avc{font-style:italic;color:#b9a2ff}',
+
+        /* перегляд */
+        '.ot-time{display:flex;flex-direction:column;align-items:flex-end;width:9.8em;white-space:nowrap;font-weight:600;line-height:1.2}',
+        '.ot-left{font-weight:700;color:#ffc72c}',
+        '.ot-line{display:block;width:100%;height:.36em;margin-top:.5em;border-radius:1em;background:#2a3854;overflow:hidden}',
+        '.ot-line i{display:block;height:100%;border-radius:1em;background:#ffc72c}',
+        '.online-prestige.focus .ot-line{background:#4a5f8c}',
+
+        /* джерело */
+        '.ot-source{display:flex;align-items:center;width:9.6em;margin-left:1em}',
+        '.ot-mark{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:2em;height:2em;margin-right:.5em;border-radius:50%;color:#fff;background:#2f74c9}',
+        '.ot-source--torrent .ot-mark{background:#2f9e5b}',
+        '.ot-mark svg{width:1.25em;height:1.25em}',
+        '.ot-from{display:flex;flex-direction:column;min-width:0}',
+        '.ot-from__name{font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.ot-kind{display:flex;align-items:center;margin-top:.1em;font-size:.88em;line-height:1.3;color:#b4c2da}',
+        '.ot-crown{display:flex;margin-left:.4em}.ot-crown svg{width:1.1em;height:.88em}',
+        '.ot-more{margin-left:.45em;padding:0 .4em;border-radius:.5em;font-size:.95em;font-weight:700;color:#eef3ff;background:#26344f}',
 
         /* «продовжити перегляд» — тонким рядком */
-        '.ot-page .online-prestige-watched{margin:0 0 .5em !important;border-radius:.25em}',
-        '.ot-resume{flex-shrink:0;width:15em;margin-left:auto;padding-left:1em;text-align:right;white-space:nowrap;color:#ffd24a}',
+        '.ot-page .online-prestige-watched{margin:0 0 .5em !important;border-radius:.75em;background:#121c30 !important;-webkit-transform:none !important;transform:none !important}',
+        '.ot-page .online-prestige-watched::after{display:none !important}',
+        '.ot-page .online-prestige-watched.focus{background:#22345a !important;box-shadow:0 0 0 .19em #ffc72c !important}',
+        '.ot-resume{flex-shrink:0;width:15em;margin-left:auto;padding-left:1em;text-align:right;white-space:nowrap;font-weight:600;color:#ffc72c}',
 
-        '.ot-foot{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:center;padding:.9em 2.9em 1.1em;font-size:1.1em;color:rgba(255,255,255,.7);background:linear-gradient(to top,rgba(10,13,22,1) 78%,rgba(10,13,22,0))}',
-        '.ot-hint{display:flex;align-items:center;margin-right:2em}',
-        '.ot-key{display:flex;margin-right:.6em;padding:.2em .45em;border-radius:.25em;color:#fff;background:rgba(255,255,255,.2)}',
-        '.ot-key svg{width:1.2em;height:1.2em}',
-        '.ot-plate{display:flex;flex-direction:column;box-sizing:border-box;width:3.7em;height:2.1em;border:.08em solid #ffb199;border-radius:.3em;overflow:hidden;background:#000}',
-        '.ot-plate__top{display:flex;flex:1 1 0;align-items:center;justify-content:center;min-height:0}',
-        '.ot-plate__top b{font-size:1.12em;font-weight:800;line-height:1;letter-spacing:.03em;color:#ff7a45;background:linear-gradient(to bottom,#ffd0b5,#ff7a45 50%,#e0401a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}',
-        '.ot-plate__icon{display:flex;margin-right:.2em;color:#ffb52e}',
-        '.ot-plate__icon svg{width:1.05em;height:1.05em}',
-        '.ot-plate__bar{flex-shrink:0;height:1.4em;font-size:.56em;font-weight:800;line-height:1.4em;letter-spacing:.04em;text-align:center;text-transform:uppercase;color:#fff;background:linear-gradient(to right,#c42a0c,#f0562a 50%,#c42a0c)}',
-        '.ot-plate--sound{border-color:#ffe3a0}',
-        '.ot-plate--sound .ot-plate__top b{color:#ffb52e;background-image:linear-gradient(to bottom,#ffe9b0,#ffb52e 50%,#e08a00)}',
-        '.ot-plate--sound .ot-plate__bar{color:#1a0f00;background:linear-gradient(to right,#e08a00,#ffc247 50%,#e08a00)}',
-        '.ot-plate--gold{border-color:#e9d9a6}',
-        '.ot-plate--gold .ot-plate__top b{font-size:1.14em;color:#f0b429;background-image:linear-gradient(to bottom,#ffe9a8,#f0b429 50%,#c07d08)}',
-        '.ot-plate--gold .ot-plate__bar{color:#1a0f00;background:linear-gradient(to right,#c98a12,#ffd35a 50%,#c98a12)}',
-        '.ot-tag{margin-right:.5em;padding:.2em .45em;border:1px solid rgba(255,255,255,.55);border-radius:.3em;font-size:.9em;font-weight:800;line-height:1.2;letter-spacing:.03em;white-space:nowrap;color:#e8eef8}',
-        '.ot-extras .ot-plate{margin-right:.5em}',
-        '.ot-size .ot-plate{font-size:1.12em}',
-        '.ot-hint b{margin-right:.6em;padding:.15em .5em;border-radius:.25em;font-weight:600;color:#fff;background:rgba(255,255,255,.2)}',
-        '.ot-count{margin-left:auto}',
+        '.ot-foot{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:center;padding:1.2em 2em .9em;color:#eef3ff;background:linear-gradient(to top,rgba(10,18,32,1) 78%,rgba(10,18,32,0))}',
+        '.ot-hint{display:flex;align-items:center;height:2.7em;margin-right:.75em;padding:0 1.1em;border-radius:.65em;font-size:1.1em;font-weight:700;background:#18243c}',
+        '.ot-hint--main{color:#05080f;background:#ffc72c}',
+        '.ot-hint b{margin-right:.6em;padding:.1em .5em;border-radius:.35em;font-weight:700;background:rgba(0,0,0,.25)}',
+        '.ot-key{display:flex;margin-right:.45em}',
+        '.ot-key svg{width:1.3em;height:1.3em}',
+        '.ot-count{margin-left:auto;font-size:1.1em;color:#b4c2da}',
+
+        '.ot-fact{display:flex;padding:.55em 0;font-size:1.2em;line-height:1.35}',
+        '.ot-fact span{flex-shrink:0;width:8em;opacity:.7}',
+        '.ot-fact b{font-weight:700}',
 
         '@media screen and (max-width:767px){',
-        '.ot-page .explorer__files-head{padding:0 1em .5em !important}',
-        '.ot-page .torrent-list{padding:0 .5em 2em !important}',
-        '.ot-title-line{flex-wrap:wrap;font-size:1.6em}',
-        '.ot-status{width:100%;margin-left:0;font-size:.6em}',
+        '.ot-page .explorer__files-head{padding:0 1em .4em !important}',
+        '.ot-page .torrent-list{padding:0 .8em 2em !important}',
+        '.ot-title-line{flex-wrap:wrap;font-size:1.5em}',
+        '.ot-status{width:100%;margin-left:0;font-size:.65em}',
         '.ot-foot{display:none}',
-        '.ot-langs{min-width:0;margin:0}',
-        /* два поверхи: назва з прапорцями, під нею позначки, джерело і час */
-        '.ot-cells{flex-wrap:wrap;padding:.6em}',
-        '.ot-cells::before{content:"";order:1;width:100%;height:.35em}',
-        '.ot-cells > .ot-name{flex-direction:column;align-items:stretch}',
-        '.ot-info{margin-left:0;font-size:1em}',
-        '.ot-info--size{flex-shrink:1}',
-        '.ot-extras{order:2}',
-        '.ot-extras .ot-badge{height:1.5em}',
-        '.ot-source{order:3;flex:1 1 4em;min-width:0;width:auto;padding-left:0;font-size:1em}',
-        '.ot-time{order:4;width:auto;min-width:7em;margin-left:1em}',
+        /* три поверхи: назва і плашка якості; озвучка; джерело і час */
+        '.ot-cells{flex-wrap:wrap;height:auto;padding:.9em;font-size:1em}',
+        '.ot-split{display:none}',
+        '.ot-cells > .ot-name{order:1;flex:1 1 100%;margin:0}',
+        '.ot-state + .ot-langs{order:2}.ot-state{order:0}.ot-state ~ .ot-name{flex:1 1 0}',
+        '.ot-langs{order:2;width:100%;margin-top:.55em}.ot-langs--none{display:none}',
+        '.ot-extras{order:3;width:100%;margin-top:.55em}',
+        '.ot-source{order:4;flex:1 1 8em;min-width:0;width:auto;margin:.6em 0 0}',
+        '.ot-time{order:5;width:9.5em;margin:.6em 0 0 1em}',
+        '.online-prestige.focus .ot-sub--ok{display:none}',
         '}'
     ].join('\n');
 
