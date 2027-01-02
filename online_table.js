@@ -1,5 +1,5 @@
 /*!
- * Каганець: онлайн-таблиця 1.0.2
+ * Каганець: онлайн-таблиця 1.0.3
  *
  * Сторінка «Онлайн» картками: озвучка з прапорцями, назва, якість, звук, перегляд, джерело.
  * Основа — режим «Всі»: в одній таблиці рядки всіх джерел, які дає сервер Lampac.
@@ -14,7 +14,7 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '1.0.2';
+    var VERSION = '1.0.3';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
@@ -28,6 +28,7 @@
         info:   'Інформація',
         subs:   'субтитри',
         nolang: 'Мова не вказана',
+        maybe:  'ймовірно',
         dub:    'Дубляж',
         orig:   'Оригінал',
         torrent: 'Торент',
@@ -329,7 +330,7 @@
     var LANGS = [
         ['UA', / (ua|ukr|ukrainian|укр|українськ[а-яіїєґ]*|украинск[а-я]*) /],
         ['EN', / (en|eng|english|original|оригінал[а-яіїєґ]*|оригинал[а-я]*|англ[а-яіїєґ]*) /],
-        ['PL', / (pl|pol|polish|polski|lektor|dubbing(?! pro)|польськ[а-яіїєґ]*|польск[а-я]*) /],
+        ['PL', / (pl|pol|polish|polski|lektor|польськ[а-яіїєґ]*|польск[а-я]*) /],
         ['RU', / (ru|rus|russian|рус|русск[а-я]*|російськ[а-яіїєґ]*) /],
         ['DE', / (ger|deu|german|німецьк[а-яіїєґ]*|немецк[а-я]*) /],
         ['FR', / (fr|fre|fra|french|французьк[а-яіїєґ]*|французск[а-я]*) /],
@@ -341,8 +342,8 @@
     /* Студії, які озвучують однією мовою: у назві рядка мову вони зазвичай не пишуть */
     var STUDIOS = [
         ['UA', /ledoyen|ua ?flix|ua ?film|цікава ідея|dniprofilm|дніпрофільм|postmodern|постмодерн|так треба продакшн|в одне рило|колодій|гуртом|uateam|ukrdub|cinemavoice|novator ?film|pryanik|treLemore|exit studio|fanvox|amanogawa|gwean|melodic ?voice|inari|1\+1|новий канал|(^|[^a-zа-я])(ictv|стб)([^a-zа-я]|$)/i],
-        ['RU', /win ?media|яроцк|продубляж|tvo[ёе]|твоё|dubbing ?-?pro|dragon ?money|riobest|viruse ?project|resound|baibako|байбако|hdrezka|rezka|lostfilm|newstudio|tvshows|red ?head ?sound|jaskier|alexfilm|кубик в кубе|кураж|пифагор|невафильм|мосфильм|flarrow|le-production|ideafilm|coldfilm|gears ?media|novafilm|amedia|кинопоиск|jetvis|видеосервис|omskbird|anilibria|anidub|animevost|shiza/i],
-        ['PL', /lektor|canal\+|(^|[^a-z])(tvp|tvn|polsat)([^a-z]|$)/i]
+        ['RU', /win ?media|яроцк|продубляж|tvo[ёе]|твоё|dubbing ?-?pro|movie ?dubbing|dragon ?money|riobest|viruse ?project|resound|baibako|байбако|hdrezka|rezka|lostfilm|newstudio|tvshows|red ?head ?sound|jaskier|alexfilm|кубик в кубе|кураж|пифагор|невафильм|мосфильм|flarrow|le-production|ideafilm|coldfilm|gears ?media|novafilm|amedia|кинопоиск|jetvis|видеосервис|omskbird|anilibria|anidub|animevost|shiza/i],
+        ['PL', /lektor|^\s*(pl(?:\s|-))?dubbing(\s+(pl|kino|kinowy|polski))?\s*$|canal\+|(^|[^a-z])(tvp|tvn|polsat)([^a-z]|$)/i]
     ];
 
     /* Джерела, де озвучка майже завжди однією мовою: підказка, коли рядок про мову мовчить */
@@ -389,12 +390,13 @@
     }
 
     /* Яку мову показувати великим прапором, коли доріжок кілька; решта йде маленькими */
-    var MAIN_LANGS = ['UA', 'PL', 'EN'];
+    var MAIN_LANGS = ['UA', 'PL'];
 
     /* Озвучка: великий прапор, назва мови словом, під нею вид озвучки й прапорці решти доріжок */
-    function voiceCell(codes, voice, subs) {
+    function voiceCell(codes, voice, subs, maybe) {
         var order = MAIN_LANGS.filter(function (code) { return codes.indexOf(code) >= 0; });
-        order = order.concat(codes.filter(function (code) { return order.indexOf(code) < 0; }));
+        // англійська поруч з іншою — зазвичай оригінал, тож іде останньою
+        order = order.concat(codes.filter(function (code) { return order.indexOf(code) < 0 && code !== 'EN'; }), codes.indexOf('EN') >= 0 ? ['EN'] : []);
         var main = order[0], kind = '';
 
         voice.split(/[,;|●]/).forEach(function (part) {
@@ -409,7 +411,7 @@
         var text = el('span', 'ot-voice');
         text.appendChild(el('span', 'ot-voice__name', main ? FLAG_NAME[main] : UA.nolang));
 
-        var note = [kind, subs ? UA.subs : ''].filter(Boolean).join(' · ');
+        var note = [maybe ? UA.maybe : kind, subs ? UA.subs : ''].filter(Boolean).join(' · ');
         var sub = el('span', 'ot-sub');
         if (note) sub.appendChild(el('span', 'ot-sub__text', note));
         var rest = order.slice(1), shown = rest.length > 4 ? 3 : rest.length;
@@ -457,6 +459,59 @@
         a = norm(a);
         b = norm(b);
         return a === b || (/\.\.\.$/.test(a) && b.indexOf(a.slice(0, -3)) === 0);
+    }
+
+    /* ---------------- справжні доріжки ---------------- */
+
+    /* Назва рядка не завжди каже про всі мови, а плеєр їх знає. Після запуску запам'ятовуємо їх для цього рядка */
+    var TRACKS_KEY = 'online_table_tracks', TRACKS_MAX = 400;
+    var playing = null; // рядок, який щойно вмикали
+    var known = null;
+
+    function knownTracks() {
+        if (!known) {
+            known = Lampa.Storage.get(TRACKS_KEY, '[]');
+            if (!Array.isArray(known)) known = [];
+        }
+        return known;
+    }
+
+    function tracksOf(key) {
+        var list = knownTracks();
+        for (var i = 0; i < list.length; i++) if (list[i] && list[i][0] === key && Array.isArray(list[i][1])) return list[i][1].filter(function (code) { return FLAG[code]; });
+        return [];
+    }
+
+    function learnTracks(tracks) {
+        if (!playing || !tracks || !tracks.length) return;
+        var found = {};
+        Array.prototype.slice.call(tracks).forEach(function (track) {
+            if (!track) return;
+            var code = String(track.language || track.lang || '').toLowerCase().split('-')[0];
+            var codes = CODE_LANG[code] ? [CODE_LANG[code]] : langsOf(code);
+            if (!codes.length) codes = voiceLangs(String(track.label || track.title || track.name || ''));
+            codes.forEach(function (lang) { found[lang] = true; });
+        });
+        var langs = LANGS.map(function (item) { return item[0]; }).filter(function (code) { return found[code]; });
+        if (!langs.length || langs.join() === tracksOf(playing.key).join()) return;
+
+        var key = playing.key;
+        known = [[key, langs]].concat(knownTracks().filter(function (item) { return item && item[0] !== key; })).slice(0, TRACKS_MAX);
+        Lampa.Storage.set(TRACKS_KEY, known);
+        playing.render();
+    }
+
+    function watchTracks() {
+        function heard(e) { try { learnTracks(e && e.tracks); } catch (error) { console.log('Онлайн-таблиця', 'доріжки:', error.message); } }
+        // доріжки трейлера чи іншого відео не мають потрапити до рядка таблиці
+        Lampa.Player.listener.follow('start', function () { if (playing && Date.now() - playing.at > 60000) playing = null; });
+        Lampa.Player.listener.follow('destroy', function () { playing = null; });
+        ['tracks', 'webos_tracks'].forEach(function (name) { Lampa.PlayerVideo.listener.follow(name, heard); });
+        // частина розширень віддає список одразу панелі плеєра
+        var panel = Lampa.PlayerPanel, set = panel && panel.setTracks;
+        if (typeof set === 'function') try {
+            panel.setTracks = function (tracks) { heard({ tracks: tracks }); return set.apply(panel, arguments); };
+        } catch (e) {}
     }
 
     /* ---------------- рядки таблиці ---------------- */
@@ -529,7 +584,11 @@
         var viewed = !!row.querySelector('.online-prestige__viewed');
         var percent = percentOf(row);
 
-        var key = [title, info, quality, time, episode, viewed, percent, source, context.quality, context.voice, row.ot_meta ? 'meta' : ''].join('|');
+        // серії одного сезону мають однакові доріжки, тому номер серії до ключа не входить
+        row.ot_track = [context.id, source, episode ? context.voice : rawTitle, (rawInfo.match(/\d+(?:[.,]\d+)?\s?[GMГМ][BБ]/i) || [''])[0]].join('|');
+        var learned = folder ? [] : tracksOf(row.ot_track);
+
+        var key = [title, info, quality, time, episode, viewed, percent, source, context.quality, context.voice, row.ot_meta ? 'meta' : '', learned.join()].join('|');
         if (row.ot_key === key && row.querySelector('.ot-cells')) return;
         row.ot_key = key;
 
@@ -573,7 +632,11 @@
         var voice = episode || !rawTitle || rawTitle.toLowerCase().indexOf(context.film) >= 0 ? '' : rawTitle;
         var codes = voiceLangs(voice);
         if (!codes.length) codes = voiceLangs(rawInfo);
-        if (!codes.length && !folder) codes = guessLangs(voice, context);
+        var maybe = !codes.length && !folder;
+        if (maybe) {
+            codes = guessLangs(voice, context);
+            maybe = codes.length > 0 && !langsOf(context.name).length && !voiceLangs(context.voice).length; // лише за джерелом чи правописом
+        }
         row.ot_lang = Math.min.apply(null, codes.map(function (code) { return LANGS.map(function (item) { return item[0]; }).indexOf(code); }).concat(99));
         row.ot_same = episode || folder ? '' : sameKey(row, rawTitle + (RX_CAM_SOUND.test(rawInfo) ? ' ts' : ''), rawInfo, codes);
         row.ot_source = source;
@@ -583,7 +646,9 @@
         row.ot_seeds = seeds ? +seeds[1] : 0;
         // мови, прямо названі в потоці, точніші за здогад; порядок рядків через них не міняємо, щоб таблиця не стрибала
         if (meta.langs.length) codes = meta.langs;
-        var langs = voiceCell(codes, voice || (episode ? context.voice : '') || rawInfo, /субтитр|\bsubs?\b|napisy/i.test(rawTitle + ' ' + rawInfo));
+        if (learned.length) codes = learned; // а те, що сказав плеєр, — найточніше
+        if (meta.langs.length || learned.length) maybe = false;
+        var langs = voiceCell(codes, voice || (episode ? context.voice : '') || rawInfo, /субтитр|\bsubs?\b|napisy/i.test(rawTitle + ' ' + rawInfo), maybe);
         if (!folder) {
             cells.appendChild(langs);
             cells.appendChild(el('span', 'ot-split'));
@@ -1373,6 +1438,7 @@
 
             row.ot_play = function (others) {
                 entered = source;
+                playing = { key: row.ot_track, render: self.changed, at: Date.now() };
                 attempt = { row: row, others: others };
                 if (movie.id) Lampa.Favorite.add('history', movie, 100);
                 actions.onEnter(element, html, {});
@@ -1637,6 +1703,7 @@
         }
         root.addEventListener('hover:enter', function (e) {
             var row = e.target.closest && e.target.closest('.online-prestige');
+            if (row) playing = row.ot_track ? { key: row.ot_track, render: self.render, at: Date.now() } : null;
             if (extra && row && !row.ot_extra) extra.nativeEnter(row);
         }, true);
 
@@ -1656,6 +1723,7 @@
             var sourceName = extra && extra.source || source();
             var parts = splitSource(sourceName);
             var context = {
+                id: (movie.name ? 'tv' : '') + (movie.id || ''),
                 name: sourceName,
                 source: parts.title,
                 quality: honest(extra && extra.path, parts.quality),
@@ -1889,6 +1957,7 @@
         document.head.appendChild(style);
         extendMenu();
         watchFilter();
+        watchTracks();
         Lampa.Listener.follow('request_secuses', onResponse);
         Lampa.Listener.follow('activity', onActivity);
         console.log('Онлайн-таблиця', VERSION, 'завантажено');
