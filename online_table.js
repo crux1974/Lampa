@@ -1,5 +1,5 @@
 /*!
- * Каганець: онлайн-таблиця 1.0.1
+ * Каганець: онлайн-таблиця 1.0.2
  *
  * Сторінка «Онлайн» картками: озвучка з прапорцями, назва, якість, звук, перегляд, джерело.
  * Основа — режим «Всі»: в одній таблиці рядки всіх джерел, які дає сервер Lampac.
@@ -14,7 +14,7 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '1.0.1';
+    var VERSION = '1.0.2';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
@@ -26,7 +26,8 @@
         watch:  'Дивитися (OK)',
         hold:   'Утримуйте OK',
         info:   'Інформація',
-        subs:   'Субтитри',
+        subs:   'субтитри',
+        nolang: 'Мова не вказана',
         dub:    'Дубляж',
         orig:   'Оригінал',
         torrent: 'Торент',
@@ -79,6 +80,7 @@
 
     var ICON = {
         back:   '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 6L4.5 10.5 9 15M5 10.5h9.5a4.5 4.5 0 0 1 0 9H11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        globe:  '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18" stroke="currentColor" stroke-width="1.8"/></svg>',
         magnet: '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7 4v8a5 5 0 0 0 10 0V4M5 8h4M15 8h4" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>',
         play:   '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M8.5 5.5L18.5 12l-10 6.5z" fill="currentColor"/></svg>',
         crown:  '<svg viewBox="0 0 20 16" xmlns="http://www.w3.org/2000/svg"><path d="M1 2l5 5 4-6 4 6 5-5-2 13H3z" fill="#ffc72c"/></svg>',
@@ -386,23 +388,43 @@
         return '';
     }
 
-    /* Плашки доріжок. До двох — із підписами; більше — підпис лише в першої, решта прапорцями */
-    function trackChips(codes, voice) {
-        var box = el('span', 'ot-tracks'), kinds = {}, alone = codes.length === 1;
+    /* Яку мову показувати великим прапором, коли доріжок кілька; решта йде маленькими */
+    var MAIN_LANGS = ['UA', 'PL', 'EN'];
+
+    /* Озвучка: великий прапор, назва мови словом, під нею вид озвучки й прапорці решти доріжок */
+    function voiceCell(codes, voice, subs) {
+        var order = MAIN_LANGS.filter(function (code) { return codes.indexOf(code) >= 0; });
+        order = order.concat(codes.filter(function (code) { return order.indexOf(code) < 0; }));
+        var main = order[0], kind = '';
+
         voice.split(/[,;|●]/).forEach(function (part) {
-            var kind = kindOf(part), own = voiceLangs(part);
-            if (kind === UA.orig && !own.length) own = ['EN'];
-            own.forEach(function (code) { if (kind && !kinds[code]) kinds[code] = kind; });
+            var own = voiceLangs(part), name = kindOf(part);
+            if (name === UA.orig && !own.length) own = ['EN'];
+            if (!kind && name && own.indexOf(main) >= 0) kind = name;
         });
-        if (alone && !kinds[codes[0]]) kinds[codes[0]] = kindOf(voice);
-        var shown = codes.length > 5 ? 4 : codes.length;
-        codes.slice(0, shown).forEach(function (code, i) {
-            var chip = icon('ot-track', FLAG[code] || '');
-            chip.setAttribute('title', FLAG_NAME[code]);
-            if (kinds[code] && (codes.length < 3 || i === 0)) chip.appendChild(el('span', '', kinds[code]));
-            box.appendChild(chip);
+        if (!kind && codes.length < 2) kind = kindOf(voice);
+
+        var box = el('span', 'ot-langs');
+        box.appendChild(icon('ot-flag' + (main ? '' : ' ot-flag--none'), main ? FLAG[main] : ICON.globe));
+        var text = el('span', 'ot-voice');
+        text.appendChild(el('span', 'ot-voice__name', main ? FLAG_NAME[main] : UA.nolang));
+
+        var note = [kind, subs ? UA.subs : ''].filter(Boolean).join(' · ');
+        var sub = el('span', 'ot-sub');
+        if (note) sub.appendChild(el('span', 'ot-sub__text', note));
+        var rest = order.slice(1), shown = rest.length > 4 ? 3 : rest.length;
+        rest.slice(0, shown).forEach(function (code) {
+            var flag = icon('ot-mini', FLAG[code]);
+            flag.setAttribute('title', FLAG_NAME[code]);
+            sub.appendChild(flag);
         });
-        if (codes.length > shown) box.appendChild(el('span', 'ot-track ot-track--more', '+' + (codes.length - shown)));
+        if (rest.length > shown) sub.appendChild(el('span', 'ot-mini ot-mini--more', '+' + (rest.length - shown)));
+        if (sub.firstChild) text.appendChild(sub);
+
+        var ok = icon('ot-sub ot-sub--ok', ICON.play);
+        ok.appendChild(el('span', '', UA.watch));
+        text.appendChild(ok);
+        box.appendChild(text);
         return box;
     }
 
@@ -561,12 +583,7 @@
         row.ot_seeds = seeds ? +seeds[1] : 0;
         // мови, прямо названі в потоці, точніші за здогад; порядок рядків через них не міняємо, щоб таблиця не стрибала
         if (meta.langs.length) codes = meta.langs;
-        var langs = el('span', 'ot-langs' + (codes.length ? '' : ' ot-langs--none'));
-        langs.appendChild(trackChips(codes, voice || (episode ? context.voice : '') || rawInfo));
-        if (/субтитр|\bsubs?\b|napisy/i.test(rawTitle + ' ' + rawInfo)) langs.appendChild(el('span', 'ot-sub', UA.subs));
-        var ok = icon('ot-sub ot-sub--ok', ICON.play);
-        ok.appendChild(el('span', '', UA.watch));
-        langs.appendChild(ok);
+        var langs = voiceCell(codes, voice || (episode ? context.voice : '') || rawInfo, /субтитр|\bsubs?\b|napisy/i.test(rawTitle + ' ' + rawInfo));
         if (!folder) {
             cells.appendChild(langs);
             cells.appendChild(el('span', 'ot-split'));
@@ -1761,18 +1778,22 @@
         '.ot-state svg{width:1.3em;height:1.3em}',
         '.ot-state--viewed{color:#eef3ff;background:#3a4a6b}',
 
-        /* озвучка: плашка з прапорцем на кожну доріжку */
-        '.ot-langs{display:flex;flex-direction:column;justify-content:center;width:15.8em}',
-        '.ot-tracks{display:flex}',
-        '.ot-track{display:flex;align-items:center;height:1.9em;margin-right:.35em;padding:0 .4em;border-radius:.4em;font-weight:600;white-space:nowrap;background:#18243c}',
-        '.ot-track svg{display:block;flex-shrink:0;width:1.72em;height:1.15em;border-radius:.14em}',
-        '.ot-track span{margin-left:.45em}',
-        '.ot-track--more{font-size:.95em}',
-        '.ot-sub{display:flex;align-items:center;margin-top:.4em;line-height:1.2;white-space:nowrap;color:#b4c2da}',
-        '.ot-sub svg{width:.95em;height:.95em;margin-right:.35em}',
+        /* озвучка: великий прапор і назва мови */
+        '.ot-langs{display:flex;align-items:center;width:15.8em}',
+        '.ot-flag{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:4em;height:2.67em;margin-right:.8em;border-radius:.42em;overflow:hidden}',
+        '.ot-flag svg{display:block;width:100%;height:100%}',
+        '.ot-flag--none{color:#7f90b3;background:#1f2c47}',
+        '.ot-flag--none svg{width:1.7em;height:1.7em}',
+        '.ot-voice{display:flex;flex-direction:column;min-width:0}',
+        '.ot-voice__name{font-size:1.1em;font-weight:700;line-height:1.2;white-space:nowrap}',
+        '.ot-sub{display:flex;align-items:center;height:1.35em;margin-top:.25em;font-size:.95em;line-height:1.35;white-space:nowrap;color:#b4c2da}',
+        '.ot-sub__text{margin-right:.45em}',
+        '.ot-mini{display:flex;flex-shrink:0;width:1.35em;height:.9em;margin-right:.3em;border-radius:.13em;overflow:hidden}',
+        '.ot-mini svg{display:block;width:100%;height:100%}',
+        '.ot-mini--more{width:auto;height:auto;font-weight:700}',
         '.ot-sub--ok,.online-prestige.focus .ot-sub{display:none}',
         '.online-prestige.focus .ot-sub--ok{display:flex;color:#eef3ff}',
-        '.online-prestige.focus .ot-track{background:#121c30}',
+        '.ot-sub--ok svg{width:.95em;height:.95em;margin-right:.35em}',
         '.ot-split{width:.1em;height:3em;margin:0 1em;background:#2a3854}',
         '.online-prestige.focus .ot-split{background:#4a5f8c}',
 
@@ -1852,11 +1873,12 @@
         '.ot-split{display:none}',
         '.ot-cells > .ot-name{order:1;flex:1 1 100%;margin:0}',
         '.ot-state + .ot-langs{order:2}.ot-state{order:0}.ot-state ~ .ot-name{flex:1 1 0}',
-        '.ot-langs{order:2;width:100%;margin-top:.55em}.ot-langs--none{display:none}',
+        '.ot-langs{order:2;width:100%;margin-top:.6em}',
         '.ot-extras{order:3;width:100%;margin-top:.55em}',
         '.ot-source{order:4;flex:1 1 8em;min-width:0;width:auto;margin:.6em 0 0}',
         '.ot-time{order:5;width:9.5em;margin:.6em 0 0 1em}',
-        '.online-prestige.focus .ot-sub--ok{display:none}',
+        '.online-prestige.focus .ot-sub--ok{display:none}.online-prestige.focus .ot-sub{display:flex}.ot-flag{width:3.3em;height:2.2em}',
+        '.online-prestige.focus .ot-sub.ot-sub--ok{display:none}',
         '}'
     ].join('\n');
 
