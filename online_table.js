@@ -1,5 +1,5 @@
 /*!
- * Каганець: онлайн-таблиця 1.0.0
+ * Каганець: онлайн-таблиця 1.0.1
  *
  * Сторінка «Онлайн» картками: озвучка з прапорцями, назва, якість, звук, перегляд, джерело.
  * Основа — режим «Всі»: в одній таблиці рядки всіх джерел, які дає сервер Lampac.
@@ -14,7 +14,7 @@
     if (window.lampa_online_table_plugin) return;
     window.lampa_online_table_plugin = true;
 
-    var VERSION = '1.0.0';
+    var VERSION = '1.0.1';
     var RX_COMPONENT = /lampac|bwarch|online/i;
 
     var UA = {
@@ -32,6 +32,10 @@
         torrent: 'Торент',
         online: 'Онлайн',
         quality: 'Якість',
+        picture: 'Колір',
+        audio:  'Звук',
+        codec:  'Відео',
+        open:   'Відкрити',
         facts:  { voice: 'Озвучка', tracks: 'Доріжки', quality: 'Якість', size: 'Розмір', seeds: 'Роздають', rate: 'Бітрейт', from: 'Джерело', same: 'Те саме є в' },
         hour:   ' г ',
         min:    ' хв',
@@ -113,11 +117,35 @@
         TS: ['TS', 'екранка', 'cam'], TC: ['TC', 'екранка', 'cam'], CAM: ['CAM', 'екранка', 'cam']
     };
 
+    function plateNode(top, bar, look) {
+        var node = el('span', 'ot-plate ot-plate--' + look);
+        node.appendChild(el('b', '', top));
+        node.appendChild(el('span', '', bar));
+        return node;
+    }
+
     function plate(size) {
         var look = PLATE[size] || (size ? ['SD', size, 'sd'] : [UA.auto, UA.quality, 'sd']);
-        var node = el('span', 'ot-plate ot-plate--' + look[2]);
-        node.appendChild(el('b', '', look[0]));
-        node.appendChild(el('span', '', look[1]));
+        return plateNode(look[0], look[1], look[2]);
+    }
+
+    /* Такі самі плашки для формату, звуку й кодека: напис, підпис, колір */
+    var TECH = {
+        'Dolby Vision': ['Dolby', 'Vision', 'dv'], 'HDR10+': ['HDR10+', UA.picture, 'hdrp'], HDR10: ['HDR10', UA.picture, 'hdrx'], HDR: ['HDR', UA.picture, 'hdr'], SDR: ['SDR', UA.picture, 'sd'],
+        HEVC: ['HEVC', 'H.265', 'hevc'], AVC: ['AVC', 'H.264', 'avc'], AV1: ['AV1', UA.codec, 'hevc'], VP9: ['VP9', UA.codec, 'avc']
+    };
+    var SOUND_LOOK = { AAC: 'aac', Opus: 'aac', AC3: 'dd', 'DD+': 'dd', Atmos: 'atmos', TrueHD: 'atmos', DTS: 'dts', 'DTS-HD': 'dts' };
+
+    function techPlate(mark) {
+        var look = TECH[mark.name], m;
+        if (mark.kind === 'cam') look = ['TS', UA.audio, 'cam'];
+        else if (mark.kind === 'sound') {
+            m = mark.name.match(/^(.*?) ?([257]\.[01])?$/); // «DD+ 5.1» → назва і канали
+            look = [m[1] || m[2], m[1] && m[2] || UA.audio, SOUND_LOOK[m[1]] || 'dd'];
+        } else if (!look && (m = mark.name.match(/^(\d+) fps$/))) look = [m[1], 'fps', 'fps'];
+        var node = look ? plateNode(look[0], look[1], look[2]) : plateNode(mark.name, UA.codec, 'sd');
+        node.classList.add('ot-plate--tech');
+        node.setAttribute('title', mark.name);
         return node;
     }
 
@@ -517,7 +545,7 @@
         if (cam && own && own !== cam) tech.appendChild(plate(cam));
         var marks = folder ? [] : techOf(all, meta.tags);
         if (RX_CAM_SOUND.test(rawTitle + ' ' + rawInfo)) marks.unshift({ kind: 'cam', name: UA.sound });
-        marks.slice(0, 4).forEach(function (mark) { tech.appendChild(el('span', 'ot-tech ot-tech--' + mark.kind, mark.name)); });
+        marks.slice(0, 4).forEach(function (mark) { tech.appendChild(techPlate(mark)); });
 
         // назву серії чи самого фільму за озвучку не вважаємо
         var voice = episode || !rawTitle || rawTitle.toLowerCase().indexOf(context.film) >= 0 ? '' : rawTitle;
@@ -1448,10 +1476,14 @@
             return Array.prototype.slice.call(root.querySelectorAll('.online-prestige:not(.online-prestige-watched)'));
         }
 
+        var action = foot.querySelector('.ot-hint--main').lastChild;
+
         this.count = function () {
             var list = rows(), index = -1;
             for (var i = 0; i < list.length; i++) if (list[i].classList.contains('focus')) index = i;
             if (extra && index >= 0 && !list[index].ot_size && !list[index].ot_meta) extra.wake();
+            var text = index >= 0 && list[index].classList.contains('online-prestige--folder') ? UA.open : UA.ok;
+            if (action.textContent !== text) action.textContent = text;
             count.textContent = list.length ? (index < 0 ? '' : index + 1 + ' / ') + list.length : '';
         };
 
@@ -1750,7 +1782,7 @@
 
         /* якість, формат, звук, кодек */
         '.ot-extras{display:flex;align-items:center;width:25.6em;overflow:hidden}',
-        '.ot-plate{display:flex;flex-direction:column;flex-shrink:0;box-sizing:border-box;width:5em;margin-right:.85em;border:.1em solid #aab6c9;border-radius:.45em;overflow:hidden;text-align:center;font-weight:800;color:#aab6c9;background:#05080f}',
+        '.ot-plate{display:flex;flex-direction:column;flex-shrink:0;box-sizing:border-box;width:5em;margin-right:.55em;border:.1em solid #aab6c9;border-radius:.45em;overflow:hidden;text-align:center;font-weight:800;color:#aab6c9;background:#05080f}',
         '.ot-plate b{font-size:1.24em;font-weight:800;line-height:1.3}',
         '.ot-plate span{font-size:.67em;line-height:1.5;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;color:#05080f;background:#aab6c9}',
         '.ot-plate--4k{border-color:#ffc72c;color:#ffc72c}.ot-plate--4k span{background:#ffc72c}',
@@ -1758,9 +1790,20 @@
         '.ot-plate--fhd{border-color:#3ddc97;color:#3ddc97}.ot-plate--fhd span{background:#3ddc97}',
         '.ot-plate--hd{border-color:#5ab4ff;color:#5ab4ff}.ot-plate--hd span{background:#5ab4ff}',
         '.ot-plate--cam{border-color:#ff7d5c;color:#ff7d5c}.ot-plate--cam span{background:#ff7d5c}',
-        '.ot-tech{margin-right:.75em;font-size:1.19em;font-weight:800;white-space:nowrap;color:#e3e9f5}',
-        '.ot-tech--sound{color:#9cc4ff}.ot-tech--cam{color:#ff7d5c}',
-        '.ot-tech--hevc{font-style:italic;color:#5fd07f}.ot-tech--avc{font-style:italic;color:#b9a2ff}',
+        '.ot-plate--tech{width:4.55em;margin-right:.4em}',
+        '.ot-plate--tech b{font-size:1.02em;line-height:1.58}',
+        '.ot-plate--hdrp b{font-size:.9em;line-height:1.79}',
+        '.ot-plate--dv{border-color:#ff6fb5;color:#ff6fb5}.ot-plate--dv span{background:#ff6fb5}',
+        '.ot-plate--hdrp{border-color:#ff9f43;color:#ff9f43}.ot-plate--hdrp span{background:#ff9f43}',
+        '.ot-plate--hdrx{border-color:#2fd6d6;color:#2fd6d6}.ot-plate--hdrx span{background:#2fd6d6}',
+        '.ot-plate--hdr{border-color:#b8f0ff;color:#b8f0ff}.ot-plate--hdr span{background:#b8f0ff}',
+        '.ot-plate--hevc{border-color:#a6e34b;color:#a6e34b}.ot-plate--hevc span{background:#a6e34b}',
+        '.ot-plate--avc{border-color:#a3adff;color:#a3adff}.ot-plate--avc span{background:#a3adff}',
+        '.ot-plate--aac{border-color:#ffb59e;color:#ffb59e}.ot-plate--aac span{background:#ffb59e}',
+        '.ot-plate--dd{border-color:#7cc4ff;color:#7cc4ff}.ot-plate--dd span{background:#7cc4ff}',
+        '.ot-plate--atmos{border-color:#eef3ff;color:#eef3ff}.ot-plate--atmos span{background:#eef3ff}',
+        '.ot-plate--dts{border-color:#ffd9a0;color:#ffd9a0}.ot-plate--dts span{background:#ffd9a0}',
+        '.ot-plate--fps{border-color:#d5b8ff;color:#d5b8ff}.ot-plate--fps span{background:#d5b8ff}',
 
         /* перегляд */
         '.ot-time{display:flex;flex-direction:column;align-items:flex-end;width:9.8em;white-space:nowrap;font-weight:600;line-height:1.2}',
